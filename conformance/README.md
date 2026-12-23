@@ -39,7 +39,7 @@ pytest conformance --module path/to/mygame --shared-libs path/to/saba-chan/modul
 
 ```bash
 python conformance/trial.py path/to/mygame --saba-core path/to/saba-core \
-    [--extensions path/to/saba-chan-extensions] [--accept-agreement eula] [--out trial-report]
+    [--extensions path/to/saba-chan-extensions] [--accept-agreement test_terms] [--out trial-report]
 ```
 
 - 진짜 데몬(`saba-core`)을 임시 데이터 폴더로 하나 더 띄우고(설치된 사바쨩과 데이터·포트를 나누지 않는다) 데몬 API만 부른다. `saba-runner`가 `saba-core` 옆에 있어야 한다. 끝나면 임시 폴더를 지운다(`--keep`이면 남긴다).
@@ -48,4 +48,4 @@ python conformance/trial.py path/to/mygame --saba-core path/to/saba-core \
 - 약관(`[[agreements]]`)은 `--accept-agreement`로 준 것만 동의한다. 동의하지 않은 약관이 있으면 시작 단계부터 건너뛰고 초기화만 잰다.
 - 실패한 응답이 격리 문제로 보이면(`sandbox_unavailable`, 권한 거부, 1601 등) 그 단계에 "격리 오류 의심"을 적는다.
 - 결과는 `<out>/trial-report.md`, `trial-report.json`, `daemon.log`다. 실패가 하나라도 있으면 종료 코드 1이다. 경고는 사람이 판단할 것(help 문구에 없는 명령, 백업 대상 밖의 데이터 등)이다.
-- `pytest conformance --saba-core <saba-core>`(또는 `SABA_CORE`)를 주면 `test_trial.py`가 픽스처 모듈(`fixtures/trialgame`)로 이 흐름 전체를 돌린다. 주지 않으면 판정 규칙만 검사한다.
+- `pytest conformance --saba-core <saba-core>`(또는 `SABA_CORE`)를 주면 `test_trial.py`가 픽스처 모듈(`fixtures/trialgame`)로 이 흐름 전체를 돌린다. 실행하려면 `saba-core` 옆에 `saba-runner`가 있어야 한다. PATH에 JDK 17 이상의 `java`, `javac`, `jar`도 필요하다. 시험은 임시 폴더에서만 서버 JAR을 만든다. `--saba-core`를 주지 않으면 판정 규칙만 검사한다.

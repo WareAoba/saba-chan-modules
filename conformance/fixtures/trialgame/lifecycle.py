@@ -2,12 +2,13 @@
 import json
 import os
 import shutil
-import sys
+import tomllib
 
 from daemon_rcon import atomic_write, run_lifecycle
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
-SERVER = "trialgame_server.py"
+with open(os.path.join(MODULE_DIR, "module.toml"), "rb") as manifest:
+    SERVER = tomllib.load(manifest)["config"]["server_executable"]
 SETTINGS = ("port", "max_players")
 
 
@@ -32,12 +33,13 @@ def install_server(config):
     if not install_dir:
         return {"success": False, "message": "install_dir not specified"}
     os.makedirs(install_dir, exist_ok=True)
-    shutil.copy(os.path.join(MODULE_DIR, "server", SERVER), os.path.join(install_dir, SERVER))
+    server = shutil.copy(os.path.join(MODULE_DIR, "server", SERVER), os.path.join(install_dir, SERVER))
     with open(os.path.join(install_dir, "version.txt"), "w", encoding="utf-8") as f:
         f.write(config.get("version") or "1.0.0")
     initial = {k: v for k, v in (config.get("settings") or {}).items() if k in SETTINGS}
     atomic_write(os.path.join(install_dir, "server.json"), json.dumps(initial).encode())
-    return {"success": True, "version": config.get("version") or "1.0.0", "install_path": install_dir}
+    return {"success": True, "version": config.get("version") or "1.0.0", "install_path": install_dir,
+            "executable_path": server}
 
 
 def get_installed_version(config):
@@ -51,9 +53,11 @@ def get_installed_version(config):
 def get_launch_command(config):
     working_dir = _dir(config)
     server = os.path.join(working_dir, SERVER)
-    if not os.path.exists(server):
+    if not os.path.isfile(server):
         return {"success": False, "action_required": "executable_not_found", "message": f"Executable not found: {server}"}
-    return {"success": True, "program": sys.executable, "args": [server], "working_dir": working_dir, "env_vars": {}}
+    port = _read(config).get("port", config.get("port"))
+    return {"success": True, "program": "java", "args": ["-jar", server, str(port)],
+            "working_dir": working_dir, "env_vars": {}}
 
 
 def validate(config):

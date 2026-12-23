@@ -91,7 +91,7 @@ jobs:
           SABA_RUNTIME_DIR: saba-chan/modules
           SABA_EXTENSIONS_DIR: saba-chan-extensions
       - name: Validate and run the selected module on a temporary server
-        if: github.event_name == 'workflow_dispatch' && inputs.trial_module != ''
+        if: "!cancelled() && github.event_name == 'workflow_dispatch' && inputs.trial_module != ''"
         env:
           MODULE: ${{ inputs.trial_module }}
         run: |
@@ -105,5 +105,6 @@ jobs:
         if: always() && inputs.trial_module != ''
         run: |
           if [[ -f "$RUNNER_TEMP/trial-report/trial-report.md" ]]; then
+            cat "$RUNNER_TEMP/trial-report/trial-report.md"
             cat "$RUNNER_TEMP/trial-report/trial-report.md" >> "$GITHUB_STEP_SUMMARY"
           fi

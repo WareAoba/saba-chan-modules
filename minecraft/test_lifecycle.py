@@ -257,27 +257,38 @@ def test_build_launch_info_extra_jvm_args_string():
         assert "-Dbaz=qux" in result["args"]
 
 
-def test_build_launch_info_eula_not_accepted_by_default():
-    """get_launch_command does NOT auto-accept EULA by default."""
-    from minecraft.lifecycle import get_launch_command, EulaManager
-    with tempfile.TemporaryDirectory() as tmpdir:
-        jar = _make_fake_jar(tmpdir)
-        result = get_launch_command({
-            "server_executable": jar,
-            "working_dir": tmpdir,
-            "ram": 2,
-        })
-        assert result["success"] is True
-        accepted, _ = EulaManager.check_eula(tmpdir)
-        assert not accepted, "EULA should not be auto-accepted without auto_eula=True"
+def test_eula_is_set_on_launch_without_a_personal_acceptance_record(tmp_path):
+    from minecraft.lifecycle import get_launch_command, validate
+
+    config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
+    path = tmp_path / "eula.txt"
+    assert "EULA_NOT_ACCEPTED" not in {issue["code"] for issue in validate(config)["issues"]}
+    assert get_launch_command({**config, "preview": True})["success"]
+    assert not path.exists()
+    assert get_launch_command(config)["success"]
+    assert "eula=true" in path.read_text().splitlines()
 
 
-def test_eula_is_written_only_when_the_user_accepted_it(tmp_path):
-    from minecraft.lifecycle import accept_agreements, EulaManager
-    assert accept_agreements({"working_dir": str(tmp_path), "accepted_agreements": []})["success"] is True
-    assert not EulaManager.check_eula(str(tmp_path))[0]
-    assert accept_agreements({"working_dir": str(tmp_path), "accepted_agreements": ["eula"]})["success"] is True
-    assert EulaManager.check_eula(str(tmp_path))[0]
+def test_imported_eula_keeps_comments_and_does_not_rewrite_a_ready_file(tmp_path):
+    from minecraft.lifecycle import get_launch_command
+
+    config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
+    path = tmp_path / "eula.txt"
+    path.write_bytes(b"# eula=true\r\nowner=local\r\neula=false\r\n")
+    assert get_launch_command(config)["success"]
+    assert path.read_bytes() == b"# eula=true\r\nowner=local\r\neula=true\r\n"
+    os.utime(path, (1000000000, 1000000000))
+    stamp = path.stat().st_mtime_ns
+    assert get_launch_command(config)["success"]
+    assert path.stat().st_mtime_ns == stamp
+
+
+def test_eula_write_failure_stops_launch(tmp_path):
+    from minecraft.lifecycle import get_launch_command
+
+    (tmp_path / "eula.txt").mkdir()
+    result = get_launch_command({"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)})
+    assert result["success"] is False and result["message"]
 
 
 def test_managed_launch_turns_rcon_off():
@@ -1943,7 +1954,7 @@ def _installer_fixture(tmp_path, server_type, source, run, jre=None, bundled=Non
             mock.patch.object(lifecycle.JavaDownloader, "download_jre", side_effect=fake_jre) as jres, \
             mock.patch.object(lifecycle.JavaDownloader, "bundled_within", return_value=bundled), \
             mock.patch.object(ServerInstaller, "_run_installer_process", side_effect=fake_run):
-        result = ServerInstaller.install_server("1.21.1", str(tmp_path), server_type=server_type, accept_eula=True)
+        result = ServerInstaller.install_server("1.21.1", str(tmp_path), server_type=server_type)
     return result, calls, jres, body
 
 
@@ -1978,6 +1989,7 @@ def test_quilt_is_installed_by_its_official_installer_with_portable_java(tmp_pat
     (tmp_path / "world" / "level.dat").write_bytes(b"save")
     result, calls, jre, body = _installer_fixture(tmp_path, "quilt", {"build": "0.30.1"}, _quilt_run)
     assert result["success"], result
+    assert "eula=true" in (tmp_path / "eula.txt").read_text().splitlines()
     assert result["executable_path"] == str(tmp_path / "quilt-server-launch.jar")
     assert (result["server_type"], result["build"]) == ("quilt", "0.30.1")
     # 설치기는 PC의 Java가 아니라 고정 판 포터블 Java로 돈다. 서버 폴더에 더 새 Java가 있으면 고정 판으로 바꾼다

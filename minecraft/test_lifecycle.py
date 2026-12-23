@@ -262,7 +262,9 @@ def test_eula_is_set_on_launch_without_a_personal_acceptance_record(tmp_path):
 
     config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
     path = tmp_path / "eula.txt"
-    assert "EULA_NOT_ACCEPTED" not in {issue["code"] for issue in validate(config)["issues"]}
+    result = validate(config)
+    assert "eula_accepted" not in result
+    assert "EULA_NOT_ACCEPTED" not in {issue["code"] for issue in result["issues"]}
     assert get_launch_command({**config, "preview": True})["success"]
     assert not path.exists()
     assert get_launch_command(config)["success"]

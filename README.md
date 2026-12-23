@@ -64,9 +64,9 @@ Claude Code나 Codex 같은 AI 에이전트에게 맡길 거라면 [모듈 메�
 
 ## 검사와 발행
 
-- PR을 열면 `Check modules` 액션이 데몬·익스텐션과의 계약(`pytest conformance`)을 확인해요. Actions 탭에서 직접 돌리면 모듈 단위 테스트까지 해요.
-- 모듈을 고쳐서 내보낼 때는 그 모듈의 `[module].version`을 올리고 `main`에 병합해요.
-- 이 저장소에는 따로 발행하는 액션이 없어요. 사바쨩 앱을 발행할 때 사바쨩 저장소의 발행 액션이 이 저장소의 `main`을 받아 모듈마다 `module-<이름>.zip`을 만들고, 앱과 같은 릴리스 목록에 서명해서 올려요. 앱은 그 목록을 보고 사바 스토리지에 새 버전을 보여 줘요.
+- PR을 열면 `Check modules`가 모듈 단위 시험과 데몬·익스텐션 적합성 시험을 실행해요. Actions 탭에서 직접 실행하면 실제 데몬으로 예제 서버도 확인해요. `trial_module`에 모듈 폴더 이름을 입력하면 임시 러너에서 해당 게임 서버를 설치하고 실행해요.
+- 발행할 때만 해당 모듈의 `[module].version`을 올려 `main`에 병합해요. 사바쨩 저장소의 [모듈·익스텐션 발행 작업](https://github.com/WareAoba/saba-chan/blob/main/.github/workflows/publish-addons.yml)은 6시간마다 `main`에서 새 버전을 찾아요. 검사와 서명 승인을 거치면 `beta`로 발행해요. `stable`에는 별도로 승격해요.
+- 앱과 함께 발행할 때는 [앱 발행 작업](https://github.com/WareAoba/saba-chan/blob/main/.github/workflows/publish.yml)이 지정한 커밋에서 모듈별로 `module-<이름>.zip`을 만들어요. 커밋을 지정하지 않으면 `main`을 사용해요.
 
 ---
 

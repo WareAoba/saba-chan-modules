@@ -97,10 +97,27 @@ jobs:
         run: |
           [[ "$MODULE" =~ ^[a-z0-9][a-z0-9_-]*$ && -f "$MODULE/module.toml" ]]
           core="$PWD/saba-chan/target/debug/saba-core"
-          "$core" module validate "$MODULE"
-          "$core" module audit "$MODULE"
-          python conformance/trial.py "$MODULE" --saba-core "$core" --extensions "$PWD/saba-chan-extensions" \
-            --out "$RUNNER_TEMP/trial-report"
+          git fetch -q --depth=1 origin main
+          if [[ "$MODULE" == minecraft ]]; then
+            # 이 검증 브랜치에서는 PR 본문의 조사 표를 메이커에 전달한다.
+            test ! -e "$MODULE/RESEARCH.md"
+            cat > "$MODULE/RESEARCH.md" <<'TABLE'
+          ## 모듈 조사 표
+
+          | 확인 대상 | 적용 범위와 근거 | 출처 |
+          |---|---|---|
+          | Java 서버 실행 | 공식 JAR을 사용한다. 기본 실행 인수는 `-jar server.jar nogui`다. 26.1부터 Java 25가 필요하다. | [공식 서버](https://www.minecraft.net/en-us/download/server) · [Java Edition 26.1](https://www.minecraft.net/en-us/article/minecraft-java-edition-26-1) |
+          | EULA 설정 | 서버 소프트웨어에 적용되는 약관은 그대로다. 모듈이 설치·시작 시 서버 폴더의 `eula.txt`에 `eula=true`를 설정한다. 개인 동의 기록은 만들지 않는다. | [Minecraft EULA](https://www.minecraft.net/en-us/eula) · [서버 데이터 파일](https://docs.papermc.io/paper/reference/vanilla-data-files/) |
+          | 다른 서버 종류 | Paper의 실행 JAR과 Fabric 서버 런처도 같은 실행 준비 과정을 거친다. | [Paper](https://docs.papermc.io/paper/getting-started/) · [Fabric](https://fabricmc.net/use/server/) |
+          | 설정과 포트 | `server.properties`의 기본값은 `level-name=world`, `server-port=25565`다. 기본 명령 경로는 표준 입력이다. 관리형 시작을 끄면 데몬의 RCON 설정을 쓴다. | [서버 설정](https://docs.papermc.io/paper/reference/server-properties/) · `minecraft/module.toml` |
+          | 명령과 저장 | `list`로 접속자를 확인하고 `stop`으로 종료한다. 실행 중 백업은 `save-off`, `save-all flush`, `save-on`을 사용한다. | [명령과 권한](https://docs.papermc.io/paper/reference/permissions/) · `minecraft/module.toml` |
+          | 복원할 데이터 | 월드·설정과 운영자·접속 허용·차단 명단을 백업한다. 서버 루트의 `usercache.json`은 프로필 정보 캐시다. 플러그인과 월드 안의 동명 파일은 계속 검사한다. | [백업](https://docs.papermc.io/paper/updating/) · [파일 구성](https://docs.papermc.io/paper/reference/configuration/) |
+          | 실제 실행 | Linux에서 26.4.1을 설치하고 시작했다. 서버의 준비 로그와 `help`에서 명령 19개를 확인했다. 정상 종료 후 저장 파일을 확인했다. | [실측](https://github.com/WareAoba/saba-chan-modules/actions/runs/51384059957) |
+          TABLE
+          fi
+          export SABA_EXTENSIONS_DIR="$PWD/saba-chan-extensions"
+          python maker/check.py "$MODULE" --saba-core "$core" --shared-libs "$PWD/saba-chan/modules" \
+            --extensions "$SABA_EXTENSIONS_DIR" --base FETCH_HEAD --trial --trial-out "$RUNNER_TEMP/trial-report"
       - name: Record the trial result
         if: always() && inputs.trial_module != ''
         run: |

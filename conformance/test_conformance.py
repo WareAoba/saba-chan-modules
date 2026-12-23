@@ -24,7 +24,6 @@ import pathlib
 import subprocess
 import sys
 import threading
-import time
 import warnings
 
 import jsonschema
@@ -365,9 +364,10 @@ def test_functions_table(module):
     assert not forgotten, f"만들어 놓고 FUNCTIONS에 안 넣은 함수: {forgotten}"
     dangling = sorted(k for k, v in table.items() if v is not None and v not in defined and k in DAEMON_FUNCTIONS)
     assert not dangling, f"FUNCTIONS가 가리키는 최상위 함수가 없다: {dangling}"
-    # module.toml이 이름으로 선언한 함수 ([[queries]]·[status] players)도 표에 있어야 데몬이 부를 수 있다
+    # module.toml에 이름으로 선언한 함수도 표에 있어야 데몬이 부를 수 있다
     named = {q.get("function") for q in module.manifest.get("queries", [])}
     named.add((module.manifest.get("status") or {}).get("players"))
+    named.add(((module.manifest.get("extensions") or {}).get("saba-core") or {}).get("chat_send"))
     undeclared = sorted(f for f in named if f and f not in table)
     assert not undeclared, f"module.toml이 부르는 함수가 FUNCTIONS에 없다: {undeclared}"
     hooks = hook_functions_missing(module.manifest, table)
@@ -562,45 +562,33 @@ def stop_answer_problems(result, still_alive, managed=False, request_accepted=Fa
     return []
 
 
-def _spawn_server_stand_in():
-    """정지 대상 프로세스. POSIX에서는 고아로 만들어 끝나면 바로 사라지게 한다(좀비로 남아 살아 보이지 않게)"""
-    if os.name == "nt":
-        return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]).pid
-    out = subprocess.run(["sh", "-c", "sleep 60 >/dev/null 2>&1 & echo $!"], capture_output=True, text=True, check=True)
-    return int(out.stdout.strip())
-
-
-def _alive(pid):
-    if os.name == "nt":
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True)
-        return str(pid) in out.stdout
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
-
-
-def test_plain_stop_never_kills_without_saving(module, shared_libs, tmp_path):
-    """콘솔이 없는(데몬이 닫힌) 서버에 일반 정지: 저장 후 종료를 요청해 끝내거나, 길이 없으면 죽이지 않고 알린다"""
+@pytest.fixture
+def server(module):
     table, _ = functions_table(module)
     if "stop" not in (table or {}):
         pytest.skip("stop 미지원")
-    pid = _spawn_server_stand_in()
+    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as proc:
+        # POSIX에서는 부모가 회수해야 모듈의 종료 대기 중에도 PID가 사라진다.
+        reaper = threading.Thread(target=proc.wait)
+        reaper.start()
+        try:
+            yield proc
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            reaper.join()
+
+
+def test_plain_stop_never_kills_without_saving(module, shared_libs, tmp_path, server):
+    """콘솔이 없는(데몬이 닫힌) 서버에 일반 정지: 저장 후 종료를 요청해 끝내거나, 길이 없으면 죽이지 않고 알린다"""
+    config = {**sandbox_config(tmp_path), "managed": False, "pid": server.pid, "force": False}
+    result = call(module, shared_libs, "stop", config, tmp_path)
     try:
-        result = call(module, shared_libs, "stop", {**sandbox_config(tmp_path), "managed": False, "pid": pid, "force": False}, tmp_path)
-        for _ in range(20):  # 끝낸 프로세스가 목록에서 사라지기까지 잠깐 걸린다
-            if not _alive(pid):
-                break
-            time.sleep(0.1)
-        problems = stop_answer_problems(result, _alive(pid))
-        assert not problems, f"{result}\n" + "\n".join(problems)
-    finally:
-        if _alive(pid):
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
-            else:
-                os.kill(pid, 9)
+        server.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        pass
+    problems = stop_answer_problems(result, server.poll() is None)
+    assert not problems, f"{result}\n" + "\n".join(problems)
 
 
 def test_kit_catches_a_stop_that_kills_without_saving():
@@ -620,22 +608,14 @@ def test_kit_accepts_a_managed_stop_request_while_the_server_exits():
     assert stop_answer_problems(unavailable, still_alive=False, managed=True)
 
 
-def test_managed_stop_returns_after_an_accepted_request(module, shared_libs, tmp_path):
-    table, _ = functions_table(module)
-    if "stop" not in (table or {}):
-        pytest.skip("stop 미지원")
+def test_managed_stop_returns_after_an_accepted_request(module, shared_libs, tmp_path, server):
     requests = []
-    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as server:
-        try:
-            result = call(module, shared_libs, "stop", {**sandbox_config(tmp_path), "pid": server.pid, "force": False},
-                          tmp_path, accepted_requests=requests)
-            problems = stop_answer_problems(result, server.poll() is None, managed=True,
-                                           request_accepted=stop_request_accepted(module.manifest, requests))
-            assert result.get("success") is True and not problems, f"{result}\n{problems}"
-            assert server.poll() is None, "managed 모듈이 요청 뒤 직접 프로세스를 끝냈다"
-        finally:
-            if server.poll() is None:
-                server.terminate()
+    result = call(module, shared_libs, "stop", {**sandbox_config(tmp_path), "pid": server.pid, "force": False},
+                  tmp_path, accepted_requests=requests)
+    problems = stop_answer_problems(result, server.poll() is None, managed=True,
+                                   request_accepted=stop_request_accepted(module.manifest, requests))
+    assert result.get("success") is True and not problems, f"{result}\n{problems}"
+    assert server.poll() is None, "managed 모듈이 요청 뒤 직접 프로세스를 끝냈다"
 
 
 def test_host_call_drains_stdout_while_the_module_runs(tmp_path, monkeypatch):

@@ -568,11 +568,15 @@ def server(module):
     if "stop" not in (table or {}):
         pytest.skip("stop 미지원")
     with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as proc:
+        # POSIX에서는 부모가 회수해야 모듈의 종료 대기 중에도 PID가 사라진다.
+        reaper = threading.Thread(target=proc.wait)
+        reaper.start()
         try:
             yield proc
         finally:
             if proc.poll() is None:
                 proc.kill()
+            reaper.join()
 
 
 def test_plain_stop_never_kills_without_saving(module, shared_libs, tmp_path, server):

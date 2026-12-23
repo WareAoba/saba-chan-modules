@@ -231,7 +231,7 @@
       "java_version_too_old": "Install Java {{required}} or later from https://adoptium.net/. This Minecraft version requires a newer Java.",
       "server_jar_not_specified": "Set the server.jar path in instance settings.",
       "server_jar_not_found": "Download the official Minecraft server from https://www.minecraft.net/download/server, or check the path in settings.",
-      "eula_not_accepted": "Click 'Accept EULA' in server settings, or set eula=true directly in eula.txt.",
+      "eula_not_accepted": "Check that the server can read and write eula.txt in its folder, then restart it.",
       "port_in_use": "Port {{port}} in use. Stop the other application or change the server port.",
       "out_of_memory": "Increase the RAM allocation in server settings (e.g. 4G or 8G) and close other applications to free memory.",
       "world_corrupt": "Restore the world from a backup, or delete the world folder to generate a new one. Deleting it erases the old world.",
@@ -263,7 +263,6 @@
     "properties_updated": "server.properties updated",
     "properties_reset": "server.properties reset to defaults",
     "properties_using_defaults": "server.properties missing; showing defaults",
-    "eula_accepted": "Minecraft EULA accepted",
     "server_reset_complete": "Server reset complete",
     "server_reset_deleted": "{{count}} items deleted",
     "server_installed": "Minecraft server {{version}} installed ({{path}})"
@@ -285,9 +284,6 @@
       "addons": "Plugins, mods and their settings (Saba-chan does not download them again)",
       "logs": "Logs and caches"
     }
-  },
-  "agreements": {
-    "eula": "Minecraft End User License Agreement (EULA)"
   },
   "lists": {
     "whitelist": "Whitelist",

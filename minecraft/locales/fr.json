@@ -220,7 +220,7 @@
       "java_version_too_old": "Installez Java {{required}} ou plus depuis https://adoptium.net/. Les versions actuelles de Minecraft nécessitent un Java récent.",
       "server_jar_not_specified": "Définissez le chemin de server.jar dans les paramètres de l'instance.",
       "server_jar_not_found": "Téléchargez le serveur Minecraft officiel depuis https://www.minecraft.net/download/server ou vérifiez le chemin dans les paramètres.",
-      "eula_not_accepted": "Cliquez sur 'Accepter le CLUF' dans les paramètres du serveur, ou définissez manuellement eula=true dans eula.txt.",
+      "eula_not_accepted": "Vérifiez les droits de lecture et d’écriture du fichier eula.txt dans le dossier du serveur, puis redémarrez le serveur.",
       "port_in_use": "Port {{port}} déjà utilisé. Arrêtez l'autre application ou changez le port du serveur dans les paramètres.",
       "out_of_memory": "Augmentez l'allocation de RAM dans les paramètres du serveur (ex. 4G ou 8G), ou fermez d'autres applications pour libérer de la mémoire.",
       "world_corrupt": "Restaurez le monde depuis une sauvegarde, ou supprimez le dossier du monde pour en générer un nouveau. La suppression efface l'ancien monde.",
@@ -252,7 +252,6 @@
     "properties_updated": "server.properties mis à jour",
     "properties_reset": "server.properties rétabli aux valeurs par défaut",
     "properties_using_defaults": "server.properties absent, valeurs par défaut affichées",
-    "eula_accepted": "EULA Minecraft acceptée",
     "server_reset_complete": "Réinitialisation du serveur terminée",
     "server_reset_deleted": "{{count}} éléments supprimés",
     "server_installed": "Serveur Minecraft {{version}} installé ({{path}})"
@@ -274,9 +273,6 @@
       "addons": "Plugins, mods et leurs réglages (Saba-chan ne les retélécharge pas)",
       "logs": "Journaux et caches"
     }
-  },
-  "agreements": {
-    "eula": "Contrat de licence utilisateur final de Minecraft (CLUF)"
   },
   "lists": {
     "whitelist": "Liste blanche",

@@ -18,7 +18,7 @@ supported = ["stdin"]
 default = "stdin"
 
 [config]
-server_executable = "trialgame_server.py"
+server_executable = "trialgame.jar"
 default_port = 30000
 stop_command = "stop"
 

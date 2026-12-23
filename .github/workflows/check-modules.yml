@@ -5,6 +5,12 @@ name: Check modules
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      trial_module:
+        description: '실측할 모듈 폴더 이름. 비워 두면 실제 게임 서버는 받지 않습니다.'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -16,9 +22,11 @@ concurrency:
 jobs:
   conformance:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # i18n.py, daemon_rcon.py: 데몬이 모듈에 넣어 주는 공용 파일.
       # 데몬 저장소에 같은 이름의 브랜치가 있으면 그것을 쓴다 (모듈과 데몬을 같이 바꾸는 작업)
       - name: Pick the saba-chan branch
@@ -37,7 +45,8 @@ jobs:
           repository: WareAoba/saba-chan
           ref: ${{ steps.core.outputs.ref }}
           path: saba-chan
-          sparse-checkout: modules
+          persist-credentials: false
+          sparse-checkout: ${{ github.event_name == 'pull_request' && 'modules' || '' }}
       # 팰월드 설정 테스트는 ue4_ini 익스텐션을 쓴다 (같은 이름 브랜치가 있으면 그것)
       - name: Pick the extensions branch
         id: ext
@@ -55,13 +64,47 @@ jobs:
           repository: WareAoba/saba-chan-extensions
           ref: ${{ steps.ext.outputs.ref }}
           path: saba-chan-extensions
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
-      - run: pytest conformance -W default --shared-libs saba-chan/modules
+      - run: python -m pip install -q -r requirements-dev.txt
+      - name: Build the daemon and runner for the fixture trial
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: saba-chan
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: cargo build --locked -q -p saba-core -p saba-runner --bins
+      - name: Check module contracts
+        env:
+          SABA_EXTENSIONS_DIR: ${{ github.workspace }}/saba-chan-extensions
+          FULL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          args=()
+          if [[ "$FULL" == true ]]; then
+            args+=(--saba-core "$PWD/saba-chan/target/debug/saba-core")
+          fi
+          python -m pytest conformance -q -rs -W default --shared-libs saba-chan/modules "${args[@]}"
       # 모듈 단위 테스트 (pytest.ini testpaths)
       - run: pytest -q
         env:
           SABA_RUNTIME_DIR: saba-chan/modules
           SABA_EXTENSIONS_DIR: saba-chan-extensions
+      - name: Validate and run the selected module on a temporary server
+        if: "!cancelled() && github.event_name == 'workflow_dispatch' && inputs.trial_module != ''"
+        env:
+          MODULE: ${{ inputs.trial_module }}
+        run: |
+          [[ "$MODULE" =~ ^[a-z0-9][a-z0-9_-]*$ && -f "$MODULE/module.toml" ]]
+          core="$PWD/saba-chan/target/debug/saba-core"
+          "$core" module validate "$MODULE"
+          "$core" module audit "$MODULE"
+          python conformance/trial.py "$MODULE" --saba-core "$core" --extensions "$PWD/saba-chan-extensions" \
+            --out "$RUNNER_TEMP/trial-report"
+      - name: Record the trial result
+        if: always() && inputs.trial_module != ''
+        run: |
+          if [[ -f "$RUNNER_TEMP/trial-report/trial-report.md" ]]; then
+            cat "$RUNNER_TEMP/trial-report/trial-report.md"
+            cat "$RUNNER_TEMP/trial-report/trial-report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi

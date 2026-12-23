@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -72,6 +73,17 @@ def test_play_data_ignores_logs_and_locks():
     assert trial.play_data(files) == ["world/level.dat"]
 
 
+def test_play_data_distinguishes_the_server_profile_cache_from_saved_data(tmp_path):
+    server = tmp_path / "server"
+    saved = ["server/ops.json", "server/whitelist.json", "server/plugins/users/usercache.json",
+             "server/world/usercache.json", "server/world/playerdata/player.dat"]
+    files = ["server/usercache.json", *saved]
+    assert trial.play_data(files, instance_dir=tmp_path, server_dir=server) == saved
+    external = tmp_path.parent / "outside"
+    files = [(external / "usercache.json").as_posix(), *saved]
+    assert trial.play_data(files, instance_dir=tmp_path, server_dir=external) == saved
+
+
 def _backup_zip(path, manifest_name, entries):
     with zipfile.ZipFile(path, "w") as z:
         z.writestr(manifest_name, json.dumps({"version": 2, "paths": entries, "files": []}))
@@ -120,9 +132,17 @@ def test_trial_runs_the_fixture_module_through_a_real_daemon(pytestconfig, tmp_p
     saba_core = pytestconfig.getoption("--saba-core")
     if not saba_core:
         pytest.skip("--saba-core <saba-core 실행 파일>을 주면 데몬으로 실측한다")
+    # 데몬이 허용하는 Java 런타임으로 서버를 띄우도록 JDK 17 이상으로 임시 배포판을 만든다.
+    module = shutil.copytree(HERE / "fixtures" / "trialgame", tmp_path / "trialgame")
+    source = module / "server" / "TrialGame.java"
+    jar = source.parent / trial.load_manifest(module)["config"]["server_executable"]
+    subprocess.run(["javac", "--release", "17", "-encoding", "UTF-8", "-d", str(tmp_path), str(source)],
+                   check=True, timeout=60)
+    subprocess.run(["jar", "--create", "--file", str(jar), "--main-class", source.stem,
+                    "-C", str(tmp_path), source.with_suffix(".class").name], check=True, timeout=60)
     out = tmp_path / "report"
     proc = subprocess.run(
-        [sys.executable, str(HERE / "trial.py"), str(HERE / "fixtures" / "trialgame"), "--saba-core", saba_core,
+        [sys.executable, str(HERE / "trial.py"), str(module), "--saba-core", saba_core,
          "--out", str(out), "--install-timeout", "300"],
         capture_output=True, text=True, encoding="utf-8", timeout=900,
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},

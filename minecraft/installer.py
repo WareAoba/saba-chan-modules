@@ -19,7 +19,7 @@ import server_types
 from daemon_rcon import (ChecksumMismatch, download, force_kill, progress, remote_access_values, safe_join, setting_file_keys,
                          settings_to_file)
 from java import JavaDetector, JavaDownloader, required_java
-from properties import EulaManager, ServerPropertiesManager
+from properties import ServerPropertiesManager, ensure_eula
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 i18n = I18n(MODULE_DIR)
@@ -165,14 +165,13 @@ class ServerInstaller:
 
     @staticmethod
     def install_server(version_id, install_dir, jar_name="server.jar",
-                       accept_eula=False, initial_settings=None, server_type="vanilla"):
+                       initial_settings=None, server_type="vanilla"):
         """Download and install a Minecraft server.
 
         Args:
             version_id: Minecraft version (e.g., "1.21.11")
             install_dir: Directory to install into (created if needed)
             jar_name: Name for the server jar file
-            accept_eula: Whether to auto-accept the EULA
             initial_settings: Optional dict of server.properties settings
 
         Returns:
@@ -245,7 +244,7 @@ class ServerInstaller:
             try:
                 return ServerInstaller._install_with_installer(
                     server_type, version_id, source, details, install_path, build_dir, part_path, jar_name,
-                    accept_eula, initial_settings)
+                    initial_settings)
             finally:
                 _remove_tree(build_dir)
 
@@ -313,7 +312,7 @@ class ServerInstaller:
             "size": downloaded,
             "java_major_version": details.get("java_major_version"),
         }
-        failed = ServerInstaller._apply_first_settings(result, install_path, accept_eula, initial_settings)
+        failed = ServerInstaller._apply_first_settings(result, install_path, initial_settings)
         if failed:
             return failed
 
@@ -347,13 +346,11 @@ class ServerInstaller:
         return result
 
     @staticmethod
-    def _apply_first_settings(result, install_path, accept_eula, initial_settings):
-        """설치한 서버 폴더에 EULA 동의와 처음 설정(server.properties)을 쓰고 result에 적는다.
-        처음 설정을 쓰지 못하면 설치 실패 답(settings_write_failed), 아니면 None"""
-        # Accept EULA if requested
-        if accept_eula:
-            ok = EulaManager.accept_eula(install_path)
-            result["eula_accepted"] = ok
+    def _apply_first_settings(result, install_path, initial_settings):
+        """설치한 서버의 eula.txt와 처음 설정을 쓴다. 실패하면 설치 오류를 반환한다."""
+        if not ensure_eula(install_path):
+            return {"success": False, "error_code": "settings_write_failed",
+                    "message": i18n.t("errors.eula_write_failed")}
 
         if initial_settings and isinstance(initial_settings, dict):
             mgr = ServerPropertiesManager(install_path)
@@ -445,7 +442,7 @@ class ServerInstaller:
 
     @staticmethod
     def _install_with_installer(server_type, version_id, source, details, install_path, build_dir, installer_jar,
-                                jar_name, accept_eula, initial_settings):
+                                jar_name, initial_settings):
         """공식 설치기(Quilt·Forge·NeoForge 설치기, BuildTools)를 받아 고정 판 포터블 Java로 돌린다.
         설치기는 서버 폴더 안의 build_dir에서 돌고 서버는 build_dir/server에 만든다. 메이븐 저장소와 임시 파일도
         build_dir에 둔다 (호출한 쪽이 지운다). 고른 종류·판의 서버가 생겼는지 확인한 뒤에만 서버 폴더로 옮긴다:
@@ -535,7 +532,7 @@ class ServerInstaller:
         # 1.17+ Forge·NeoForge는 실행 jar 없이 인자 파일로 뜬다 (server_types.launch_target)
         if jar_path:
             result["executable_path"] = jar_path
-        failed = ServerInstaller._apply_first_settings(result, install_path, accept_eula, initial_settings)
+        failed = ServerInstaller._apply_first_settings(result, install_path, initial_settings)
         if failed:
             return failed
         result["message"] = i18n.t("messages.server_installed", version=version_id, path=install_path)

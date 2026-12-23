@@ -21,7 +21,7 @@ import plugins
 import server_types
 from installer import ServerInstaller
 from java import JavaDetector, JavaDownloader, required_java
-from properties import EulaManager, ServerPropertiesManager, _default_properties
+from properties import ServerPropertiesManager, _default_properties, ensure_eula
 import daemon_rcon
 from daemon_rcon import (COMPACT_OBJECT_HEADERS, PathOutside, enforce_remote_access, graceful_stop, is_process_alive, java_heap,
                          rcon_access, request_console, request_terminate, safe_join, safe_name, setting_file_keys,
@@ -290,7 +290,7 @@ def _fetch_portable_java(config):
 def validate(config):
     """
     Validate all prerequisites before starting.
-    Checks: Java, server jar, EULA, working dir, port availability.
+    Checks: Java, server jar, working dir, port availability.
     """
     issues = []
     server_jar = _resolve_server_jar(config)
@@ -340,23 +340,10 @@ def validate(config):
                 "solution": i18n.t("errors.solutions.working_dir_error"),
             })
 
-    # EULA
-    actual_working = working_dir or (os.path.dirname(server_jar) if server_jar else "")
-    eula_accepted = False
-    if actual_working:
-        eula_accepted, _ = EulaManager.check_eula(actual_working)
-        if not eula_accepted:
-            issues.append({
-                "code": "EULA_NOT_ACCEPTED", "severity": "critical",
-                "message": i18n.t("errors.detect.eula_not_accepted"),
-                "solution": i18n.t("errors.solutions.eula_not_accepted"),
-            })
-
     return {
         "success": len([i for i in issues if i["severity"] == "critical"]) == 0,
         "issues": issues,
         "java_info": java_info,
-        "eula_accepted": eula_accepted,
     }
 
 
@@ -525,9 +512,12 @@ def get_launch_command(config):
     abs_working_dir = os.path.abspath(working_dir)
 
     # 미리보기(preview)는 아무 파일도 고치지 않는다
-    if not config.get("preview") and not _enforce_rcon_policy(abs_working_dir, config=config):
-        # RCON 값이 관리형 여부와 어긋난 채 뜨면 데몬이 명령을 보낼 길이 맞지 않는다: 띄우지 않고 알린다
-        return {"success": False, "message": i18n.t("errors.properties_write_failed")}
+    if not config.get("preview"):
+        if not ensure_eula(abs_working_dir):
+            return {"success": False, "message": i18n.t("errors.eula_write_failed")}
+        if not _enforce_rcon_policy(abs_working_dir, config=config):
+            # RCON 값과 관리 방식이 다르면 데몬이 명령을 보낼 수 없다.
+            return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
     return {
         "success": True,
@@ -839,22 +829,6 @@ def reset_server(config):
         "errors": errors,
         "message": " ".join(msg_parts) if msg_parts
                    else i18n.t("messages.server_reset_complete"),
-    }
-
-
-def accept_agreements(config):
-    """사용자가 동의한 약관(module.toml `[[agreements]]`)을 파일에 쓴다. eula가 있으면 eula.txt에 true"""
-    if "eula" not in (config.get("accepted_agreements") or []):
-        return {"success": True}
-    working_dir = config.get("working_dir")
-    if not working_dir:
-        return {"success": False, "message": i18n.t("errors.no_working_dir")}
-
-    ok = EulaManager.accept_eula(working_dir)
-    return {
-        "success": ok,
-        "message": i18n.t("messages.eula_accepted") if ok
-                   else i18n.t("errors.eula_write_failed"),
     }
 
 
@@ -1263,7 +1237,6 @@ def install_server(config):
         version (str): Minecraft version (e.g., "1.21.11")
         install_dir (str): Directory to install into
         server_executable (str): Name for server jar (default: "server.jar")
-        accepted_agreements (list): 사용자가 동의한 약관 id. "eula"가 있으면 eula.txt에 동의를 쓴다
         settings (dict): 인스턴스 설정. server.properties 키는 처음 값으로 쓴다
         initial_settings (dict): Optional initial server.properties values (settings보다 우선)
     """
@@ -1276,7 +1249,6 @@ def install_server(config):
         return {"success": False, "message": i18n.t("errors.no_install_dir")}
 
     jar_name = os.path.basename(config.get("server_executable") or "server.jar")
-    do_eula = "eula" in (config.get("accepted_agreements") or [])
     settings = config.get("settings") or {}
     # 데몬이 넘긴 인스턴스 설정(프리셋·옮긴 포트) 중 server.properties 키만 처음 값으로 쓴다
     file_keys = setting_file_keys(MODULE_DIR)
@@ -1292,7 +1264,6 @@ def install_server(config):
             version_id=version_id,
             install_dir=install_dir,
             jar_name=jar_name,
-            accept_eula=do_eula,
             initial_settings=initial_settings,
             server_type=server_type,
         )
@@ -1349,7 +1320,6 @@ FUNCTIONS = {
     "reset_server": reset_server,
     "reset_preview": reset_preview,
     "read_lists": read_lists,
-    "accept_agreements": accept_agreements,
     "diagnose_log": diagnose_log,
     "list_versions": list_versions,
     "get_version_details": get_version_details,

@@ -28,7 +28,7 @@
   - 애매하면 높은 쪽을 고른다. `description`도 꼭 쓴다(AI·권한이 읽는다).
 - 읽기 전용 조회는 `[[queries]]`(function 이름), 접속자 수는 `[status] players`(공식 API·명령으로. 1분 갱신은 명령·REST 요청을 보내지 않는다, optional.md).
 - `[backup]`: lifecycle.md §백업.
-- 약관은 `[[agreements]]`(id, https url) + `accept_agreements`. 모듈이 동의를 가정하지 않는다.
+- 사용자 확인이 필요한 약관만 `[[agreements]]`(id, https url)와 `accept_agreements`로 처리한다. 모듈이 직접 준비하는 실행 설정은 사용자 동의 기록으로 남기지 않는다.
 - 추천 설정 묶음은 `[[presets]]`. 비밀번호·경로 설정은 넣지 않는다.
 - 코드가 쓰는 위험 능력은 `[permissions]`(network, spawn_process, native_code, dynamic_code, env_secrets, fs_outside_instance)에 선언한다. `saba-core module audit`이 맞는지 잰다.
 - REST를 받는 게임은 `[protocols.rest]`에 접속값이 든 설정 이름을 적는다: `host_setting`, `port_setting`(`port = true` 설정), `password_setting`(`type = "password"` 설정), `username`(게임이 정한 사용자 이름). 데몬에 게임별 기본값은 없다. 모듈은 게임 설정 파일의 비밀번호를 `get_launch_command`의 `rest_credentials.rest_password`와 `get_credentials`의 `rest_password`로 돌려준다(palworld). `[credential_map]`은 없어졌다.

@@ -223,7 +223,7 @@
       "java_version_too_old": "Java {{required}} 以降を https://adoptium.net/ からインストールしてください。この Minecraft バージョンには新しい Java が必要です。",
       "server_jar_not_specified": "インスタンス設定で server.jar のパスを指定してください。",
       "server_jar_not_found": "https://www.minecraft.net/download/server から公式の Minecraft サーバーをダウンロードするか、設定のパスを確認してください。",
-      "eula_not_accepted": "サーバー設定の「EULA に同意」ボタンを押すか、eula.txt で直接 eula=true に設定してください。",
+      "eula_not_accepted": "サーバーフォルダーの eula.txt を読み書きできることを確認し、サーバーを再起動してください。",
       "port_in_use": "ポート {{port}} は使用中。他のアプリケーションを終了するか、サーバーポートを変更してください。",
       "out_of_memory": "サーバー設定で RAM 割り当てを増やし(例: 4G または 8G)、他のアプリケーションを終了してメモリを確保してください。",
       "world_corrupt": "バックアップからワールドを復元するか、ワールドフォルダを削除して新しいワールドを生成してください。削除すると古いワールドは失われます。",
@@ -255,7 +255,6 @@
     "properties_updated": "server.properties を更新しました",
     "properties_reset": "server.properties を既定値に戻しました",
     "properties_using_defaults": "server.properties がないため既定値を表示中",
-    "eula_accepted": "Minecraft EULA に同意済み",
     "server_reset_complete": "サーバーリセット完了",
     "server_reset_deleted": "{{count}}個のアイテムを削除",
     "server_installed": "Minecraft サーバー {{version}} をインストールしました({{path}})"
@@ -277,9 +276,6 @@
       "addons": "プラグイン・MODとその設定(サバちゃん は再ダウンロードしません)",
       "logs": "ログとキャッシュ"
     }
-  },
-  "agreements": {
-    "eula": "Minecraft エンドユーザー使用許諾契約 (EULA)"
   },
   "lists": {
     "whitelist": "ホワイトリスト",

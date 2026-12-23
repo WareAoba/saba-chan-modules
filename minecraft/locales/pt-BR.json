@@ -220,7 +220,7 @@
       "java_version_too_old": "Instale o Java {{required}} ou superior em https://adoptium.net/. Esta versão do Minecraft exige um Java recente.",
       "server_jar_not_specified": "Defina o caminho de server.jar na configuração da instância.",
       "server_jar_not_found": "Baixe o servidor oficial do Minecraft em https://www.minecraft.net/download/server ou verifique o caminho nas configurações.",
-      "eula_not_accepted": "Clique em 'Aceitar EULA' nas configurações do servidor ou defina eula=true diretamente em eula.txt.",
+      "eula_not_accepted": "Verifique se é possível ler e gravar o arquivo eula.txt na pasta do servidor e reinicie o servidor.",
       "port_in_use": "Porta {{port}} em uso. Encerre a outra aplicação ou altere a porta do servidor.",
       "out_of_memory": "Aumente a RAM alocada nas configurações do servidor (ex.: 4G ou 8G) e feche outras aplicações para liberar memória.",
       "world_corrupt": "Restaure o mundo de um backup, ou delete a pasta do mundo para gerar um novo. Deletar a pasta apaga o mundo antigo.",
@@ -252,7 +252,6 @@
     "properties_updated": "server.properties atualizado",
     "properties_reset": "server.properties redefinido para os valores padrão",
     "properties_using_defaults": "Sem server.properties; exibindo valores padrão",
-    "eula_accepted": "EULA do Minecraft aceito",
     "server_reset_complete": "Redefinição do servidor concluída",
     "server_reset_deleted": "{{count}} itens excluídos",
     "server_installed": "Servidor Minecraft {{version}} instalado ({{path}})"
@@ -274,9 +273,6 @@
       "addons": "Plugins, mods e suas configurações (a Saba-chan não os baixa de novo)",
       "logs": "Logs e caches"
     }
-  },
-  "agreements": {
-    "eula": "Contrato de Licença de Usuário Final do Minecraft (EULA)"
   },
   "lists": {
     "whitelist": "Lista branca",

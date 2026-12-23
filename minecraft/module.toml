@@ -49,7 +49,7 @@ kick_command = "kick"
 # 월드 백업 (A2). Bukkit 계열은 네더·엔드를 따로 둔다 (없으면 빠진다)
 [backup]
 # 월드와 서버 루트의 데이터 파일(권한·밴·화이트리스트)과 설정. 없는 경로는 데몬이 뺀다
-# (PaperMC 문서 "Vanilla data files"). eula.txt는 동의를 복원으로 대신하지 않도록 넣지 않는다
+# (PaperMC 문서 "Vanilla data files"). eula.txt는 설치·시작 때 모듈이 준비하므로 백업하지 않는다
 # 플러그인·모드 서버: plugins/·mods/(jar와 각 플러그인 데이터)와 config/, Bukkit 계열 설정 파일
 # (PaperMC 문서 "Configuration"). 사바쨩이 다시 받아 주지 않으므로 넣는다. 캐시(.paper-remapped,
 # libraries, logs)는 넣지 않는다. plugins/는 hook(backup_paths)이 다시 그릴 수 있는 지도 타일을 빼고 고른다
@@ -1641,11 +1641,6 @@ description = "One life on hard difficulty"
 [presets.settings]
 hardcore = true
 difficulty = "hard"
-
-# 켜기 전에 사용자가 원문을 읽고 동의해야 하는 약관 (이름은 locales `agreements.eula`)
-[[agreements]]
-id = "eula"
-url = "https://aka.ms/MinecraftEULA"
 
 # 플레이어 목록 (saba-core `[[lists]]`, 이름은 locales `lists.<id>`). 지금 명단은 read_lists()가 서버 폴더의
 # whitelist.json·ops.json·banned-players.json에서 읽고(PaperMC 문서 "Vanilla data files"), 넣기·빼기는 위 명령으로 한다

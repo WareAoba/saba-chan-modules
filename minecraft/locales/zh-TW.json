@@ -220,7 +220,7 @@
       "java_version_too_old": "從 https://adoptium.net/ 安裝 Java {{required}} 以上。目前的 Minecraft 版本需要較新的 Java。",
       "server_jar_not_specified": "在實例設定中指定 server.jar 的路徑。",
       "server_jar_not_found": "從 https://www.minecraft.net/download/server 下載官方 Minecraft 伺服器，或檢查設定中的路徑。",
-      "eula_not_accepted": "在伺服器設定中點選「接受EULA」，或在 eula.txt 中手動設定 eula=true。",
+      "eula_not_accepted": "請檢查伺服器資料夾中 eula.txt 的讀寫權限，然後重新啟動伺服器。",
       "port_in_use": "連接埠 {{port}} 已被佔用。停止其他應用程式，或在設定中變更伺服器連接埠。",
       "out_of_memory": "在伺服器設定中增加 RAM 配置（如 4G 或 8G），或關閉其他應用程式以釋放記憶體。",
       "world_corrupt": "從備份還原世界，或刪除世界資料夾以產生新世界。刪除後，舊世界將遺失。",
@@ -252,7 +252,6 @@
     "properties_updated": "server.properties 已更新",
     "properties_reset": "server.properties 已還原為預設值",
     "properties_using_defaults": "server.properties 不存在，顯示預設值",
-    "eula_accepted": "Minecraft EULA 已接受",
     "server_reset_complete": "伺服器重設完成",
     "server_reset_deleted": "已刪除 {{count}} 個項目",
     "server_installed": "Minecraft 伺服器 {{version}} 已安裝（{{path}}）"
@@ -274,9 +273,6 @@
       "addons": "外掛、模組及其設定(Saba-chan 不會重新下載)",
       "logs": "記錄與快取"
     }
-  },
-  "agreements": {
-    "eula": "Minecraft 終端使用者授權合約 (EULA)"
   },
   "lists": {
     "whitelist": "白名單",

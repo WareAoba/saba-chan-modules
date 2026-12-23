@@ -13,7 +13,7 @@ MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 DAEMON_FUNCTIONS = {
     "get_launch_command", "stop", "status", "command", "validate", "configure",
     "read_properties", "reset_properties", "reset_server", "reset_preview", "read_lists", "import_settings",
-    "accept_agreements", "diagnose_log", "list_versions",
+    "diagnose_log", "list_versions",
     "get_version_details", "install_server", "get_installed_version", "instance_commands",
 }
 
@@ -732,6 +732,7 @@ def test_new_install_writes_the_instance_settings_to_server_properties(tmp_path)
                                            "settings": {"port": 25570, "difficulty": "hard", "pvp": False,
                                                         "ram": "4G", "server_type": "vanilla"}})
     assert result["success"], result
+    assert "eula=true" in (tmp_path / "eula.txt").read_text().splitlines()
 
     props = (tmp_path / "server.properties").read_text(encoding="utf-8")
     assert "server-port=25570" in props and "difficulty=hard" in props and "pvp=false" in props
@@ -1989,7 +1990,6 @@ def test_quilt_is_installed_by_its_official_installer_with_portable_java(tmp_pat
     (tmp_path / "world" / "level.dat").write_bytes(b"save")
     result, calls, jre, body = _installer_fixture(tmp_path, "quilt", {"build": "0.30.1"}, _quilt_run)
     assert result["success"], result
-    assert "eula=true" in (tmp_path / "eula.txt").read_text().splitlines()
     assert result["executable_path"] == str(tmp_path / "quilt-server-launch.jar")
     assert (result["server_type"], result["build"]) == ("quilt", "0.30.1")
     # 설치기는 PC의 Java가 아니라 고정 판 포터블 Java로 돈다. 서버 폴더에 더 새 Java가 있으면 고정 판으로 바꾼다

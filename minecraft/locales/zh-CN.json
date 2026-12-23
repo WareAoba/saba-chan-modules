@@ -220,7 +220,7 @@
       "java_version_too_old": "请从 https://adoptium.net/ 安装 Java {{required}} 及以上。当前 Minecraft 版本需要较新的 Java。",
       "server_jar_not_specified": "请在实例设置中指定 server.jar 的路径。",
       "server_jar_not_found": "请从 https://www.minecraft.net/download/server 下载官方 Minecraft 服务器,或检查设置中的路径。",
-      "eula_not_accepted": "请点击服务器设置中的“同意 EULA”按钮,或在 eula.txt 中直接设置 eula=true。",
+      "eula_not_accepted": "请检查服务器目录中 eula.txt 的读写权限，然后重启服务器。",
       "port_in_use": "端口 {{port}} 已被占用。请关闭其他应用程序,或更改服务器端口。",
       "out_of_memory": "请在服务器设置中增加 RAM 分配(例如 4G 或 8G),并关闭其他应用程序以释放内存。",
       "world_corrupt": "从备份恢复世界，或删除世界文件夹以生成新世界。删除后，旧世界将丢失。",
@@ -252,7 +252,6 @@
     "properties_updated": "server.properties 已更新",
     "properties_reset": "server.properties 已恢复为默认值",
     "properties_using_defaults": "没有 server.properties 文件,显示默认值",
-    "eula_accepted": "已同意 Minecraft EULA",
     "server_reset_complete": "服务器重置完成",
     "server_reset_deleted": "已删除 {{count}} 个项目",
     "server_installed": "Minecraft 服务器 {{version}} 已安装({{path}})"
@@ -274,9 +273,6 @@
       "addons": "插件、模组及其设置(Saba-chan 不会重新下载)",
       "logs": "日志和缓存"
     }
-  },
-  "agreements": {
-    "eula": "Minecraft 最终用户许可协议 (EULA)"
   },
   "lists": {
     "whitelist": "白名单",

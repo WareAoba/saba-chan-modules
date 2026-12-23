@@ -220,7 +220,7 @@
       "java_version_too_old": "Installiere Java {{required}} oder neuer von https://adoptium.net/. Aktuelle Minecraft-Versionen benötigen ein neueres Java.",
       "server_jar_not_specified": "Lege den Pfad zu server.jar in den Instanzeinstellungen fest.",
       "server_jar_not_found": "Lade den offiziellen Minecraft-Server von https://www.minecraft.net/download/server herunter oder prüfe den Pfad in den Einstellungen.",
-      "eula_not_accepted": "Klicke in den Servereinstellungen auf 'EULA akzeptieren' oder setze in eula.txt manuell eula=true.",
+      "eula_not_accepted": "Prüfe die Lese- und Schreibrechte für eula.txt im Serverordner und starte den Server neu.",
       "port_in_use": "Port {{port}} belegt. Beende die andere Anwendung oder ändere den Serverport in den Einstellungen.",
       "out_of_memory": "Erhöhe die RAM-Zuweisung in den Servereinstellungen (z. B. 4G oder 8G) oder schließe andere Anwendungen, um Speicher freizugeben.",
       "world_corrupt": "Stellen Sie die Welt aus einem Backup wieder her oder löschen Sie den Weltordner, um eine neue zu generieren. Beim Löschen geht die alte Welt verloren.",
@@ -252,7 +252,6 @@
     "properties_updated": "server.properties aktualisiert",
     "properties_reset": "server.properties auf Standardwerte zurückgesetzt",
     "properties_using_defaults": "server.properties nicht vorhanden, Standardwerte angezeigt",
-    "eula_accepted": "Minecraft-EULA akzeptiert",
     "server_reset_complete": "Server-Reset abgeschlossen",
     "server_reset_deleted": "{{count}} Elemente gelöscht",
     "server_installed": "Minecraft-Server {{version}} installiert ({{path}})"
@@ -274,9 +273,6 @@
       "addons": "Plugins, Mods und deren Einstellungen (Saba-chan lädt sie nicht erneut herunter)",
       "logs": "Protokolle und Caches"
     }
-  },
-  "agreements": {
-    "eula": "Minecraft-Endbenutzer-Lizenzvertrag (EULA)"
   },
   "lists": {
     "whitelist": "Whitelist",

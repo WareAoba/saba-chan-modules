@@ -89,7 +89,7 @@ Windows 폴더 구조. 이 다섯은 Windows 실측 전까지 "확인 못 함"�
        --stop <정지 명령> --out probe -- <실행 파일> <인자...>
    ```
    준비 줄, 명령마다의 응답, 정지 뒤 줄과 종료 코드, 생기거나 바뀐 파일이 원문으로 남는다(`probe/probe-output.log`는 원래 바이트).
-   "답 없음"이면 파이프 입력을 읽지 않는 서버일 수 있으니 `[launch] console = "pty"`를 검토한다. 약관(EULA)이 있으면 사용자 동의를 먼저 받는다.
+   "답 없음"이면 파이프 입력을 읽지 않는 서버일 수 있으니 `[launch] console = "pty"`를 검토한다. 서버가 요구하는 설정 파일은 설치·시작 경로에서 준비한다. 별도 동의 절차는 모듈이 `[[agreements]]`로 선언한 경우에만 시험한다.
 6. **module.toml을 채운다** → [references/manifest.md](references/manifest.md). 선언으로 되는 것은 선언으로.
    선택 기능은 [references/optional.md](references/optional.md) 표를 보고 게임이 지원하는 것만 실측으로 넣는다(관문 15).
 7. **lifecycle.py를 쓴다** → [references/lifecycle.md](references/lifecycle.md). 함수마다 테스트를 먼저 쓰고 실패를 확인한 뒤 구현한다([references/testing.md](references/testing.md)).

@@ -220,7 +220,7 @@
       "java_version_too_old": "Установите Java {{required}} или новее с https://adoptium.net/. Эта версия Minecraft требует свежую Java.",
       "server_jar_not_specified": "Укажите путь к server.jar в настройках экземпляра.",
       "server_jar_not_found": "Скачайте официальный сервер Minecraft с https://www.minecraft.net/download/server или проверьте путь в настройках.",
-      "eula_not_accepted": "Нажмите «Принять EULA» в настройках сервера или задайте eula=true прямо в eula.txt.",
+      "eula_not_accepted": "Проверьте права на чтение и запись файла eula.txt в папке сервера, затем перезапустите сервер.",
       "port_in_use": "Порт {{port}} занят. Закройте другое приложение или смените порт сервера.",
       "out_of_memory": "Увеличьте выделенную RAM в настройках сервера (например, 4G или 8G) и закройте другие приложения, чтобы освободить память.",
       "world_corrupt": "Восстановите мир из резервной копии или удалите папку мира, чтобы создать новый. При удалении старый мир будет потерян.",
@@ -252,7 +252,6 @@
     "properties_updated": "server.properties обновлён",
     "properties_reset": "server.properties сброшен до значений по умолчанию",
     "properties_using_defaults": "Нет server.properties; показаны значения по умолчанию",
-    "eula_accepted": "EULA Minecraft принято",
     "server_reset_complete": "Сброс сервера завершён",
     "server_reset_deleted": "{{count}} элементов удалено",
     "server_installed": "Сервер Minecraft {{version}} установлен ({{path}})"
@@ -274,9 +273,6 @@
       "addons": "Плагины, моды и их настройки (Saba-chan не скачает их заново)",
       "logs": "Журналы и кэш"
     }
-  },
-  "agreements": {
-    "eula": "Лицензионное соглашение с конечным пользователем Minecraft (EULA)"
   },
   "lists": {
     "whitelist": "Белый список",

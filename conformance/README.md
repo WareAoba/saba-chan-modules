@@ -21,14 +21,17 @@ pytest conformance --module path/to/mygame --shared-libs path/to/saba-chan/modul
 | `test_protocols_follow_the_priority` | `[protocols] supported`에 `rest`가 있는데 `rcon`도 선언했거나(REST는 콘솔 없이도 되므로 RCON은 쓰지 않는다), `rcon`만 선언하고 `rcon_port`가 없다 |
 | `test_functions_table` | `FUNCTIONS`에 `get_launch_command`가 없거나, 데몬이 부르는 이름으로 만든 함수를 표에 안 넣었거나, 훅(`[backup]`·`[commands]` `hook = true`)이나 `[[queries]]`·`[status] players`가 가리키는 함수가 표에 없다 |
 | `test_unknown_function_is_answered` | 모르는 함수에 `{"success": false, "message": "Unknown function: X"}`로 답하지 않는다 |
-| `test_safe_call_keeps_the_contract` | 빈 작업 폴더에서 `get_launch_command` `validate` `status` `read_properties` `diagnose_log` `get_installed_version`을 불렀을 때 30초 안에 종료 코드 0으로 끝나지 않거나, stdout 마지막 줄이 JSON 객체가 아니거나, `success`가 bool이 아니거나, 실패 이유가 없거나, `PROGRESS:` 줄이 JSON이 아니다 |
+| `test_safe_call_or_unknown_function` | 빈 작업 폴더에서 `get_launch_command` `validate` `status` `read_properties` `diagnose_log` `get_installed_version`을 불렀을 때 30초 안에 종료 코드 0으로 끝나지 않거나, stdout 마지막 줄이 JSON 객체가 아니거나, `success`가 bool이 아니거나, 실패 이유가 없거나, `PROGRESS:` 줄이 JSON이 아니다 |
+| `test_bad_settings_or_unknown_function` | 잘못된 설정에 JSON으로 답하지 않거나, 등록하지 않은 함수를 거절할 때 함수 이름과 지원 목록이 틀리다 |
 | `test_functions_call_lists_the_table` | 예약 함수 `functions`가 `{"success": true, "functions": [...]}`로 `FUNCTIONS` 표의 이름을 그대로 돌려주지 않는다 (`run_lifecycle`을 쓰면 공용 파일이 답한다) |
-| `test_settings_round_trip` | 새 작업 폴더에서 `configure`가 실패하거나, 설정 기본값을 바꿔(boolean 뒤집기, number ±1, select 다른 값) `configure`로 쓴 뒤 `import_settings`로 읽은 값이 다르거나(예: 숫자·불리언을 문자열로 돌려줌) 바꾼 설정을 돌려주지 않는다. 게임 파일에 두지 않는 설정(`group = "saba-chan"`)은 넣지도 비교하지도 않고, 익스텐션이 필요하면 건너뛴다 |
+| `test_settings_round_trip` | 새 작업 폴더에서 `configure`가 실패하거나, 설정 기본값을 바꿔(boolean 뒤집기, number ±1, select 다른 값) `configure`로 쓴 뒤 `import_settings`로 읽은 값이 다르거나(예: 숫자·불리언을 문자열로 돌려줌) 바꾼 설정을 돌려주지 않는다. 게임 파일에 두지 않는 설정(`group = "saba-chan"`)은 넣지도 비교하지도 않는다 |
 | `test_plain_stop_never_kills_without_saving` | 콘솔이 없는(데몬이 닫힌) 서버에 `force: false` 정지를 했을 때, 끝냈다면서 프로세스가 살아 있거나, `graceful_stop_unavailable`라면서 프로세스를 끝냈거나 `success: false`·`message`가 없다 |
 | `test_translation_keys` | 코드가 쓰는 번역 키가 `locales/en.json`에 없거나, 다른 언어 파일에 en에 없는 키가 있다. 번역 안 된 키는 경고만 한다 |
 | `test_code_uses_only_declared_permissions` | 코드가 쓰는 능력(네트워크, 프로세스 실행, 네이티브·동적 코드 등)을 `[permissions]`에 선언하지 않았다 (`saba_audit.py`가 있는 saba-chan일 때) |
 
-키트는 익스텐션을 넣지 않고 데몬 주소를 닫힌 포트로 준다. `HOME`·`USERPROFILE`도 임시 폴더로 바꿔, 사용자 폴더를 기본 위치로 쓰는 게임도 임시 폴더에만 쓰게 한다. 익스텐션이나 데몬이 없어도 모듈은 죽지 않고 JSON으로 답해야 한다(`error_code: "extension_required"`, `missing_extensions[]`).
+키트는 먼저 익스텐션 없이 모듈을 호출한다. 필요한 익스텐션이 없으면 모듈은 `error_code: "extension_required"`와 `missing_extensions[]`를 반환해야 한다. `SABA_EXTENSIONS_DIR`가 있으면 설정 시험은 모듈이 요청한 익스텐션만 임시 폴더에 복사해 저장과 읽기를 다시 확인한다. 경로를 지정하지 않으면 해당 익스텐션이 필요한 시험만 건너뛴다.
+
+데몬 주소에는 닫힌 포트를 쓴다. `HOME`과 `USERPROFILE`은 임시 폴더를 가리킨다.
 
 ## 실측 모드 (`trial.py`)
 

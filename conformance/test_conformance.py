@@ -4,7 +4,7 @@
 2. 진입 파일의 `FUNCTIONS` 표: `get_launch_command`가 있고, 데몬이 부르는 이름으로
    만든 함수는 빠짐없이 표에 있다 (빠지면 데몬은 "Unknown function"을 받는다).
    훅을 켰거나 module.toml이 이름으로 가리킨 함수도 표에 있다
-3. 모르는 함수에는 `{"success": false, "message": "Unknown function: X"}`
+3. 미등록 함수는 `success: false`, `Unknown function: X`와 등록된 함수 목록으로 거절한다
 4. 부르면 안전한 함수들을 빈 작업 폴더에서 불러, 제한 시간 안에 종료 코드 0으로 끝나고
    stdout 마지막 줄이 JSON 객체이며, stderr의 `PROGRESS:` 줄이 JSON인지
 5. 예약 함수 `functions`가 FUNCTIONS 표의 이름을 돌려준다
@@ -94,11 +94,11 @@ def _host_call(argv, config, env, tmp_path, accepted_requests):
         return subprocess.CompletedProcess(argv, proc.returncode, "".join(stdout), "".join(stderr))
 
 
-def call(module, shared_libs, function, config, tmp_path, accepted_requests=None):
+def call(module, shared_libs, function, config, tmp_path, accepted_requests=None, *, extensions=()):
     """데몬과 같은 방식으로 모듈 함수를 부른다."""
     env = {
         **os.environ,
-        "PYTHONPATH": str(shared_libs),
+        "PYTHONPATH": os.pathsep.join((str(shared_libs), str(tmp_path))) if extensions else str(shared_libs),
         "PYTHONIOENCODING": "utf-8",
         "PYTHONUNBUFFERED": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
@@ -107,7 +107,8 @@ def call(module, shared_libs, function, config, tmp_path, accepted_requests=None
         "SABA_IPC_URL": "http://127.0.0.1:9",
         "SABA_TOKEN_PATH": str(tmp_path / "no-token"),
         "SABA_LANG": "en",
-        "SABA_ENABLED_EXTENSIONS": "",
+        "SABA_EXTENSIONS_DIR": str(tmp_path / "extensions"),
+        "SABA_ENABLED_EXTENSIONS": ",".join(extensions),
         # 사용자 폴더를 기본 위치로 쓰는 게임(예: ~/Zomboid)도 임시 폴더 안에만 쓰게 한다
         "HOME": str(tmp_path),
         "USERPROFILE": str(tmp_path),
@@ -390,10 +391,24 @@ def test_kit_catches_hook_without_function():
 
 # 3·4. 실행 계약
 
+def assert_dispatch_answer(result, function, table):
+    assert isinstance(result.get("success"), bool), f"success가 bool이 아니다: {result}"
+    unknown = f"Unknown function: {function}"
+    if function in table:
+        assert result.get("message") != unknown, f"등록한 함수를 찾지 못했다: {result}"
+        return
+    assert result.get("success") is False, result
+    assert result.get("message") == unknown, result
+    available = result.get("available")
+    assert isinstance(available, list) and sorted(available) == sorted(table), result
+
+
 def test_unknown_function_is_answered(module, shared_libs, tmp_path):
-    result = call(module, shared_libs, "__conformance_no_such_function__", sandbox_config(tmp_path), tmp_path)
-    assert result.get("success") is False
-    assert "Unknown function" in str(result.get("message", "")), f"모르는 함수 응답: {result}"
+    function = "__conformance_no_such_function__"
+    table, _ = functions_table(module)
+    assert function not in table
+    result = call(module, shared_libs, function, sandbox_config(tmp_path), tmp_path)
+    assert_dispatch_answer(result, function, table)
 
 
 def test_bad_stdin_is_answered_not_run(module, shared_libs, tmp_path):
@@ -403,23 +418,20 @@ def test_bad_stdin_is_answered_not_run(module, shared_libs, tmp_path):
 
 
 @pytest.mark.parametrize("function", ["validate", "status", "read_properties"])
-def test_a_crashing_function_still_answers_json(module, shared_libs, tmp_path, function):
-    """함수 안의 예외도 JSON으로 답한다 (종료 코드 0). 형식이 틀린 설정으로 부른다"""
+def test_bad_settings_or_unknown_function(module, shared_libs, tmp_path, function):
+    """잘못된 설정에도 JSON으로 답한다. 미등록 함수는 설정을 처리하기 전에 거절한다."""
     table, _ = functions_table(module)
-    if function not in (table or {}):
-        pytest.skip(f"{function} 미지원")
     config = {**sandbox_config(tmp_path), "working_dir": {"not": "a path"}, "server_executable": ["x"], "port": "nope"}
     result = call(module, shared_libs, function, config, tmp_path)
-    assert isinstance(result.get("success"), bool), f"success가 bool이 아니다: {result}"
+    assert_dispatch_answer(result, function, table)
 
 
 @pytest.mark.parametrize("function", SAFE_FUNCTIONS)
-def test_safe_call_keeps_the_contract(module, shared_libs, tmp_path, function):
+def test_safe_call_or_unknown_function(module, shared_libs, tmp_path, function):
+    """빈 작업 폴더에서 등록 함수의 응답과 미등록 함수의 거절을 구분한다."""
     table, _ = functions_table(module)
-    if function not in (table or {}):
-        pytest.skip(f"{function} 미지원")
     result = call(module, shared_libs, function, sandbox_config(tmp_path), tmp_path)
-    assert isinstance(result.get("success"), bool), f"success가 bool이 아니다: {result}"
+    assert_dispatch_answer(result, function, table)
     if result["success"] is False:
         explained = any(result.get(k) for k in ("message", "issues", "error_code", "action_required"))
         assert explained, f"실패했는데 이유가 없다 (message·issues·error_code·action_required 중 하나): {result}"
@@ -469,6 +481,26 @@ def changed_setting_values(fields, work_dir):
     return settings, changed
 
 
+def configure_for_readback(module, shared_libs, tmp_path):
+    """먼저 익스텐션 없이 호출한다. 누락 응답을 검증한 뒤 요청받은 패키지로 다시 쓴다."""
+    config = sandbox_config(tmp_path)
+    settings, changed = changed_setting_values((module.manifest.get("settings") or {}).get("fields", []),
+                                               config["working_dir"])
+    instance = {**config, **settings}
+    request = {**instance, "settings": settings}
+    extensions = []
+    written = call(module, shared_libs, "configure", request, tmp_path)
+    if written.get("error_code") == "extension_required":
+        assert written.get("success") is False, written
+        assert isinstance(written.get("message"), str) and written["message"].strip(), written
+        extensions = written.get("missing_extensions")
+        assert isinstance(extensions, list) and extensions, written
+        module.prepare_extensions(tmp_path, extensions)
+        written = call(module, shared_libs, "configure", request, tmp_path, extensions=extensions)
+    assert written.get("success") is True, f"새 작업 폴더에서 configure 실패: {written}"
+    return instance, changed, extensions
+
+
 def test_settings_round_trip(module, shared_libs, tmp_path):
     """앱에서 고친 값은 게임 파일에 쓰이고, 다시 읽으면 같은 값이어야 한다 (configure → import_settings).
     게임 파일에 두지 않는 설정은 `group = "saba-chan"`으로 선언하므로 비교하지 않는다. 그 밖의 바꾼 설정은
@@ -476,15 +508,8 @@ def test_settings_round_trip(module, shared_libs, tmp_path):
     table, _ = functions_table(module)
     if not {"configure", "import_settings"} <= set(table or {}):
         pytest.skip("configure·import_settings 미지원")
-    config = sandbox_config(tmp_path)
-    settings, changed = changed_setting_values((module.manifest.get("settings") or {}).get("fields", []),
-                                               config["working_dir"])
-    instance = {**config, **settings}
-    written = call(module, shared_libs, "configure", {**instance, "settings": settings}, tmp_path)
-    if written.get("error_code") == "extension_required":
-        pytest.skip(f"익스텐션 필요: {written.get('missing_extensions')}")
-    assert written.get("success") is True, f"새 작업 폴더에서 configure 실패: {written}"
-    read = call(module, shared_libs, "import_settings", instance, tmp_path)
+    instance, changed, extensions = configure_for_readback(module, shared_libs, tmp_path)
+    read = call(module, shared_libs, "import_settings", instance, tmp_path, extensions=extensions)
     assert read.get("success") is True, f"import_settings 실패: {read}"
     back = read.get("settings") or {}
     missing = sorted(k for k in changed if k not in back)
@@ -494,24 +519,23 @@ def test_settings_round_trip(module, shared_libs, tmp_path):
     assert not differ, "앱 값과 게임 파일 값이 다르다:\n" + "\n".join(differ)
 
 
-def test_settings_are_answered_by_setting_name(module, shared_libs, tmp_path):
-    """`read_properties`·`import_settings`는 설정 이름(`[[settings.fields]] name`)만 돌려준다. 게임 파일 키나
+def test_supported_readers_return_setting_names(module, shared_libs, tmp_path):
+    """지원하는 `read_properties`·`import_settings`는 설정 이름(`[[settings.fields]] name`)만 돌려준다. 게임 파일 키나
     설정 화면에 없는 키를 돌려주면 CLI `properties show`에 보인 키를 `properties set`이 unknown_setting으로 거절하고,
     가져오기가 쓰이지 않는 키를 module_settings에 쌓는다"""
     table, _ = functions_table(module)
-    if not {"configure", "read_properties", "import_settings"} <= set(table or {}):
-        pytest.skip("configure·read_properties·import_settings 미지원")
+    readers = {"read_properties": "properties", "import_settings": "settings"}
+    if "configure" not in table or readers.keys().isdisjoint(table):
+        pytest.skip("configure 또는 설정 읽기 미지원")
     names = {f.get("name") for f in (module.manifest.get("settings") or {}).get("fields", [])}
-    config = sandbox_config(tmp_path)
-    settings, _ = changed_setting_values((module.manifest.get("settings") or {}).get("fields", []), config["working_dir"])
-    instance = {**config, **settings}
-    written = call(module, shared_libs, "configure", {**instance, "settings": settings}, tmp_path)
-    if written.get("error_code") == "extension_required":
-        pytest.skip(f"익스텐션 필요: {written.get('missing_extensions')}")
-    for function, field in (("read_properties", "properties"), ("import_settings", "settings")):
-        answer = call(module, shared_libs, function, instance, tmp_path)
+    instance, _, extensions = configure_for_readback(module, shared_libs, tmp_path)
+    for function, field in readers.items():
+        if function not in table:
+            continue
+        answer = call(module, shared_libs, function, instance, tmp_path, extensions=extensions)
         assert answer.get("success") is True, f"{function} 실패: {answer}"
-        unknown = sorted(set(answer.get(field) or {}) - names)
+        assert isinstance(answer.get(field), dict), f"{function}의 {field}가 객체가 아니다: {answer}"
+        unknown = sorted(set(answer[field]) - names)
         assert not unknown, f"{function}이 설정 이름이 아닌 키를 돌려준다: {unknown}"
 
 

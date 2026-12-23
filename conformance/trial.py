@@ -117,8 +117,11 @@ def removed(before, after):
     return sorted(p for p in before if p not in after)
 
 
-def play_data(files):
-    return [f for f in files if not NOT_PLAY_DATA.search(f)]
+def play_data(files, *, instance_dir=pathlib.Path("."), server_dir=None):
+    """서버 루트의 프로필 캐시만 제외한다. 월드와 플러그인의 동명 파일은 데이터다."""
+    cache = server_dir / "usercache.json" if server_dir is not None else None
+    return [f for f in files if not NOT_PLAY_DATA.search(f)
+            and (cache is None or instance_dir / f != cache)]
 
 
 def live_lines(body, since):
@@ -648,7 +651,7 @@ class Trial:
         _, events = d.call("GET", f"/api/instance/{self.instance}/events")
         kind = ((events or {}).get("events") or [{}])[-1].get("kind") if isinstance(events, dict) else None
         after_stop = self.snap()
-        saved = play_data(changed(before_stop, after_stop))
+        saved = play_data(changed(before_stop, after_stop), instance_dir=self.instance_dir, server_dir=self.server_dir)
         exit_patterns = self.manifest.get("detection", {}).get("graceful_exit_patterns", [])
         notes = []
         if exit_patterns and not any(re.search(p, t) for p in exit_patterns for t in tail):
@@ -675,7 +678,7 @@ class Trial:
         if targets is None:
             step.update(status="warn", detail=f"백업 {name}의 목록을 읽지 못했다")
             return
-        written = play_data(changed(before_start, after_stop))
+        written = play_data(changed(before_start, after_stop), instance_dir=self.instance_dir, server_dir=self.server_dir)
         missing = uncovered(self.instance_dir, written, targets)
         absent = [str(t) for t in targets if not t.exists()]
         executable = self.manifest.get("config", {}).get("server_executable")
@@ -701,13 +704,14 @@ class Trial:
         gone = removed(before, after)
         executable = self.manifest.get("config", {}).get("server_executable") or ""
         lost_binary = [g for g in gone if executable and pathlib.PurePosixPath(g).name == executable]
+        deleted = play_data(gone, instance_dir=self.instance_dir, server_dir=self.server_dir)
         step = self.report.steps[-1]
         if lost_binary:
             step.update(status="warn", detail=f"초기화가 서버 실행 파일까지 지웠다: {lost_binary[0]}")
-        elif not play_data(gone):
+        elif not deleted:
             step.update(status="warn", detail="초기화가 지운 플레이 데이터가 없다")
         else:
-            step.update(detail=f"{len(gone)}개 파일 삭제 ({', '.join(play_data(gone)[:5])})")
+            step.update(detail=f"{len(gone)}개 파일 삭제 ({', '.join(deleted[:5])})")
 
     def cleanup(self):
         try:

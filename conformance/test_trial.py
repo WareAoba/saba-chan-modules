@@ -73,6 +73,17 @@ def test_play_data_ignores_logs_and_locks():
     assert trial.play_data(files) == ["world/level.dat"]
 
 
+def test_play_data_distinguishes_the_server_profile_cache_from_saved_data(tmp_path):
+    server = tmp_path / "server"
+    saved = ["server/ops.json", "server/whitelist.json", "server/plugins/users/usercache.json",
+             "server/world/usercache.json", "server/world/playerdata/player.dat"]
+    files = ["server/usercache.json", *saved]
+    assert trial.play_data(files, instance_dir=tmp_path, server_dir=server) == saved
+    external = tmp_path.parent / "outside"
+    files = [(external / "usercache.json").as_posix(), *saved]
+    assert trial.play_data(files, instance_dir=tmp_path, server_dir=external) == saved
+
+
 def _backup_zip(path, manifest_name, entries):
     with zipfile.ZipFile(path, "w") as z:
         z.writestr(manifest_name, json.dumps({"version": 2, "paths": entries, "files": []}))

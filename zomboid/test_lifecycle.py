@@ -1284,6 +1284,15 @@ def test_player_list_reads_the_players_command(monkeypatch, response, online, na
     assert result == {"success": True, "online": online, "max": 32, "players": [{"name": n} for n in names]}
 
 
+def test_player_list_distinguishes_a_denied_console(monkeypatch):
+    from zomboid import lifecycle
+    error = ConnectionError("denied")
+    error.error_code = "op_not_allowed"
+    monkeypatch.setattr(lifecycle, "daemon_stdin_command", mock.Mock(side_effect=error))
+    result = lifecycle.player_count({"instance_id": "inst-1", "players_detail": True})
+    assert result["success"] is False and result["error_code"] == "op_not_allowed"
+
+
 def test_player_list_does_not_guess_from_an_unknown_reply(monkeypatch):
     lifecycle, _ = _players_reply(monkeypatch, "Unknown command players")
     result = lifecycle.player_count({"instance_id": "inst-1", "players_detail": True})

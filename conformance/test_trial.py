@@ -106,6 +106,23 @@ def test_uncovered_lists_play_data_outside_the_backup(tmp_path):
     assert trial.uncovered(tmp_path, files, targets) == ["banned.json", "world2/x.dat"]
 
 
+def test_trial_supplies_a_temporary_launch_password_without_reporting_it(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(trial.tempfile, "mkdtemp", lambda **kw: str(tmp_path))
+    game = trial.Trial(SimpleNamespace(module=HERE / "fixtures" / "trialgame", saba_core=tmp_path / "core",
+                                       accept_agreement=[], install_timeout=30))
+    game.manifest["settings"] = {"fields": [
+        {"name": "udp_port", "port": True},
+        {"name": "owner", "type": "password", "arg": "-owner {value}"},
+        {"name": "discord_token", "type": "password"},
+    ]}
+    game.daemon.call = Mock(side_effect=[(200, {"id": "mock"}), (200, {"error": "stop before download"})])
+    assert not game.install()
+    settings = game.daemon.call.call_args_list[0].args[2]["module_settings"]
+    assert set(settings) == {"udp_port", "owner"}
+    assert settings["owner"] and settings["owner"] not in game.report.json() + capsys.readouterr().out
+    assert str(settings["udp_port"]) in game.report.json()
+
+
 def test_trial_rechecks_an_unknown_function_list_after_install():
     daemon = Mock()
     daemon.call.return_value = (200, {"modules": [

@@ -373,7 +373,8 @@ def player_count(config):
         raise
     except Exception as e:
         print(f"[Terraria] playing failed: {e}", file=sys.stderr)
-        return {"success": False, "message": i18n.t("errors.players_unavailable")}
+        return {"success": False, "message": i18n.t("errors.players_unavailable"),
+                "error_code": getattr(e, "error_code", None)}
     response = ((reply or {}).get("data") or {}).get("response") or ""
     names = []
     for raw in response.splitlines():

@@ -1058,11 +1058,16 @@ def test_player_list_unknown_reply_is_a_failure(lc, monkeypatch):
     assert lc.player_count({"instance_id": "inst-1", "players_detail": True})["success"] is False
 
 
-def test_player_list_console_failure_is_a_failure(lc, monkeypatch):
+@pytest.mark.parametrize("code", ["op_not_allowed", None])
+def test_player_list_console_failure_is_a_failure(lc, monkeypatch, code):
     def unavailable(*a, **kw):
-        raise ConnectionError("409")
+        error = ConnectionError("409")
+        if code:
+            error.error_code = code
+        raise error
     monkeypatch.setattr(lc, "daemon_stdin_command", unavailable)
-    assert lc.player_count({"instance_id": "inst-1", "players_detail": True})["success"] is False
+    result = lc.player_count({"instance_id": "inst-1", "players_detail": True})
+    assert result["success"] is False and result.get("error_code") == code
 
 
 def test_module_has_an_icon():

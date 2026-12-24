@@ -22,6 +22,7 @@ import os
 import pathlib
 import platform
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -478,7 +479,12 @@ class Trial:
         d = self.daemon
         ports = port_settings(self.manifest, free_port)
         port = ports.pop("port", None) or free_port()
-        body = {"name": f"trial-{self.name}", "module_name": self.name, "port": port, "module_settings": ports,
+        # 첫 실행 인자로 비밀번호를 받는 서버에만 임시 값을 준다. 보고서에는 포트만 남긴다.
+        settings = ports.copy()
+        for field in self.manifest.get("settings", {}).get("fields", []):
+            if field.get("type") == "password" and field.get("arg") and not field.get("default"):
+                settings[field["name"]] = secrets.token_hex(16)
+        body = {"name": f"trial-{self.name}", "module_name": self.name, "port": port, "module_settings": settings,
                 "accept_agreements": self.args.accept_agreement}
         status, created = d.call("POST", "/api/instances", body)
         if not self.step("create", ["accept_agreements"] if self.args.accept_agreement else [], status, created,

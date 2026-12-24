@@ -271,18 +271,30 @@ def test_eula_is_set_on_launch_without_a_personal_acceptance_record(tmp_path):
     assert "eula=true" in path.read_text().splitlines()
 
 
-def test_imported_eula_keeps_comments_and_does_not_rewrite_a_ready_file(tmp_path):
+@pytest.mark.parametrize("prefix", [b"", b"\xef\xbb\xbf"])
+def test_imported_eula_keeps_comments_and_does_not_rewrite_a_ready_file(tmp_path, prefix):
     from minecraft.lifecycle import get_launch_command
 
     config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
     path = tmp_path / "eula.txt"
-    path.write_bytes(b"# eula=true\r\nowner=local\r\neula=false\r\n")
+    path.write_bytes(prefix + b"# eula=true\r\nowner=local\r\neula=false\r\n")
     assert get_launch_command(config)["success"]
-    assert path.read_bytes() == b"# eula=true\r\nowner=local\r\neula=true\r\n"
+    assert path.read_bytes() == prefix + b"# eula=true\r\nowner=local\r\neula=true\r\n"
     os.utime(path, (1000000000, 1000000000))
     stamp = path.stat().st_mtime_ns
     assert get_launch_command(config)["success"]
     assert path.stat().st_mtime_ns == stamp
+
+
+@pytest.mark.parametrize("value", [b"true", b"false"])
+def test_java_can_read_eula_on_first_line_of_bom_file(tmp_path, value):
+    from minecraft.lifecycle import get_launch_command
+
+    config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
+    path = tmp_path / "eula.txt"
+    path.write_bytes(b"\xef\xbb\xbfeula=" + value + b"\r\n# local\r\n")
+    assert get_launch_command(config)["success"]
+    assert path.read_bytes() == b"eula=true\r\n# local\r\n"
 
 
 def test_eula_write_failure_stops_launch(tmp_path):

@@ -4,6 +4,7 @@ Minecraft 모듈: eula.txt와 server.properties(ServerPropertiesManager) 읽고 
 lifecycle.py·installer.py가 쓴다
 """
 
+import codecs
 import os
 import re
 import time
@@ -21,8 +22,20 @@ def ensure_eula(working_dir):
             return False
         if not os.path.exists(path):
             atomic_write(path, b"# Minecraft EULA: https://aka.ms/MinecraftEULA\neula=true\n")
-        elif read_key_values(path, comments=("#", "!")).get("eula", "").lstrip().lower() != "true":
-            update_key_values(path, {"eula": "true"}, comments=("#", "!"))
+            return True
+        # Java Properties는 첫 키 앞의 BOM도 키에 포함한다. 주석 앞의 UTF-8 BOM은 그대로 둔다.
+        with open(path, "rb") as f:
+            prefix = f.read(len(codecs.BOM_UTF8))
+            after_bom = f.readline() if prefix == codecs.BOM_UTF8 else None
+        options = {}
+        if prefix.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+            # Windows PowerShell이 쓴 UTF-16 파일에 다른 인코딩의 줄을 덧붙이지 않는다.
+            options = {"encodings": ("utf-16",), "write_encoding": "utf-8"}
+        elif after_bom is not None and (not after_bom or after_bom.partition(b"=")[0].strip() == b"eula"):
+            options = {"write_encoding": "utf-8"}
+        elif read_key_values(path, comments=("#", "!")).get("eula", "").lstrip().lower() == "true":
+            return True
+        update_key_values(path, {"eula": "true"}, comments=("#", "!"), **options)
         return True
     except (OSError, UnicodeError):
         return False

@@ -271,18 +271,44 @@ def test_eula_is_set_on_launch_without_a_personal_acceptance_record(tmp_path):
     assert "eula=true" in path.read_text().splitlines()
 
 
-def test_imported_eula_keeps_comments_and_does_not_rewrite_a_ready_file(tmp_path):
+@pytest.mark.parametrize("prefix", [b"", b"\xef\xbb\xbf"])
+def test_imported_eula_keeps_comments_and_does_not_rewrite_a_ready_file(tmp_path, prefix):
     from minecraft.lifecycle import get_launch_command
 
     config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
     path = tmp_path / "eula.txt"
-    path.write_bytes(b"# eula=true\r\nowner=local\r\neula=false\r\n")
+    path.write_bytes(prefix + b"# eula=true\r\nowner=local\r\neula=false\r\n")
     assert get_launch_command(config)["success"]
-    assert path.read_bytes() == b"# eula=true\r\nowner=local\r\neula=true\r\n"
+    assert path.read_bytes() == prefix + b"# eula=true\r\nowner=local\r\neula=true\r\n"
     os.utime(path, (1000000000, 1000000000))
     stamp = path.stat().st_mtime_ns
     assert get_launch_command(config)["success"]
     assert path.stat().st_mtime_ns == stamp
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    (b"", b"eula=true\n"),
+    (b"eula=true\r\n# local\r\n", b"eula=true\r\n# local\r\n"),
+    (b"eula=false\r\n# local\r\n", b"eula=true\r\n# local\r\n"),
+])
+def test_java_can_read_eula_on_first_line_of_bom_file(tmp_path, source, expected):
+    from minecraft.lifecycle import get_launch_command
+
+    config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
+    path = tmp_path / "eula.txt"
+    path.write_bytes(b"\xef\xbb\xbf" + source)
+    assert get_launch_command(config)["success"]
+    assert path.read_bytes() == expected
+
+
+def test_windows_powershell_eula_preserves_comments_in_one_encoding(tmp_path):
+    from minecraft.lifecycle import get_launch_command
+
+    config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
+    path = tmp_path / "eula.txt"
+    path.write_bytes("# 이전 설정\r\neula=false\r\n".encode("utf-16"))
+    assert get_launch_command(config)["success"]
+    assert path.read_bytes() == "# 이전 설정\r\neula=true\r\n".encode("utf-8")
 
 
 def test_eula_write_failure_stops_launch(tmp_path):

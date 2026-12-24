@@ -2,7 +2,7 @@
 [module]
 schema_version = 2
 name = "terraria"
-version = "0.1.9"
+version = "0.1.10"
 description = "Terraria dedicated server"
 game_name = "Terraria"
 display_name = "Terraria"
@@ -12,8 +12,8 @@ author = "WareAoba"
 
 # safe_join·PathOutside·atomic_write
 [module.dependencies]
-saba-core = ">=0.1.14-beta.4"
-ext-xna = ">=0.1.0"
+saba-core = ">=0.1.14-rc.2"
+ext-xna = ">=0.1.6"
 
 [permissions]
 network = true

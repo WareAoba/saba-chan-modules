@@ -239,6 +239,75 @@ def test_import_reads_world_location_from_the_game_file(lc, tmp_path):
     assert result["executable_path"] == lc._server_exe_name()
 
 
+def test_import_and_partial_changes_keep_a_world_beside_the_config(lc, tmp_path):
+    server = _server(tmp_path, lc)
+    config = _config(server)
+    path = server / "serverconfig.txt"
+    path.write_text("world=Home.wld\nworldpath=Old\nbanlist=alternate.txt\n", encoding="utf-8")
+    (server / "Home.wld").write_bytes(b"world")
+    settings = lc.import_settings(config)["settings"]
+    assert settings["world_dir"] == str(server) and settings["world_name"] == "Home"
+    assert lc.backup_paths(config)["paths"] == [str(server / "Home.wld"), str(path), str(server / "alternate.txt")]
+    assert lc.reset_preview(config)["scopes"][0]["items"][0]["paths"] == [str(server / "Home.wld")]
+    active = lc.backup_paths({**config, "backup_source": "running"})
+    assert active["paths"][0] == str(server / "Worlds" / "Island.wld")
+    assert lc.configure({**config, "settings": {"world_name": "New"}})["success"]
+    assert lc._read_config_file(path)["world"] == str(server / "New.wld")
+    assert lc.configure({**config, "settings": {"world_dir": str(server / "Maps")}})["success"]
+    assert lc._read_config_file(path)["world"] == str(server / "Maps" / "New.wld")
+
+
+def test_reset_refuses_unimported_external_world_from_file(lc, tmp_path):
+    server = _populated_server(tmp_path, lc)
+    other = tmp_path / "Unrelated.wld"
+    other.write_bytes(b"unrelated")
+    (server / "serverconfig.txt").write_text(f"world={other}\n", encoding="utf-8")
+    from daemon_rcon import PathOutside
+    with pytest.raises(PathOutside):
+        lc.reset_server(_config(server))
+    assert other.read_bytes() == b"unrelated"
+    assert (server / "Worlds" / "Island.wld").exists()
+
+
+def test_changing_the_world_directory_does_not_require_access_to_the_old_folder(lc, tmp_path):
+    server = _server(tmp_path, lc)
+    old = tmp_path / "Old" / "Lake.wld"
+    path = server / "serverconfig.txt"
+    path.write_text(f"world={old}\n", encoding="utf-8")
+    new = tmp_path / "New"
+    config = _config(server, world_dir=str(new), settings={"world_dir": str(new)})
+    assert lc.configure(config)["success"]
+    assert lc._read_config_file(path)["world"] == str(new / "Lake.wld")
+    assert not old.parent.exists()
+
+
+@pytest.mark.parametrize("world", ["Worlds/.wld", "Worlds/"])
+def test_incomplete_world_filename_never_selects_a_different_world(lc, tmp_path, world):
+    server = _populated_server(tmp_path, lc)
+    (server / "serverconfig.txt").write_text(f"world={world}\n", encoding="utf-8")
+    config = _config(server)
+    assert not lc.backup_paths(config)["success"]
+    assert not lc.reset_server(config)["success"]
+    assert (server / "Worlds" / "Island.wld").is_file()
+
+
+def test_a_case_sensitive_server_never_substitutes_another_world(lc, monkeypatch):
+    import posixpath
+    with monkeypatch.context() as scope:
+        scope.setattr(os.path, "normcase", posixpath.normcase)
+        with pytest.raises(ValueError):
+            lc._settings_from_file({"world": "Home.WLD"})
+
+
+def test_a_directory_named_like_a_world_file_is_not_a_reset_target(lc, tmp_path):
+    server = _server(tmp_path, lc)
+    path = server / "Worlds" / "Island.wld"
+    path.mkdir(parents=True)
+    (path / "keep").write_bytes(b"unrelated")
+    assert not lc.reset_server(_config(server))["success"]
+    assert (path / "keep").is_file()
+
+
 def test_import_without_config_file_still_succeeds(lc, tmp_path):
     server = _server(tmp_path, lc)
     result = lc.import_settings({"working_dir": str(server)})
@@ -407,8 +476,9 @@ def test_reset_preview_lists_the_world_and_its_backups_without_deleting(lc, tmp_
     [item] = scope["items"]
     assert set(item["paths"]) == {str(worlds / "Island.wld"), str(worlds / "Island.wld.bak"), str(worlds / "Island.wld.bak2")}
     assert item["label"] and scope["note"]
+    assert lc.reset_server(_config(server, scope="settings"))["success"] is False
     assert (worlds / "Island.wld").exists() and (worlds / "Island.wld.bak2").exists()
-    assert lc.reset_server(_config(server))["success"]
+    assert lc.reset_server(_config(server, scope=scope["id"]))["success"]
     assert [p for p in item["paths"] if os.path.exists(p)] == []
 
 
@@ -504,7 +574,8 @@ def test_install_keeps_existing_config(lc, tmp_path, monkeypatch):
     (install / "serverconfig.txt").write_text("motd=mine\nworld=keep.wld\n", encoding="utf-8")
     (install / "Worlds").mkdir()
     (install / "Worlds" / "Island.wld").write_bytes(b"save")
-    assert lc.install_server({"version": "1.4.5.8", "install_dir": str(install)})["success"]
+    assert lc.install_server({"version": "1.4.5.8", "install_dir": str(install),
+                              "settings": {"motd": "old", "port": 7790}})["success"]
     assert _read(install / "serverconfig.txt") == "motd=mine\nworld=keep.wld\n"
     assert (install / "Worlds" / "Island.wld").read_bytes() == b"save"
 
@@ -585,6 +656,29 @@ def test_validate_reports_missing_xna(lc, tmp_path, monkeypatch, xna_ext):
     assert issue["severity"] == "critical"
     xna_ext["present"] = True
     assert "xna_framework_missing" not in [i["code"] for i in lc.validate(_config(server))["issues"]]
+
+
+def test_windows_launch_completes_legacy_xna_only_on_real_start(lc, tmp_path, monkeypatch, xna_ext):
+    server = _server(tmp_path, lc)
+    monkeypatch.setattr(lc, "_is_windows", lambda: True)
+    xna_ext["present"] = True
+    assert not lc.validate(_config(server))["issues"]
+    assert lc.get_launch_command(_config(server, preview=True))["success"]
+    assert not xna_ext["installed"]
+    assert lc.get_launch_command(_config(server))["success"]
+    assert xna_ext["installed"] == [str(server)]
+
+
+def test_windows_runtime_failure_leaves_config_untouched(lc, tmp_path, monkeypatch, xna_ext):
+    server = _server(tmp_path, lc)
+    monkeypatch.setattr(lc, "_is_windows", lambda: True)
+    config = server / "serverconfig.txt"
+    config.write_bytes(b"worldname=Keep\r\n")
+    xna_ext["fail"] = "bad checksum"
+    result = lc.get_launch_command(_config(server))
+    assert result["success"] is False and result["error_code"] == "xna_install_failed"
+    assert "bad checksum" in result["message"]
+    assert config.read_bytes() == b"worldname=Keep\r\n"
 
 
 def test_validate_reports_a_missing_xna_extension(lc, tmp_path, monkeypatch):
@@ -964,11 +1058,16 @@ def test_player_list_unknown_reply_is_a_failure(lc, monkeypatch):
     assert lc.player_count({"instance_id": "inst-1", "players_detail": True})["success"] is False
 
 
-def test_player_list_console_failure_is_a_failure(lc, monkeypatch):
+@pytest.mark.parametrize("code", ["op_not_allowed", None])
+def test_player_list_console_failure_is_a_failure(lc, monkeypatch, code):
     def unavailable(*a, **kw):
-        raise ConnectionError("409")
+        error = ConnectionError("409")
+        if code:
+            error.error_code = code
+        raise error
     monkeypatch.setattr(lc, "daemon_stdin_command", unavailable)
-    assert lc.player_count({"instance_id": "inst-1", "players_detail": True})["success"] is False
+    result = lc.player_count({"instance_id": "inst-1", "players_detail": True})
+    assert result["success"] is False and result.get("error_code") == code
 
 
 def test_module_has_an_icon():

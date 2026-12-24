@@ -150,20 +150,9 @@ def resolve_player_id(instance_id, player_input, allow_partial=True):
         return (False, i18n.t("errors.player_list_failed", error=str(e)))
 
 
-def _read_admin_password_from_ini(config):
-    """PalWorldSettings.ini의 AdminPassword. 없거나 읽지 못하면 None"""
-    try:
-        ini_path = _get_settings_ini_path(config)
-        if ini_path and os.path.isfile(ini_path):
-            props = _parse_option_settings(ini_path)
-            pw = props.get("AdminPassword", "").strip()
-            if pw:
-                return pw
-    except PathOutside:
-        raise
-    except Exception as e:
-        print(f"[Palworld] Warning: failed to read AdminPassword from INI: {e}", file=sys.stderr)
-    return None
+def _unreadable_settings():
+    return {"success": False, "error_code": "settings_unreadable",
+            "message": i18n.t("errors.settings_unreadable")}
 
 def _enforce_rest_policy(working_dir, config=None):
     """실행 전 PalWorldSettings.ini를 사바쨩이 조작할 수 있게 맞춘다.
@@ -180,18 +169,16 @@ def _enforce_rest_policy(working_dir, config=None):
     if not ini_path or not os.path.isfile(ini_path):
         return None  # INI will be generated on first run
 
-    if _option_line_unreadable(ini_path):
-        # 손으로 고친 줄이 깨졌다: 덮어쓰면 사용자 값이 사라지므로 손대지 않고 시작을 막는다
-        print("[Palworld] OptionSettings line in PalWorldSettings.ini is unreadable, leaving it untouched", file=sys.stderr)
-        return {"changed": False, "unreadable": True}
-
     props = _parse_option_settings(ini_path)
+    if props is None:
+        return {"changed": False, "unreadable": True}
     changed = False
 
     # INI 파일이 존재하지만 비어있는 경우(빈 파일/파싱 실패) → 기본 설정으로 채움
     if not props:
-        print("[Palworld] INI file is empty/corrupt, populating with defaults", file=sys.stderr)
         props = _default_settings()
+        if not props:
+            return {"changed": False, "unreadable": True}
         changed = True
 
     if enforce_remote_access(MODULE_DIR, config, props, props.update):
@@ -205,7 +192,7 @@ def _enforce_rest_policy(working_dir, config=None):
 
     # 데몬은 시작할 때 "비밀번호 자동 생성"이 켜져 있으면 빈 admin_password만 채우고, 꺼져 있으면 비워 둔다.
     # 그래서 config에 없을 수 있다: 그때는 INI 값을 쓰거나 여기서 만든다 (get_launch_command가 데몬에 돌려준다)
-    ini_admin_pw = current_admin_pw = props.get("AdminPassword", "").strip()
+    ini_admin_pw = current_admin_pw = props.get("AdminPassword", "")
     if not current_admin_pw:
         current_admin_pw = config_value(config, "admin_password")
         if not current_admin_pw:
@@ -233,7 +220,7 @@ def get_launch_command(config):
             "message": i18n.t("errors.no_executable")
         }
 
-    if not os.path.exists(executable):
+    if not os.path.isfile(executable):
         return {
             "success": False,
             "message": i18n.t("errors.executable_not_found", path=executable)
@@ -252,8 +239,7 @@ def get_launch_command(config):
         # REST가 꺼진 채 뜨면 데몬이 상태 확인·종료를 못 한다: 띄우지 않고 이유를 알린다
         return {"success": False, "message": i18n.t("errors.rest_policy_write_failed")}
     if rest_result and rest_result.get("unreadable"):
-        return {"success": False, "error_code": "settings_unreadable",
-                "message": i18n.t("errors.settings_unreadable")}
+        return _unreadable_settings()
 
     # 인스턴스 포트가 없으면 게임이 PalWorldSettings.ini PublicPort를 쓴다
     args = [f"--port={port}"] if port else []
@@ -264,7 +250,7 @@ def get_launch_command(config):
     program = os.path.abspath(executable)
     real_server = str(safe_join(os.path.dirname(program), "Pal", "Binaries", "Win64",
                                 "PalServer-Win64-Shipping-Cmd.exe"))
-    if os.path.exists(real_server):
+    if program.lower().endswith(".exe") and os.path.isfile(real_server):
         program = real_server
         args = ["Pal"] + args  # 런처가 붙이는 프로젝트 이름
 
@@ -348,13 +334,11 @@ def get_credentials(config):
     """게임 설정 파일에서 직접 credential을 읽어 반환합니다.
     Rust daemon이 명령어 실행 전에 호출하여 실제 비밀번호를 얻습니다.
     매번 파일에서 읽으므로 메모리 동기화 문제가 없습니다."""
-    try:
-        # 사용자 이름은 module.toml `[protocols.rest] username`에 있다
-        return {"success": True, "rest_password": _read_admin_password_from_ini(config) or ""}
-    except PathOutside:
-        raise
-    except Exception as e:
-        return {"success": False, "message": str(e)}
+    ini_path = _get_settings_ini_path(config)
+    props = _parse_option_settings(ini_path) if ini_path and os.path.isfile(ini_path) else {}
+    if props is None:
+        return _unreadable_settings()
+    return {"success": True, "rest_password": props.get("AdminPassword", "")}
 
 
 def _default_settings():
@@ -397,19 +381,52 @@ def _ue4_ini():
 _SECTION = "[/Script/Pal.PalGameWorldSettings]"
 
 
-def _parse_option_settings(ini_path):
-    return _ue4_ini().parse_option_settings(ini_path, _SECTION)
-
-
-def _option_line_unreadable(ini_path):
-    """파일에 OptionSettings 값이 있는데 읽지 못했는지(닫는 괄호 빠짐·잘림 등).
-    파서는 이때도 빈 dict를 돌려주므로, 빈 파일·헤더만 있는 파일과 가려 사용자 값을 기본값으로 덮지 않는다"""
-    if not os.path.isfile(ini_path) or _parse_option_settings(ini_path):
-        return False
+def _legacy_options(ue4_ini, ini_path):
+    """0.1.12는 중간에 읽기를 멈춰도 앞쪽 값만 돌려준다. 원문의 모든 키가 순서대로 한 번씩 있어야 한다."""
+    props = ue4_ini.parse_option_settings(ini_path, _SECTION)
+    if not os.path.isfile(ini_path):
+        return props
     with open(ini_path, "rb") as f:
         raw = f.read()
-    text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "latin-1", errors="replace")
-    return any(re.fullmatch(r"\s*OptionSettings\s*=\s*(?!\(\s*\)\s*$)\S.*", line) for line in text.splitlines())
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    elif raw.startswith(b"\xef\xbb\xbf"):
+        text = raw.decode("utf-8-sig")
+    else:
+        text = raw.decode("utf-8", errors="replace")  # 값은 확장이 읽는다. 여기서는 구분자와 키만 검사한다.
+    active = found = False
+    field = re.compile(r'\s*(\w+)=(?:"(?:[^"\\]|\\.)*"|\([^()]*\)|[^,()"=]*)(?:,|$)')
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            active = line == _SECTION
+        elif active and re.match(r"OptionSettings\s*=", line):
+            if found or not (line.startswith("OptionSettings=(") and line.endswith(")")):
+                return None
+            found = True
+            body = line[len("OptionSettings=("):-1].strip()
+            pos = 0
+            for key in props:
+                match = field.match(body, pos)
+                if not match or match[1] != key:
+                    return None
+                pos = match.end()
+            if pos != len(body):
+                return None
+    return props if found or not props else None
+
+
+def _parse_option_settings(ini_path):
+    """빈 설정은 {}, 읽지 못한 파일은 None. 손상된 파일을 기본값으로 덮지 않는다."""
+    ue4_ini = _ue4_ini()
+    try:
+        if hasattr(ue4_ini, "read_option_settings"):
+            return ue4_ini.read_option_settings(ini_path, _SECTION)
+        return _legacy_options(ue4_ini, ini_path)
+    except PathOutside:
+        raise
+    except (OSError, ValueError):
+        return None
 
 
 def _write_option_settings(ini_path, props):
@@ -496,7 +513,7 @@ def _to_ini_list(value, quote):
 
 def _from_ini_list(value):
     """("a","b") → a,b"""
-    text = _unquote(value).strip()
+    text = str(value).strip()
     if text.startswith("(") and text.endswith(")"):
         text = text[1:-1]
     return ",".join(item.strip().strip('"') for item in text.split(",") if item.strip().strip('"'))
@@ -531,10 +548,9 @@ def configure(config):
         return {"success": False, "message": i18n.t("errors.no_server_dir")}
 
     # Read existing properties (or start fresh)
-    if _option_line_unreadable(ini_path):
-        return {"success": False, "error_code": "settings_unreadable",
-                "message": i18n.t("errors.settings_unreadable")}
     props = _parse_option_settings(ini_path)
+    if props is None:
+        return _unreadable_settings()
     try:
         updated_keys = _apply_settings(props, settings)
     except ValueError:
@@ -557,14 +573,6 @@ def configure(config):
     }
 
 
-def _unquote(value):
-    """PalWorldSettings.ini는 문자열을 따옴표로 감싼다: 짝이 맞는 바깥 따옴표 한 쌍만 벗긴다"""
-    val = str(value)
-    if len(val) >= 2 and val[0] == val[-1] == '"':
-        return val[1:-1]
-    return val
-
-
 def _settings_from_ini(ini_props):
     """PalWorldSettings.ini 값 {INI 키: 문자열} → {설정 이름: 값}. 설정 화면에 없는 키는 뺀다"""
     reverse_map = {v: k for k, v in setting_file_keys(MODULE_DIR).items()}
@@ -577,8 +585,12 @@ def _settings_from_ini(ini_props):
         if ini_key in _LIST_KEYS:
             settings[saba_key] = _from_ini_list(raw_value)
             continue
-        settings[saba_key] = coerce_setting(_unquote(raw_value), types.get(saba_key))
+        settings[saba_key] = coerce_setting(raw_value, types.get(saba_key))
     return settings
+
+
+def _server_exe_name():
+    return "PalServer.exe" if sys.platform == "win32" else "PalServer.sh"
 
 
 def import_settings(config):
@@ -587,9 +599,14 @@ def import_settings(config):
     if not result.get("success"):
         return result
     settings = result.get("properties", {})
+    imported = {"success": True, "settings": settings}
+    if config.get("migration_import") and config.get("working_dir"):
+        name = _server_exe_name()
+        if safe_join(config["working_dir"], name).is_file():
+            imported["executable_path"] = name
     if not settings:
-        return {"success": True, "settings": {}, "message": i18n.t("messages.no_properties_found")}
-    return {"success": True, "settings": settings}
+        imported["message"] = i18n.t("messages.no_properties_found")
+    return imported
 
 
 def config_files(config):
@@ -606,32 +623,20 @@ def read_properties(config):
     if not ini_path:
         return {"success": False, "message": i18n.t("errors.no_server_dir")}
 
-    if not os.path.isfile(ini_path):
-        # Try DefaultPalWorldSettings.ini as reference
-        default_path = None
-        working_dir = config.get("working_dir")
-        if not working_dir:
-            exe = config.get("server_executable")
-            if exe:
-                working_dir = os.path.dirname(os.path.abspath(exe))
-        if working_dir:
-            default_path = str(safe_join(working_dir, "DefaultPalWorldSettings.ini"))
+    exists = os.path.isfile(ini_path)
+    if not exists:
+        working_dir = config.get("working_dir") or os.path.dirname(os.path.abspath(config["server_executable"]))
+        ini_path = str(safe_join(working_dir, "DefaultPalWorldSettings.ini"))
+        if not os.path.isfile(ini_path):
+            return {"success": True, "exists": False, "properties": {}, "message": i18n.t("errors.settings_not_found")}
 
-        if default_path and os.path.isfile(default_path):
-            return {
-                "success": True,
-                "exists": False,
-                "properties": _settings_from_ini(_parse_option_settings(default_path)),
-                "message": i18n.t("messages.using_defaults"),
-            }
-        return {
-            "success": True,
-            "exists": False,
-            "properties": {},
-            "message": i18n.t("errors.settings_not_found"),
-        }
-
-    return {"success": True, "exists": True, "properties": _settings_from_ini(_parse_option_settings(ini_path))}
+    props = _parse_option_settings(ini_path)
+    if props is None:
+        return _unreadable_settings()
+    result = {"success": True, "exists": exists, "properties": _settings_from_ini(props)}
+    if not exists:
+        result["message"] = i18n.t("messages.using_defaults")
+    return result
 
 
 def reset_properties(config):
@@ -643,13 +648,16 @@ def reset_properties(config):
     if not os.path.isfile(ini_path):
         return {"success": False, "message": i18n.t("reset.not_found")}
 
+    current = _parse_option_settings(ini_path)
     defaults = _default_settings()
+    if current is None or not defaults:
+        return _unreadable_settings()
     # 포트와 REST 비밀번호는 이 서버의 값이다: 기본값으로 쓰면 데몬이 파일을 다시 읽어 인스턴스 포트까지 되돌려
     # 다른 서버와 겹치고, 데몬이 REST에 붙이는 비밀번호가 맞지 않는다
     for key, ini_key in (("port", "PublicPort"), ("rest_port", "RESTAPIPort")):
         if config_value(config, key):
             defaults[ini_key] = str(config_value(config, key))
-    admin_password = _read_admin_password_from_ini(config)
+    admin_password = current.get("AdminPassword")
     if admin_password:
         defaults["AdminPassword"] = admin_password
     ok = _write_option_settings(ini_path, defaults)
@@ -659,12 +667,13 @@ def reset_properties(config):
     }
 
 
-def reset_server(config):
-    """Reset Palworld server settings to defaults.
+_RESET_SCOPE = "settings"
 
-    Unlike Minecraft, Palworld reset only restores settings to defaults.
-    World / save data is NOT deleted.
-    """
+
+def reset_server(config):
+    """설정만 기본값으로 되돌린다. 월드와 세이브는 유지한다."""
+    if config.get("scope", _RESET_SCOPE) != _RESET_SCOPE:
+        return {"success": False, "message": i18n.t("errors.unknown_reset_scope", scope=config["scope"])}
     return reset_properties(config)
 
 
@@ -674,7 +683,7 @@ def reset_preview(config):
     if not ini_path:
         return {"success": False, "message": i18n.t("reset.no_path")}
     item = {"label": i18n.t("reset.items.settings"), "paths": [ini_path]}
-    return {"success": True, "scopes": [{"id": "settings", "items": [item], "note": i18n.t("reset.description")}]}
+    return {"success": True, "scopes": [{"id": _RESET_SCOPE, "items": [item], "note": i18n.t("reset.description")}]}
 
 
 def backup_paths(config):
@@ -718,12 +727,15 @@ def backup_snapshots(config):
                     snap = safe_join(kept, stamp)
                     if not os.path.isdir(snap):
                         continue
+                    entries = list_dir(snap)
+                    if not entries:
+                        continue
                     snapshots.append({
                         "id": f"{slot}/{world}/{stamp}",
                         "created": _snapshot_time(stamp, snap),
                         "folder": str(snap),
                         "paths": [{"from": str(safe_join(snap, name)), "to": str(safe_join(world_path, name))}
-                                  for name in list_dir(snap)],
+                                  for name in entries],
                     })
         # 게임이 적은 시각 순 (CLI·GUI의 "가장 최근"과 데몬의 기본 선택이 같은 것을 고른다)
         snapshots.sort(key=lambda s: s["created"], reverse=True)
@@ -767,8 +779,7 @@ def install_server(config):
     steamcmd, missing = load_extension(i18n, "steamcmd")
     if missing:
         return missing
-    result = steamcmd.install_for_module(MODULE_DIR, install_dir,
-                                         executable="PalServer.exe" if sys.platform == "win32" else "PalServer.sh")
+    result = steamcmd.install_for_module(MODULE_DIR, install_dir, executable=_server_exe_name())
 
     if result.get("success"):
         # 프로비저닝 마지막 단계: 기본 설정으로 PalWorldSettings.ini 생성.
@@ -779,8 +790,13 @@ def install_server(config):
             os.makedirs(os.path.dirname(ini_path), exist_ok=True)
 
             # 업데이트도 install_server를 다시 부른다: 사용자가 채운 INI는 그대로 둔다
-            if not (os.path.isfile(ini_path) and (_parse_option_settings(ini_path) or _option_line_unreadable(ini_path))):
+            current = _parse_option_settings(ini_path) if os.path.isfile(ini_path) else {}
+            if current is None:
+                return _unreadable_settings()
+            if not current:
                 defaults = _default_settings()
+                if not defaults:
+                    return _unreadable_settings()
                 # 만들 때 고른 설정(이름·비밀번호·인원·포트 등)을 처음 값으로
                 _apply_settings(defaults, config.get("settings"))
                 defaults.update(remote_access_values(MODULE_DIR, config))
@@ -788,7 +804,7 @@ def install_server(config):
                     print("[Palworld] Provisioning: failed to write default INI", file=sys.stderr)
                     return {"success": False, "error_code": "settings_write_failed",
                             "message": i18n.t("errors.settings_write_failed")}
-        except PathOutside:
+        except (PathOutside, ExtensionMissing):
             raise
         except Exception as e:
             print(

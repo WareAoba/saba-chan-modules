@@ -22,6 +22,7 @@ import os
 import pathlib
 import platform
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -347,6 +348,11 @@ def required_extensions(manifest):
     return list(dict.fromkeys(ids))
 
 
+def listed_module(listing, name):
+    modules = listing.get("modules") if isinstance(listing, dict) else None
+    return next((m for m in modules or [] if m.get("name") == name), None)
+
+
 class Trial:
     def __init__(self, args):
         self.args = args
@@ -394,6 +400,12 @@ class Trial:
 
     def implements(self, name, function):
         """모듈이 밝힌 함수 목록에 없으면 그 단계를 건너뛴다 (목록을 모르면 부른다)"""
+        # 첫 새로고침 때는 데몬이 함수 목록을 아직 읽는 중일 수 있다.
+        if self.functions is None and self.instance:
+            status, listing = self.daemon.call("GET", "/api/modules")
+            module = listed_module(listing, self.name) if status == 200 else None
+            if module and isinstance(module.get("functions"), list):
+                self.functions = set(module["functions"])
         if self.functions is None or function in self.functions:
             return True
         self.report.add(name, "skip", f"모듈에 {function} 함수가 없다")
@@ -442,7 +454,7 @@ class Trial:
                 d.call("POST", f"/api/sandbox/unisolated/{c}")
         status, listing = d.call("POST", "/api/modules/refresh")
         failed = [f for f in (listing or {}).get("failed", []) if f.get("module") == self.name or self.name in str(f.get("path"))]
-        module = next((m for m in (listing or {}).get("modules", []) if m.get("name") == self.name), None)
+        module = listed_module(listing, self.name)
         if failed or module is None:
             self.report.add("boot", "fail", f"데몬이 모듈을 읽지 못했다: {failed[0] if failed else listing}")
             return False
@@ -467,7 +479,12 @@ class Trial:
         d = self.daemon
         ports = port_settings(self.manifest, free_port)
         port = ports.pop("port", None) or free_port()
-        body = {"name": f"trial-{self.name}", "module_name": self.name, "port": port, "module_settings": ports,
+        # 첫 실행 인자로 비밀번호를 받는 서버에만 임시 값을 준다. 보고서에는 포트만 남긴다.
+        settings = ports.copy()
+        for field in self.manifest.get("settings", {}).get("fields", []):
+            if field.get("type") == "password" and field.get("arg") and not field.get("default"):
+                settings[field["name"]] = secrets.token_hex(16)
+        body = {"name": f"trial-{self.name}", "module_name": self.name, "port": port, "module_settings": settings,
                 "accept_agreements": self.args.accept_agreement}
         status, created = d.call("POST", "/api/instances", body)
         if not self.step("create", ["accept_agreements"] if self.args.accept_agreement else [], status, created,

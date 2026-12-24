@@ -1,7 +1,7 @@
 [module]
 schema_version = 2
 name = "palworld"
-version = "0.1.16"
+version = "0.1.17"
 description = "Palworld server management module"
 author = "WareAoba"
 game_name = "Palworld"
@@ -12,7 +12,7 @@ log_pattern = '(?P<level>Info|Warning|Error|Fatal|Debug)'
 
 [module.dependencies]
 # -0이 있어야 0.1.13-beta.N·rc.N 데몬도 받는다
-saba-core = ">=0.1.14-beta.4"
+saba-core = ">=0.1.14-rc.2"
 ext-steamcmd = ">=0.1.11"  # install_for_module이 install_path·executable_path를 붙인다
 ext-ue4-ini = ">=0.1.12"  # parse·write_option_settings가 섹션을 받는다
 
@@ -99,7 +99,7 @@ players = "player_count"
 [detection]
 # dir_signatures: 디렉토리 내 파일 존재 여부로 게임 서버를 식별하는 패턴
 # 배열의 각 항목은 AND 조건 (모두 존재해야 매칭)
-dir_signatures = ["PalServer.exe"]
+dir_signatures = ["PalServer.exe|PalServer.sh"]
 crash_artifacts = ["Pal/Saved/Crashes/*"]
 
 [settings]

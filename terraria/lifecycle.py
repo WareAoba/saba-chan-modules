@@ -15,6 +15,7 @@ import re
 import sys
 import tempfile
 import zipfile
+from pathlib import Path
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -81,18 +82,22 @@ def _executable(config):
     return ""
 
 
+def _world_dir(config):
+    working_dir = _working_dir(config)
+    folder = config_value(config, "world_dir", "Worlds")
+    return os.path.abspath(os.path.join(working_dir, folder))
+
+
 def _world(config):
     """(월드 폴더, 월드 이름, 월드 파일). 모든 경로 계산이 이 함수 하나를 쓴다.
     이름이 안전하지 않으면 ValueError, 폴더 밖이면 PathOutside"""
-    working_dir = _working_dir(config)
-    world_dir = config_value(config, "world_dir", "") or os.path.join(working_dir, "Worlds")
-    if not os.path.isabs(world_dir):
-        # 가져온 serverconfig.txt의 상대 경로는 서버 폴더 기준이다 (모듈 실행 폴더가 아니라)
-        world_dir = os.path.join(working_dir, world_dir)
+    world_dir = _world_dir(config)
     name = str(config_value(config, "world_name", "") or setting_default(MODULE_DIR, "world_name"))
     if not safe_name(name):
         raise ValueError(i18n.t("errors.invalid_world_name", name=name))
     world_file = str(safe_join(world_dir, f"{name}.wld"))
+    if Path(world_file) != Path(world_dir).resolve() / f"{name}.wld" or os.path.isdir(world_file):
+        raise ValueError(i18n.t("errors.invalid_world_name", name=name))
     return world_dir, name, world_file
 
 
@@ -142,15 +147,32 @@ def _file_updates(settings):
     return {keys[k]: v for k, v in (settings or {}).items() if k in keys}
 
 
-def _settings_from_file(props):
+def _settings_from_file(props, working_dir=""):
     """serverconfig 값 → 설정 이름과 화면 형식(위키: 켜기·끄기는 1·0). world=가 있으면 월드 폴더·이름은 그 경로에서 얻는다"""
     settings = settings_from_file(MODULE_DIR, props, true="1", false="0", case_insensitive=True)
     world = (props.get("world") or "").strip()
     if world:
-        settings["world_dir"] = os.path.dirname(world)
+        settings["world_dir"] = os.path.dirname(world) or "."
         base = os.path.basename(world)
-        settings["world_name"] = base[:-4] if base.lower().endswith(".wld") else base
+        if not os.path.normcase(base).endswith(".wld") or not safe_name(base[:-4]):
+            raise ValueError(i18n.t("errors.invalid_world_name", name=world))
+        settings["world_name"] = base[:-4]
+    if working_dir and settings.get("world_dir"):
+        settings["world_dir"] = os.path.abspath(os.path.join(working_dir, settings["world_dir"]))
     return settings
+
+
+def _file_locations(config, *, replacing_dir=False):
+    """파일에서 현재 월드와 밴 목록을 읽는다. 새 외부 폴더는 가져오기나 설정 저장으로 지정해야 한다."""
+    server = _working_dir(config)
+    if not server:
+        raise ValueError(i18n.t("errors.no_working_dir"))
+    saved = _settings_from_file(_read_config_file(_config_path(config)), server)
+    if saved.get("world_dir") and not replacing_dir:
+        folder = Path(saved["world_dir"]).resolve()
+        if not folder.is_relative_to(Path(server).resolve()) and folder != Path(_world_dir(config)).resolve():
+            raise PathOutside(folder)
+    return {**config, **{key: saved[key] for key in ("world_dir", "world_name", "banlist") if key in saved}}
 
 
 def validate(config):
@@ -214,6 +236,17 @@ def _launch_args(config):
     return args
 
 
+def _install_xna(folder):
+    xna, missing = load_extension(i18n, "xna")
+    if missing:
+        return missing
+    try:
+        xna.install(folder)
+    except xna.XnaError as e:
+        return {"success": False, "error_code": "xna_install_failed",
+                "message": i18n.t("errors.xna_install_failed", error=str(e))}
+
+
 def get_launch_command(config):
     """`TerrariaServer -config serverconfig.txt`.
     월드를 고르는 대화형 질문이 뜨지 않게, 그리고 월드가 공용 Documents 폴더로 가지 않게
@@ -232,6 +265,11 @@ def get_launch_command(config):
         return {"success": False, "message": str(e)}
 
     if not config.get("preview"):
+        if _is_windows():
+            # 이전 버전으로 설치한 서버에는 XNA가 불러오는 DirectX 파일이 없다.
+            failure = _install_xna(working_dir)
+            if failure:
+                return failure
         updates = {
             "world": world_file,
             "worldpath": world_dir,
@@ -267,8 +305,9 @@ def configure(config):
     updates = _file_updates(settings)
     try:
         if "world_name" in settings or "world_dir" in settings:
-            _, _, world_file = _world({**config, **settings})
-            updates["world"] = world_file
+            current = _file_locations(config, replacing_dir="world_dir" in settings)
+            folder, name, world_file = _world({**current, **settings})
+            updates.update(world=world_file, worldpath=folder, worldname=name)
         if "banlist" in settings and settings["banlist"]:
             _banlist_path({**config, **settings})
         if not updates:
@@ -285,9 +324,10 @@ def read_properties(config):
     """serverconfig.txt → 설정 이름. 파일이 없으면 빈 값(게임이 기본 파일을 만들지 않는다)"""
     try:
         props = _read_config_file(_config_path(config))
-    except (OSError, UnicodeDecodeError) as e:
+        settings = _settings_from_file(props, _working_dir(config))
+    except (OSError, ValueError) as e:
         return {"success": False, "message": i18n.t("errors.properties_read_failed", error=str(e))}
-    return {"success": True, "properties": _settings_from_file(props)}
+    return {"success": True, "properties": settings}
 
 
 def import_settings(config):
@@ -333,7 +373,8 @@ def player_count(config):
         raise
     except Exception as e:
         print(f"[Terraria] playing failed: {e}", file=sys.stderr)
-        return {"success": False, "message": i18n.t("errors.players_unavailable")}
+        return {"success": False, "message": i18n.t("errors.players_unavailable"),
+                "error_code": getattr(e, "error_code", None)}
     response = ((reply or {}).get("data") or {}).get("response") or ""
     names = []
     for raw in response.splitlines():
@@ -357,11 +398,12 @@ def player_count(config):
 def backup_paths(config):
     """이 월드 파일, serverconfig.txt, 밴 목록만. 게임이 만든 굴림 백업, 다른 월드, 실행 파일은 뺀다"""
     try:
-        _, _, world_file = _world(config)
-        banlist = _banlist_path(config)
+        current = config if config.get("backup_source") in ("settings", "running") else _file_locations(config)
+        _, _, world_file = _world(current)
+        banlist = _banlist_path(current)
     except PathOutside:
         raise
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         return {"success": False, "message": i18n.t("errors.backup_paths_failed", error=str(e))}
     return {"success": True, "paths": [world_file, _config_path(config), banlist]}
 
@@ -369,10 +411,10 @@ def backup_paths(config):
 def _reset_targets(config):
     """초기화가 지우는 것: 이 월드의 `<이름>.wld`와 게임이 만든 `<이름>.wld.bak[숫자]`. 지울 수 없으면 실패 응답(dict)"""
     try:
-        world_dir, name, world_file = _world(config)
+        world_dir, name, world_file = _world(_file_locations(config))
     except PathOutside:
         raise
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         return {"success": False, "message": str(e)}
     # 서버 폴더가 아니면(실행 파일이 없으면) 지우지 않는다
     if not _executable(config):
@@ -392,18 +434,23 @@ def _reset_targets(config):
     return targets
 
 
+_RESET_SCOPE = "world"
+
+
 def reset_preview(config):
     """초기화 확인 창에 보일 것 (데몬 `GET /server/reset`): 이 월드 파일과 그 백업. 설정·밴 목록·다른 월드는 남는다"""
     targets = _reset_targets(config)
     if isinstance(targets, dict):
         return targets
     item = {"label": i18n.t("reset.items.world"), "paths": targets}
-    return {"success": True, "scopes": [{"id": "world", "items": [item], "note": i18n.t("reset.description")}]}
+    return {"success": True, "scopes": [{"id": _RESET_SCOPE, "items": [item], "note": i18n.t("reset.description")}]}
 
 
 def reset_server(config):
     """월드 초기화: 이 월드의 `<이름>.wld`와 게임이 만든 `<이름>.wld.bak[숫자]`를 지운다.
     설정·밴 목록·다른 월드·사용자 파일은 남는다. 다음 시작 때 autocreate로 새 월드가 생긴다."""
+    if config.get("scope", _RESET_SCOPE) != _RESET_SCOPE:
+        return {"success": False, "message": i18n.t("errors.unknown_reset_scope", scope=config["scope"])}
     targets = _reset_targets(config)
     if isinstance(targets, dict):
         return targets
@@ -501,6 +548,15 @@ def install_server(config):
         return {"success": False, "message": i18n.t("errors.no_install_dir")}
     url = DOWNLOAD_URL.format(name=f"terraria-server-{version.replace('.', '')}.zip")
     os.makedirs(install_dir, exist_ok=True)
+    # 배포물에도 예시 설정이 있다. 압축을 풀기 전에 기존 서버 설정과 구별한다.
+    config_path = os.path.join(install_dir, CONFIG_FILE)
+    existing_config = os.path.exists(config_path)
+    if existing_config:
+        try:
+            _read_config_file(config_path)
+        except (OSError, UnicodeDecodeError) as e:
+            return {"success": False, "error_code": "settings_write_failed",
+                    "message": i18n.t("errors.settings_write_failed", error=str(e))}
     fd, archive = tempfile.mkstemp(prefix=".terraria-server-", suffix=".download", dir=install_dir)
     os.close(fd)
     try:
@@ -525,21 +581,15 @@ def install_server(config):
             pass
 
     if _is_windows():
-        xna, missing = load_extension(i18n, "xna")
-        if missing:
-            return missing
         progress(90, i18n.t("messages.installing_xna"))
-        try:
-            xna.install(install_dir)
-        except xna.XnaError as e:
-            return {"success": False, "error_code": "xna_install_failed",
-                    "message": i18n.t("errors.xna_install_failed", error=str(e))}
+        failure = _install_xna(install_dir)
+        if failure:
+            return failure
 
-    settings = config.get("settings") or {}
-    updates = _file_updates(settings)
+    updates = {} if existing_config else _file_updates(config.get("settings"))
     if updates:
         try:
-            _update_config_file(os.path.join(install_dir, CONFIG_FILE), updates)
+            _update_config_file(config_path, updates)
         except PathOutside:
             raise
         except (OSError, UnicodeDecodeError, ValueError) as e:

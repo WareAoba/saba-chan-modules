@@ -1,7 +1,7 @@
 [module]
 schema_version = 2
 name = "zomboid"
-version = "0.1.15"
+version = "0.1.16"
 description = "Project Zomboid dedicated server management module"
 author = "WareAoba"
 game_name = "Project Zomboid"
@@ -11,7 +11,7 @@ icon = "icon.png"
 log_pattern = '^(?P<level>LOG|WARN|ERROR|DEBUG|FATAL)\s*:'
 
 [module.dependencies]
-saba-core = ">=0.1.14-beta.4"
+saba-core = ">=0.1.14-rc.2"
 ext-steamcmd = ">=0.1.11"  # install_for_module이 install_path·executable_path를 붙인다
 
 [permissions]
@@ -59,6 +59,11 @@ data_roots = ["{cache_dir}", "{data_home}", "{home}/Zomboid"]
 platforms = ["windows"]
 # 돌아가는 CPU (saba-chan 0.1.12 architectures). x86_64만 있는 이유: 설치에 쓰는 SteamCMD가 32비트 x86이고, 서버가 동봉 x86_64 JRE(jre64)로 돈다. 에뮬레이션은 하지 않는다
 architectures = ["x86_64"]
+# B41·B42의 시작 알림과 B42의 포트 대기 로그. 로딩 중에는 아직 콘솔 명령을 받지 못한다.
+ready_patterns = [
+    '^LOG\s*:\s+(?:Network|General)\s+[^>]*>[\s*]*(?:SERVER STARTED|Server Started)[\s*]*$',
+    '^LOG\s*:\s+General\s+[^>]*>\s*Server is (?:now )?listening on port \d+\b',
+]
 # 접속·퇴장 (상황판 접속자 수, 데몬이 이 줄로 센다). 형식 근거: CubeCoders AMPTemplates project-zomboid.kvp UserJoinRegex·UserLeaveRegex
 # (2025-12 B42 갱신). B41 Network 줄에는 이름이 있다. B42 Multiplayer 줄에는 이름이 없어 접속 번호(guid)로 센다 (사용자 결정 2026-10-30).
 # 줄 머리 `LOG  : Network`/`LOG  : Multiplayer`에 묶어 콘솔 명령(servermsg) 본문 같은 다른 줄로는 세지 않는다. 이 PC에서는 아직 실측하지 못했다
@@ -87,8 +92,8 @@ cmd_patterns = ["zombie.network.GameServer", "ProjectZomboid", "pzserver", "zomb
 # dir_signatures: 디렉토리 내 파일 존재 여부로 게임 서버를 식별하는 패턴
 # 배열의 각 항목은 AND 조건 (모두 존재해야 매칭)
 # 주의: ProjectZomboid64.exe는 게임 클라이언트 실행 파일 (전용 서버에는 없음)
-# Windows: StartServer64.bat, Linux: start-server.sh
-dir_signatures = ["StartServer64.bat"]
+# Windows 전용 서버의 일반 시작·Steam 비활성화 스크립트
+dir_signatures = ["StartServer64.bat|StartServer64_nosteam.bat"]
 crash_artifacts = ["hs_err_pid*.log"]
 
 # ═══════════════════════════════════════════════════════════

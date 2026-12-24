@@ -12,7 +12,7 @@
    ```
    python maker/check.py <game> --saba-core <saba-core> --trial [--accept-agreement <id>] [--extensions <saba-chan-extensions>]
    ```
-   `conformance/trial.py`가 임시 데이터 폴더와 빈 포트로 데몬을 하나 더 띄워 설치 → 설정 → 시작 → 준비 → help 대조 → 명령 → 정지 → 백업 → 초기화를 잰다. `--help-output`을 주지 않으면 help 대조 결과가 commands 관문이 된다. `saba-runner`가 `saba-core` 옆에 있어야 한다. `[[agreements]]`가 있으면 사용자가 동의한 항목만 `--accept-agreement`로 준다. 단위 테스트만 통과한 상태를 "실측"이라 쓰지 않는다.
+   `conformance/trial.py`가 임시 데이터 폴더와 빈 포트로 데몬을 하나 더 띄워 설치 → 설정 → 시작 → 준비 → help 대조 → 명령 → 정지 → 백업 → 초기화를 잰다. 시작 인자(`arg`)로 받는 비밀번호 설정에 기본값이 없으면 실측마다 임시 값을 만든다. 생성 단계 보고서에는 포트만 기록한다. `--help-output`을 주지 않으면 help 대조 결과가 commands 관문이 된다. `saba-runner`가 `saba-core` 옆에 있어야 한다. `[[agreements]]`가 있으면 사용자가 동의한 항목만 `--accept-agreement`로 준다. 단위 테스트만 통과한 상태를 "실측"이라 쓰지 않는다.
 5. `[module.dependencies] saba-core`가 아직 발행되지 않은 버전이면 정식 설치는 그 모듈을 거절한다(버전 검사). 그때는 PC 실측을 그 버전 발행 뒤로 미루고 보고에 적는다. 모듈 쪽에서 의존 버전을 낮추거나 데몬 버전 표기를 바꿔 우회하지 않는다.
 6. 새 모듈은 공식 카탈로그에 오르기 전까지 "확인 안 됨"으로 격리(AppContainer)되어 돈다. 허용된 폴더만 쓸 수 있고 파일 권한 변경(WRITE_DAC)이 없다. 단위 테스트는 이 차이를 보지 못하므로 PC 실측은 격리 실행으로 한다: Windows에서 설치된 사바쨩의 `saba-core.exe`로 `trial.py`를 돌린다. 격리 때문에 실패하면 모듈에서 우회하지 말고 데몬·공용 도우미 문제로 보고한다(테라리아 실측: 공용 `atomic_write`가 기존 파일을 바꾸지 못함).
 7. **마지막에 PC 실측**: Windows PC의 정규 설치 앱(정규 경로)에서 실제 서버로 설치 → 시작 → 명령 전부(특히 추방·밴은 실제 대상에게) → 설정 변경 후 재시작해 서버가 그 값을 쓰는지 → 백업·복원 → 초기화 → 정지 후 세이브 확인. 시험용 폴더·별도 설치를 만들지 않는다. 클라우드 검사만으로 끝났다고 쓰지 않는다.

@@ -21,10 +21,10 @@ import plugins
 import server_types
 from installer import ServerInstaller
 from java import JavaDetector, JavaDownloader, required_java
-from properties import ServerPropertiesManager, _default_properties, ensure_eula
+from properties import InvalidPropertyCharacter, ServerPropertiesManager, _default_properties, ensure_eula
 import daemon_rcon
 from daemon_rcon import (COMPACT_OBJECT_HEADERS, PathOutside, enforce_remote_access, graceful_stop, is_process_alive, java_heap,
-                         rcon_access, request_console, request_terminate, safe_join, safe_name, setting_file_keys,
+                         rcon_access, request_console, request_terminate, safe_join, safe_name, setting_default, setting_file_keys,
                          settings_from_file, settings_to_file, chat_reply, delete_paths, stop_command)
 
 
@@ -456,11 +456,9 @@ def _script_java_args(working_dir):
     return None
 
 
-def _script_jvm_args(working_dir):
-    """쓰던 시작 스크립트의 JVM 인자 중 사바쨩이 정하지 않는 것. 없으면 []
-    변수가 남은 인자(%RAM%, $@)는 값을 모르므로 옮기지 않는다. 인자 파일(@…)은 실행 때 따로 읽는다"""
-    return [a for a in _script_java_args(working_dir) or []
-            if a.startswith("-") and not re.search(r"[%$]", a) and not _managed_jvm_arg(a)]
+def _script_jvm_args(args):
+    """시작 스크립트에서 앱이 관리하지 않고, 입력받을 변수도 없는 JVM 인자만 가져온다."""
+    return [a for a in args if a.startswith("-") and not re.search(r"[%$]", a) and not _managed_jvm_arg(a)]
 
 
 def get_launch_command(config):
@@ -515,7 +513,11 @@ def get_launch_command(config):
     if not config.get("preview"):
         if not ensure_eula(abs_working_dir):
             return {"success": False, "message": i18n.t("errors.eula_write_failed")}
-        if not _enforce_rcon_policy(abs_working_dir, config=config):
+        try:
+            applied = _enforce_rcon_policy(abs_working_dir, config=config)
+        except InvalidPropertyCharacter as e:
+            return e.response()
+        if not applied:
             # RCON 값과 관리 방식이 다르면 데몬이 명령을 보낼 수 없다.
             return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
@@ -547,7 +549,10 @@ def configure(config):
     except ValueError:
         return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
-    success = mgr.update(props_changes)
+    try:
+        success = mgr.update(props_changes)
+    except InvalidPropertyCharacter as e:
+        return e.response()
     return {
         "success": success,
         "message": i18n.t("messages.properties_updated") if success
@@ -560,11 +565,11 @@ def configure(config):
 _START_SCRIPTS = ("user_jvm_args.txt", "run.bat", "start.bat", "run.sh", "start.sh")
 
 
-def _script_memory(working_dir):
+def _script_memory(working_dir, script_args):
     """쓰던 실행 스크립트의 -Xmx ("10G", "3072M"). Forge user_jvm_args.txt가 먼저, 다음은 시작 스크립트의 실행 줄.
     없거나 실행할 때 입력받는 값(-Xmx%RAM%G)이면 None (모듈 기본값 그대로)"""
     text = _read_text(os.path.join(working_dir, "user_jvm_args.txt")) or ""
-    args = [a for line in text.splitlines() for a in _split_args(line)] + (_script_java_args(working_dir) or [])
+    args = [a for line in text.splitlines() for a in _split_args(line)] + script_args
     for arg in args:
         m = re.fullmatch(r"-Xmx(\d+[KMGkmg])", arg)
         if m:
@@ -579,6 +584,14 @@ def import_settings(config):
     서버 종류(바닐라·페이퍼·패브릭…)와 설치된 플러그인·모드도 jar 안의 메타데이터로 판정해
     `settings.server_type`, `executable_path`(작업 폴더 기준 서버 jar), `detected`로 돌려준다.
     """
+    result = read_properties(config)
+    if not result.get("success"):
+        return result
+    settings = result.get("properties", {})
+    # 실행 중인 인스턴스의 설정 동기화에는 시작 스크립트와 jar를 다시 탐색할 필요가 없다.
+    if config.get("instance_id") and not config.get("migration_import"):
+        return {"success": True, "settings": settings}
+
     working_dir = config.get("working_dir") or ""
     detected = server_types.detect(working_dir, _resolve_server_jar(config))
     found = {}
@@ -593,19 +606,15 @@ def import_settings(config):
     if detected.get("jar"):
         extra["executable_path"] = detected["jar"]
 
-    ram = _script_memory(working_dir)
+    java_args = _script_java_args(working_dir) or []
+    ram = _script_memory(working_dir, java_args)
     if ram:
         found["ram"] = ram
-    script_args = _script_jvm_args(working_dir)
+    script_args = _script_jvm_args(java_args)
     if script_args:
         extra["extra_args"] = script_args  # 데몬이 인스턴스의 추가 실행 인자로 저장한다 (JVM 인자 자리에 들어간다)
     extra.update(_fetch_portable_java(config))
 
-    result = read_properties(config)
-    if not result.get("success"):
-        return result
-
-    settings = result.get("properties", {})
     if not settings:
         return {"success": True, "settings": found, "message": i18n.t("messages.no_properties_found"), **extra}
     return {"success": True, "settings": {**settings, **found}, **extra}
@@ -643,7 +652,11 @@ def read_properties(config):
             "properties": settings_from_file(MODULE_DIR, _default_properties()),
             "message": i18n.t("messages.properties_using_defaults"),
         }
-    return {"success": True, "exists": True, "properties": settings_from_file(MODULE_DIR, mgr.read())}
+    try:
+        props = mgr.read()
+    except InvalidPropertyCharacter as e:
+        return e.response()
+    return {"success": True, "exists": True, "properties": settings_from_file(MODULE_DIR, props)}
 
 
 def reset_properties(config):
@@ -675,7 +688,7 @@ _RESET_GROUPS = (
     ("logs", ("logs", "crash-reports", "cache", "debug", "usercache.json", "version_history.json", ".console_history")),
 )
 # 초기화 범위와 그 범위가 지우는 묶음 (None이면 전부). 범위 없이 부르면 "all"
-_RESET_SCOPES = (("world", ("world",)), ("all", None))
+_RESET_SCOPES = {"world": ("world",), "all": None}
 
 
 # 초기화가 지우지 않는 것: 서버를 띄우는 파일·폴더(.jar도)와 인스턴스 폴더의 데몬 파일
@@ -685,23 +698,30 @@ _RESET_KEEP = {
     "java", "libraries", "versions", ".fabric", ".quilt",
     "instance.json", "settings.json", "settings.json.tmp", "managed.pid", "run", "backups", "rcon.json", "rcon.json.tmp", "migration",
 }
+_NON_WORLD_ROOTS = _RESET_KEEP | {path.casefold() for _, paths in _RESET_GROUPS for path in paths}
 
 
-def _reset_world_paths(config, props, working_path, keep):
-    """지울 월드 폴더(서버 폴더 기준 상대 경로)와 다른 차원 폴더. level-name이 폴더 안을 가리키지 않거나
-    남길 항목과 겹치면 None"""
-    name = props.get("level-name", "") or str(config.get("level_name") or "") or "world"
+def _world_paths(config, working_path):
+    """백업과 초기화가 같은 월드를 쓰도록 서버 파일의 level-name을 먼저 읽는다."""
+    name = config.get("level_name")
+    if config.get("backup_source") != "settings":
+        properties = ServerPropertiesManager(working_path)
+        if properties.exists() or config.get("backup_source") == "running":
+            name = properties.read().get("level-name")
+    name = name or setting_default(MODULE_DIR, "level_name")
+    if not isinstance(name, str):
+        raise ValueError(i18n.t("errors.unsafe_world_name", name=str(name)))
     parts = re.split(r"[\\/]", name)
-    if os.path.isabs(name) or not all(safe_name(p) for p in parts):
-        return None
-    if parts[0].casefold() in keep or parts[0].casefold().endswith(".jar"):
-        return None
+    first = parts[0].casefold()
+    if not all(safe_name(p) for p in parts) or first in _NON_WORLD_ROOTS or first.endswith(".jar"):
+        raise ValueError(i18n.t("errors.unsafe_world_name", name=name))
     base = working_path.resolve()
     world = "/".join(parts)
     paths = [world, f"{world}_nether", f"{world}_the_end"]
     for rel in paths:
-        if base not in (working_path / rel).resolve().parents:
-            return None
+        path = base / rel
+        if path.resolve() != path or (path.exists() and not path.is_dir()):
+            raise ValueError(i18n.t("errors.unsafe_world_name", name=name))
     return paths
 
 
@@ -721,18 +741,17 @@ def _reset_plan(config):
     if not any((working_path / name).is_file() for name in ("server.properties", "eula.txt")):
         return {"success": False, "message": i18n.t("errors.not_a_server_folder", path=str(working_path))}
 
-    keep = set(_RESET_KEEP)
     groups = [(name, list(paths)) for name, paths in _RESET_GROUPS]
     # 인스턴스 폴더에 서버를 두면 logs/는 데몬 로그와 같은 폴더다
     if (working_path / "instance.json").is_file():
-        keep.add("logs")
         dict(groups)["logs"].remove("logs")
     # 월드를 못 찾았는데 나머지만 지우고 성공이라 하면 다음 시작에 옛 월드가 그대로 뜬다
-    props = ServerPropertiesManager(working_dir).read()
-    worlds = _reset_world_paths(config, props, working_path, keep)
-    if worlds is None:
-        name = props.get("level-name") or config.get("level_name") or ""
-        return {"success": False, "message": i18n.t("errors.unsafe_world_name", name=str(name))}
+    try:
+        worlds = _world_paths(config, working_path)
+    except PathOutside:
+        raise
+    except (OSError, ValueError) as e:
+        return {"success": False, "message": str(e)}
     return [("world", worlds)] + groups
 
 
@@ -743,7 +762,7 @@ def reset_preview(config):
     if isinstance(plan, dict):
         return plan
     scopes = []
-    for scope, names in _RESET_SCOPES:
+    for scope, names in _RESET_SCOPES.items():
         items = [{"label": i18n.t(f"reset.items.{name}"), "paths": paths}
                  for name, paths in plan if names is None or name in names]
         scopes.append({"id": scope, "label": i18n.t(f"reset.scopes.{scope}"), "items": items})
@@ -805,13 +824,13 @@ def reset_server(config):
     `scope`(`reset_preview`가 밝힌 범위)가 "world"면 월드만, 없거나 "all"이면 전부 지운다.
     server.properties will be recreated from module defaults on next configure().
     """
-    scope = config.get("scope") or "all"
-    if scope not in dict(_RESET_SCOPES):
+    scope = config.get("scope", "all")
+    if not isinstance(scope, str) or scope not in _RESET_SCOPES:
         return {"success": False, "message": i18n.t("errors.unknown_reset_scope", scope=str(scope))}
     plan = _reset_plan(config)
     if isinstance(plan, dict):
         return plan
-    names = dict(_RESET_SCOPES)[scope]
+    names = _RESET_SCOPES[scope]
     targets = [path for name, paths in plan if names is None or name in names for path in paths]
 
     deleted, errors = delete_paths(targets, root=Path(config["working_dir"]))
@@ -911,13 +930,18 @@ def status(config):
         return result
     except PathOutside:
         raise
+    except InvalidPropertyCharacter as e:
+        return e.response()
     except Exception as e:
         return {"success": False, "message": i18n.t("errors.status_check_failed", error=str(e))}
 
 
 def player_count(config):
     """접속자 수 (module.toml [status] players). 데몬이 켜진 서버에 1분마다 부른다 (Server List Ping)"""
-    host = _ping_host(config)
+    try:
+        host = _ping_host(config)
+    except InvalidPropertyCharacter as e:
+        return e.response()
     if not host:
         # 핑에 답하지 않는 설정: 수는 모르지만 실패가 아니다 (실패로 답하면 데몬이 응답 없음으로 알린다)
         return {"success": True}
@@ -1250,9 +1274,11 @@ def install_server(config):
 
     jar_name = os.path.basename(config.get("server_executable") or "server.jar")
     settings = config.get("settings") or {}
-    # 데몬이 넘긴 인스턴스 설정(프리셋·옮긴 포트) 중 server.properties 키만 처음 값으로 쓴다
-    file_keys = setting_file_keys(MODULE_DIR)
-    initial_settings = {k: v for k, v in settings.items() if k in file_keys and v is not None}
+    # 업데이트에도 인스턴스 설정이 온다. 기존 파일에는 요청이 명시한 initial_settings만 적용한다.
+    initial_settings = {}
+    if not ServerPropertiesManager(install_dir).exists():
+        file_keys = setting_file_keys(MODULE_DIR)
+        initial_settings = {k: v for k, v in settings.items() if k in file_keys and v is not None}
     initial_settings.update(config.get("initial_settings") or {})
     # 서버 종류는 인스턴스 설정(`settings`)에서 — 데몬이 설치 때 넘긴다.
     # 없으면(GUI의 버전 설치) 폴더에 있는 서버의 종류를 따른다: Paper·Fabric을 바닐라로 덮지 않는다
@@ -1296,12 +1322,25 @@ def _plugin_entries(path, parts):
 
 
 def backup_paths(config):
-    """백업할 플러그인 데이터 (데몬 `[backup] hook`): plugins/ 전체에서 다시 그릴 수 있는 지도 타일만 뺀다.
-    월드·설정 파일은 module.toml `paths`에 있다. 읽지 못하는 폴더는 실패로 답한다(빠진 백업을 성공으로 남기지 않는다)"""
-    plugins = os.path.join(config.get("working_dir") or "", "plugins")
+    """서버가 쓰는 월드와 플러그인 데이터를 고른다. 고정 경로는 module.toml에 있다."""
+    if not config.get("working_dir"):
+        return {"success": False, "message": i18n.t("errors.no_working_dir")}
+    server = Path(config["working_dir"])
     try:
-        return {"success": True, "paths": _plugin_entries(plugins, ())}
-    except OSError as e:
+        worlds = _world_paths(config, server)
+        if config.get("backup_source") == "running":
+            # 파일을 직접 바꾼 시점이 시작 전인지 후인지 알 수 없으면 잘못된 월드로 백업을 만들지 않는다.
+            saved = config.get("level_name") or setting_default(MODULE_DIR, "level_name")
+            if not isinstance(saved, str) or worlds[0] != saved.replace("\\", "/"):
+                return {"success": False, "error_code": "server_running"}
+        paths = [str(server / world) for world in worlds]
+        paths.extend(_plugin_entries(server / "plugins", ()))
+        return {"success": True, "paths": paths}
+    except PathOutside:
+        raise
+    except InvalidPropertyCharacter as e:
+        return e.response()
+    except (OSError, ValueError) as e:
         return {"success": False, "message": i18n.t("errors.backup_paths_failed", error=str(e))}
 
 

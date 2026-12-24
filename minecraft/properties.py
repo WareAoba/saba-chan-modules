@@ -5,11 +5,14 @@ lifecycle.py·installer.py가 쓴다
 """
 
 import codecs
+import locale
 import os
 import re
 import time
+from pathlib import Path
 
 from daemon_rcon import atomic_write, read_key_values, remote_access_values, setting_defaults_to_file, update_key_values
+from i18n import I18n
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -41,6 +44,14 @@ def ensure_eula(working_dir):
         return False
 
 
+class InvalidPropertyCharacter(ValueError):
+    def __init__(self):
+        super().__init__(I18n(MODULE_DIR).t("errors.invalid_property_character"))
+
+    def response(self):
+        return {"success": False, "message": str(self)}
+
+
 def _unescape_property(value):
     """Java .properties 값의 이스케이프를 푼다 (\\uXXXX, \\:, \\= 등).
     줄바꿈 \\n·\\r은 이스케이프 모양 그대로 둔다: 한 줄 값만 저장할 수 있어 진짜 줄바꿈으로 풀면 다시 저장하지 못한다"""
@@ -50,10 +61,15 @@ def _unescape_property(value):
             return chr(0x10000 + ((int(s[1:5], 16) - 0xD800) << 10) + int(s[7:], 16) - 0xDC00)
         if len(s) == 5:
             return chr(int(s[1:], 16))
+        if s == "u":
+            raise InvalidPropertyCharacter()
         if s in "nr":
             return "\\" + s
         return {"t": "\t", "f": "\f"}.get(s, s)
-    return re.sub(r"\\(u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", repl, value)
+    text = re.sub(r"\\(u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", repl, value)
+    if re.search(r"[\ud800-\udfff]", text):
+        raise InvalidPropertyCharacter()
+    return text
 
 
 def _default_properties(config=None):
@@ -76,8 +92,43 @@ def _escape_property(value):
     ASCII가 아닌 글자는 Properties.store(OutputStream)처럼 `\\uXXXX`로 쓴다: 1.20 전 서버는 이 파일을 ISO 8859-1로 읽는다"""
     value = str(value)
     out = re.sub(r"\\(?![nr])|[=:#!]", lambda m: "\\" + m.group(0), value)
-    out = re.sub(r"[^\x00-\x7e]", _utf16_escapes, out)
+    out = out.replace("\t", r"\t").replace("\f", r"\f")
+    out = re.sub(r"[^\x20-\x7e]", _utf16_escapes, out)
     return "\\" + out if out.startswith(" ") else out
+
+
+def _properties_text(path):
+    raw = Path(path).read_bytes()
+    for encoding in ("utf-8-sig", "cp949", locale.getpreferredencoding(False)):
+        try:
+            return raw.decode(encoding)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("latin-1")
+
+
+def _entries(text):
+    """Java Properties.load의 논리 행과 원문을 함께 읽는다. 주석과 빈 줄은 키가 없다."""
+    lines = iter(re.finditer(r"([^\r\n]*)(\r\n?|\n|$)", text))
+    for line in lines:
+        start = line.start()
+        if start == len(text):
+            break
+        part = line[1].lstrip(" \t\f")
+        if not part or part.startswith(("#", "!")):
+            yield None, None, line[0]
+            continue
+        parts = []
+        while (len(part) - len(part.rstrip("\\"))) % 2:
+            parts.append(part[:-1])
+            line = next(lines)
+            part = line[1].lstrip(" \t\f")
+        logical = "".join(parts) + part
+        key = re.match(r"(?:\\.|[^\\=: \t\f])*", logical)[0]
+        value = logical[len(key):].lstrip(" \t\f")
+        if value.startswith(("=", ":")):
+            value = value[1:].lstrip(" \t\f")
+        yield _unescape_property(key), _unescape_property(value), text[start:line.end()]
 
 
 class ServerPropertiesManager:
@@ -90,10 +141,12 @@ class ServerPropertiesManager:
         return os.path.isfile(self.path)
 
     def read(self):
-        """Parse server.properties into a dict. 인코딩 추측(UTF-8 → cp949 → 로캘)은 공용 read_key_values가 한다"""
-        if not self.exists():
+        """서버가 마지막으로 읽는 값을 쓴다."""
+        try:
+            text = _properties_text(self.path)
+        except FileNotFoundError:
             return {}
-        return {k: _unescape_property(v) for k, v in read_key_values(self.path, strip_values=True).items()}
+        return {key: value for key, value, _ in _entries(text) if key is not None}
 
     def write(self, properties):
         """Write a full properties dict (replaces entire file)."""
@@ -109,11 +162,27 @@ class ServerPropertiesManager:
             return False
 
     def update(self, changes):
-        """Merge changes into existing properties (preserves comments). 바꾼 값은 ASCII라 남은 줄의 인코딩(UTF-8)만 지킨다"""
+        """바뀐 키는 이어진 줄과 중복까지 한 번에 바꾼다. 나머지는 주석과 줄바꿈까지 보존한다."""
         if not self.exists():
             return self.write({**_default_properties(), **changes})
         try:
-            update_key_values(self.path, {k: _escape_property(v) for k, v in changes.items()}, write_encoding="utf-8")
+            text = _properties_text(self.path)
+            newline = "\r\n" if "\r\n" in text else "\r" if "\r" in text else "\n"
+            pending = dict(changes)
+            out = []
+            for key, _, raw in _entries(text):
+                if key not in changes:
+                    out.append(raw)
+                elif key in pending:
+                    out.append(f"{key}={_escape_property(pending.pop(key))}{newline}")
+            if pending and out and not out[-1].endswith(("\n", "\r")):
+                out.append(newline)
+            out.extend(f"{key}={_escape_property(value)}{newline}" for key, value in pending.items())
+            updated = "".join(out)
+            if updated != text:
+                atomic_write(self.path, updated.encode("utf-8"))
             return True
-        except OSError:
+        except InvalidPropertyCharacter:
+            raise
+        except (OSError, ValueError):
             return False

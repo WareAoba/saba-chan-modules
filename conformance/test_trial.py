@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -102,6 +104,44 @@ def test_uncovered_lists_play_data_outside_the_backup(tmp_path):
     targets = [tmp_path / "world", tmp_path / "ops.json"]
     files = ["world/level.dat", "ops.json", "banned.json", "world2/x.dat"]
     assert trial.uncovered(tmp_path, files, targets) == ["banned.json", "world2/x.dat"]
+
+
+def test_trial_supplies_a_temporary_launch_password_without_reporting_it(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(trial.tempfile, "mkdtemp", lambda **kw: str(tmp_path))
+    game = trial.Trial(SimpleNamespace(module=HERE / "fixtures" / "trialgame", saba_core=tmp_path / "core",
+                                       accept_agreement=[], install_timeout=30))
+    game.manifest["settings"] = {"fields": [
+        {"name": "udp_port", "port": True},
+        {"name": "owner", "type": "password", "arg": "-owner {value}"},
+        {"name": "discord_token", "type": "password"},
+    ]}
+    game.daemon.call = Mock(side_effect=[(200, {"id": "mock"}), (200, {"error": "stop before download"})])
+    assert not game.install()
+    settings = game.daemon.call.call_args_list[0].args[2]["module_settings"]
+    assert set(settings) == {"udp_port", "owner"}
+    assert settings["owner"] and settings["owner"] not in game.report.json() + capsys.readouterr().out
+    assert str(settings["udp_port"]) in game.report.json()
+
+
+def test_trial_rechecks_an_unknown_function_list_after_install():
+    daemon = Mock()
+    daemon.call.return_value = (200, {"modules": [
+        {"name": "other", "functions": ["get_installed_version"]},
+        {"name": "game", "functions": ["validate"]},
+    ]})
+    game = SimpleNamespace(name="game", instance="id", functions=None, daemon=daemon,
+                           report=trial.Report("game", "Windows", True))
+    assert not trial.Trial.implements(game, "installed-version", "get_installed_version")
+    assert trial.Trial.implements(game, "validate", "validate")
+    assert game.report.counts()["skip"] == 1
+    daemon.call.assert_called_once_with("GET", "/api/modules")
+
+
+def test_trial_still_calls_optional_functions_when_the_list_remains_unknown():
+    daemon = Mock()
+    daemon.call.return_value = (200, {"modules": [{"name": "game", "functions": None}]})
+    game = SimpleNamespace(name="game", instance="id", functions=None, daemon=daemon)
+    assert trial.Trial.implements(game, "installed-version", "get_installed_version")
 
 
 def test_report_counts_and_exit_code():

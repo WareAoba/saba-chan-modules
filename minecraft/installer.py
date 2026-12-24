@@ -19,7 +19,7 @@ import server_types
 from daemon_rcon import (ChecksumMismatch, download, force_kill, progress, remote_access_values, safe_join, setting_file_keys,
                          settings_to_file)
 from java import JavaDetector, JavaDownloader, required_java
-from properties import ServerPropertiesManager, ensure_eula
+from properties import InvalidPropertyCharacter, ServerPropertiesManager, ensure_eula
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 i18n = I18n(MODULE_DIR)
@@ -368,7 +368,11 @@ class ServerInstaller:
                 # 원격 접속 값은 사바쨩이 정한다 (module.toml [remote_access]: 실행 전에 관리형 여부로 다시 맞춘다)
                 props.update(remote_access_values(MODULE_DIR))
 
-                if not mgr.update(props):
+                try:
+                    updated = mgr.update(props)
+                except InvalidPropertyCharacter as e:
+                    return {**e.response(), "error_code": "settings_write_failed"}
+                if not updated:
                     return {"success": False, "error_code": "settings_write_failed",
                             "message": i18n.t("errors.properties_write_failed")}
             result["settings_applied"] = props is not None

@@ -301,6 +301,7 @@ def test_backup_is_declared_as_hook():
     assert cfg["backup"].get("hook") is True
     assert not any("SaveGames" in p for p in cfg["backup"].get("paths", [])), "SaveGames 통째는 게임 자체 백업까지 넣는다"
     assert "Pal/Saved/Config" in cfg["backup"]["paths"]
+    assert {p for p in cfg["backup"]["paths"] if p.split("/")[0] == "Mods"} == {"Mods/PalModSettings.ini"}
 
 
 # 6. 인코딩 계약 (BOM 처리)

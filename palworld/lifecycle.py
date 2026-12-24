@@ -350,9 +350,9 @@ def _default_settings(config=None, template=None):
     return defaults
 
 
-def _initial_settings(config):
-    """새 파일을 만들 때만 기존 인스턴스의 접속 설정을 이어받는다. 명시적 설정 초기화에는 쓰지 않는다."""
-    defaults = _default_settings(config)
+def _initial_settings(config, template=None):
+    """첫 조회와 새 파일 생성은 기존 인스턴스의 접속 설정을 이어받는다. 명시적 초기화에는 쓰지 않는다."""
+    defaults = _default_settings(config, template)
     if defaults:
         try:
             _apply_settings(defaults, {key: config_value(config, key) for key in ("server_password", "admin_password")})
@@ -653,7 +653,7 @@ def read_properties(config):
         if not os.path.isfile(ini_path):
             return {"success": True, "exists": False, "properties": {}, "message": i18n.t("errors.settings_not_found")}
 
-        props = _default_settings(config, ini_path)
+        props = _initial_settings(config, ini_path)
         if props is None:
             return _unreadable_settings()
     result = {"success": True, "exists": exists, "properties": _settings_from_ini(props)}

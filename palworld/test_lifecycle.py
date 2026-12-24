@@ -301,6 +301,7 @@ def test_backup_is_declared_as_hook():
     assert cfg["backup"].get("hook") is True
     assert not any("SaveGames" in p for p in cfg["backup"].get("paths", [])), "SaveGames 통째는 게임 자체 백업까지 넣는다"
     assert "Pal/Saved/Config" in cfg["backup"]["paths"]
+    assert {p for p in cfg["backup"]["paths"] if p.split("/")[0] == "Mods"} == {"Mods/PalModSettings.ini"}
 
 
 # 6. 인코딩 계약 (BOM 처리)
@@ -1173,14 +1174,18 @@ def test_initial_settings_keep_instance_access_before_a_partial_save(tmp_path, f
         assert props["ServerName"] == "friends"
 
 
-def test_reading_the_game_template_before_first_launch_keeps_instance_ports(tmp_path):
+def test_reading_the_game_template_before_first_launch_keeps_instance_access(tmp_path):
     from palworld import lifecycle
 
     template = tmp_path / "DefaultPalWorldSettings.ini"
-    template.write_text(f"{lifecycle._SECTION}\nOptionSettings=(PublicPort=8211,RESTAPIPort=8212)\n")
-    config = {"working_dir": str(tmp_path), "port": 8300, "rest_port": 8301}
+    template.write_text(f'{lifecycle._SECTION}\nOptionSettings=(PublicPort=8211,RESTAPIPort=8212,'
+                        'ServerPassword="",AdminPassword="",ServerName="Game default")\n')
+    config = {"working_dir": str(tmp_path), "port": 8300, "rest_port": 8301,
+              "module_settings": {"server_password": "join-test", "admin_password": "admin-test"}}
     settings = lifecycle.import_settings(config)["settings"]
     assert (settings["port"], settings["rest_port"]) == (8300, 8301)
+    assert (settings["server_password"], settings["admin_password"]) == ("join-test", "admin-test")
+    assert settings["server_name"] == "Game default"
     assert not os.path.exists(lifecycle._get_settings_ini_path(config))
 
 

@@ -51,7 +51,8 @@ kick_command = "kick"
 
 [backup]
 # 세이브는 hook(backup_paths)이 월드 폴더에서 게임 자체 자동 백업(backup/)을 빼고 고른다
-paths = ["Pal/Saved/Config"]
+# Windows 모드의 설정 파일만 포함한다. 설치한 모드는 복원할 때 그대로 둔다.
+paths = ["Pal/Saved/Config", "Mods/PalModSettings.ini"]
 hook = true
 save_command = "save"
 # 게임 자동 백업(bIsUseBackupSaveData, backup/world/<시각>/)을 사바쨩 백업 목록에 보이고 보관·복원한다 (lifecycle backup_snapshots)

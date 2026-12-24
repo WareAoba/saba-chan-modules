@@ -26,12 +26,12 @@ def ensure_eula(working_dir):
         # Java Properties는 첫 키 앞의 BOM도 키에 포함한다. 주석 앞의 UTF-8 BOM은 그대로 둔다.
         with open(path, "rb") as f:
             prefix = f.read(len(codecs.BOM_UTF8))
-            bom_key = prefix == codecs.BOM_UTF8 and f.readline().partition(b"=")[0].strip() == b"eula"
+            after_bom = f.readline() if prefix == codecs.BOM_UTF8 else None
         options = {}
         if prefix.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
             # Windows PowerShell이 쓴 UTF-16 파일에 다른 인코딩의 줄을 덧붙이지 않는다.
             options = {"encodings": ("utf-16",), "write_encoding": "utf-8"}
-        elif bom_key:
+        elif after_bom is not None and (not after_bom or after_bom.partition(b"=")[0].strip() == b"eula"):
             options = {"write_encoding": "utf-8"}
         elif read_key_values(path, comments=("#", "!")).get("eula", "").lstrip().lower() == "true":
             return True

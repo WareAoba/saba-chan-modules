@@ -286,15 +286,19 @@ def test_imported_eula_keeps_comments_and_does_not_rewrite_a_ready_file(tmp_path
     assert path.stat().st_mtime_ns == stamp
 
 
-@pytest.mark.parametrize("value", [b"true", b"false"])
-def test_java_can_read_eula_on_first_line_of_bom_file(tmp_path, value):
+@pytest.mark.parametrize(("source", "expected"), [
+    (b"", b"eula=true\n"),
+    (b"eula=true\r\n# local\r\n", b"eula=true\r\n# local\r\n"),
+    (b"eula=false\r\n# local\r\n", b"eula=true\r\n# local\r\n"),
+])
+def test_java_can_read_eula_on_first_line_of_bom_file(tmp_path, source, expected):
     from minecraft.lifecycle import get_launch_command
 
     config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
     path = tmp_path / "eula.txt"
-    path.write_bytes(b"\xef\xbb\xbfeula=" + value + b"\r\n# local\r\n")
+    path.write_bytes(b"\xef\xbb\xbf" + source)
     assert get_launch_command(config)["success"]
-    assert path.read_bytes() == b"eula=true\r\n# local\r\n"
+    assert path.read_bytes() == expected
 
 
 def test_windows_powershell_eula_preserves_comments_in_one_encoding(tmp_path):

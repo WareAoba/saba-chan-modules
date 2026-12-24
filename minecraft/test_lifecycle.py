@@ -766,6 +766,16 @@ def test_new_install_writes_the_instance_settings_to_server_properties(tmp_path)
     assert "server-port=25570" in props and "difficulty=hard" in props and "pvp=false" in props
     assert "ram" not in props and "server_type" not in props
 
+    # 업데이트 시에도 데몬은 인스턴스 설정을 보낸다. 사용자가 바꾼 게임 파일이 우선이다.
+    existing = b"# kept\r\nserver-port=25580\r\nlevel-name=existing\r\n"
+    (tmp_path / "server.properties").write_bytes(existing)
+    with mock.patch.object(lifecycle.ServerInstaller, "get_version_details", return_value=details), \
+            mock.patch("urllib.request.urlopen", return_value=Resp(body)):
+        updated = lifecycle.install_server({"version": "1.21.1", "install_dir": str(tmp_path),
+                                            "settings": {"port": 25570, "level_name": "old", "server_type": "vanilla"}})
+    assert updated["success"], updated
+    assert (tmp_path / "server.properties").read_bytes() == existing
+
 
 def test_java_download_failure_is_reported_in_the_user_language(tmp_path, monkeypatch):
     """설치 중 Java 받기가 실패하면 영어 고정 문구가 아니라 데몬 언어(ko)로 알린다."""
@@ -888,7 +898,6 @@ def test_find_java_picks_a_runtime_new_enough_from_the_daemon_list(monkeypatch):
 
 
 def test_find_java_without_daemon_list_skips_oracle_shims(monkeypatch, tmp_path):
-    from minecraft import lifecycle
     from minecraft.lifecycle import JavaDetector
     # Windows는 java.exe를 찾는다
     exe = "java.exe" if os.name == "nt" else "java"
@@ -1246,7 +1255,8 @@ def test_reset_preview_lists_each_scope_and_a_world_only_reset_keeps_the_rest(tm
     for rel in files:
         assert (tmp_path / rel).exists(), rel
 
-    assert lifecycle.reset_server({"working_dir": str(tmp_path), "scope": "nope"})["success"] is False
+    for invalid in ("nope", "", None, []):
+        assert lifecycle.reset_server({"working_dir": str(tmp_path), "scope": invalid})["success"] is False
     assert (tmp_path / "world/level.dat").exists()
     assert lifecycle.reset_server({"working_dir": str(tmp_path), "scope": "world"})["success"]
     assert not (tmp_path / "world").exists() and not (tmp_path / "world_nether").exists()
@@ -1338,6 +1348,17 @@ def test_reset_server_refuses_a_world_name_that_is_a_kept_item(tmp_path):
         result = lifecycle.reset_server({"working_dir": str(srv)})
         assert result["success"] is False, name
         assert sorted(p.name for p in srv.iterdir()) == before, name
+
+
+@pytest.mark.parametrize("name", ["server.properties", "plugins", "Mods", "config", "ops.json", "logs", "notes.txt"])
+def test_a_world_only_reset_never_removes_settings_addons_or_regular_files(tmp_path, name):
+    from minecraft import lifecycle
+    files = ["plugins/a.jar", "mods/b.jar", "config/c.yml", "ops.json", "logs/latest.log", "notes.txt"]
+    srv = _server_dir(tmp_path, f"level-name={name}\n", files)
+    config = {"working_dir": str(srv), "scope": "world"}
+    assert not lifecycle.reset_preview(config)["success"]
+    assert not lifecycle.reset_server(config)["success"]
+    assert all((srv / rel).is_file() for rel in files + ["server.properties"])
 
 
 def test_server_properties_saved_in_the_windows_locale_are_read(tmp_path, monkeypatch):
@@ -1478,6 +1499,40 @@ def test_command_risks_follow_user_rule():
     assert fields["stop"]["remote"] is False
 
 
+def test_backup_and_reset_follow_the_world_in_server_properties(tmp_path):
+    from minecraft import lifecycle
+    (tmp_path / "server.properties").write_bytes(b"level-name=saves/Isl\\u0061nd\r\n")
+    config = {"working_dir": str(tmp_path), "level_name": "old"}
+    expected = ["saves/Island", "saves/Island_nether", "saves/Island_the_end"]
+    paths = lifecycle.backup_paths(config)["paths"]
+    assert [os.path.relpath(p, tmp_path).replace(os.sep, "/") for p in paths] == expected
+    assert lifecycle.reset_preview(config)["scopes"][0]["items"][0]["paths"] == expected
+    proposed = lifecycle.backup_paths({**config, "backup_source": "settings"})
+    assert proposed["paths"] == [str(tmp_path / name) for name in ("old", "old_nether", "old_the_end")]
+
+
+def test_live_backup_requires_the_file_and_the_instance_to_agree(tmp_path):
+    from minecraft import lifecycle
+    props = tmp_path / "server.properties"
+    props.write_text("level-name=new\n", encoding="utf-8")
+    config = {"working_dir": str(tmp_path), "level_name": "old", "backup_source": "running"}
+    for name in ("old", "new"):
+        (tmp_path / name).mkdir()
+    result = lifecycle.backup_paths(config)
+    assert result["success"] is False and result["error_code"] == "server_running"
+    assert lifecycle.backup_paths({**config, "level_name": "new"})["paths"][0] == str(tmp_path / "new")
+    props.write_text("motd=sample\n", encoding="utf-8")
+    assert lifecycle.backup_paths(config)["success"] is False
+    assert lifecycle.backup_paths({**config, "backup_source": "files"})["paths"][0] == str(tmp_path / "world")
+
+
+def test_backup_refuses_an_invalid_world_instead_of_saving_the_old_one(tmp_path):
+    from minecraft import lifecycle
+    (tmp_path / "server.properties").write_bytes(b"level-name=../other\n")
+    result = lifecycle.backup_paths({"working_dir": str(tmp_path), "level_name": "old"})
+    assert result["success"] is False and result["message"]
+
+
 def test_backup_leaves_out_rendered_map_tiles(tmp_path):
     """plugins/ 안에서 다시 그릴 수 있는 지도 타일(dynmap 기본 web/tiles, dynmap 위키 "Configuration.txt")은 빼고
     나머지 플러그인 데이터는 그대로 넣는다 (MA5)"""
@@ -1493,7 +1548,8 @@ def test_backup_leaves_out_rendered_map_tiles(tmp_path):
     assert result["success"] is True
     got = sorted(os.path.relpath(p, tmp_path).replace(os.sep, "/") for p in result["paths"])
     assert got == ["plugins/LuckPerms", "plugins/LuckPerms.jar",
-                   "plugins/dynmap/configuration.txt", "plugins/dynmap/web/index.html"], got
+                   "plugins/dynmap/configuration.txt", "plugins/dynmap/web/index.html",
+                   "world", "world_nether", "world_the_end"], got
     with open(os.path.join(os.path.dirname(lifecycle.__file__), "module.toml"), "rb") as f:
         backup = tomllib.load(f)["backup"]
     assert backup.get("hook") is True and "plugins" not in backup["paths"]
@@ -1501,7 +1557,9 @@ def test_backup_leaves_out_rendered_map_tiles(tmp_path):
 
 def test_backup_without_plugins_folder_and_unreadable_plugins(tmp_path):
     from minecraft import lifecycle
-    assert lifecycle.backup_paths({"working_dir": str(tmp_path)}) == {"success": True, "paths": []}
+    result = lifecycle.backup_paths({"working_dir": str(tmp_path), "level_name": "Island"})
+    assert result["success"]
+    assert result["paths"] == [str(tmp_path / name) for name in ("Island", "Island_nether", "Island_the_end")]
     (tmp_path / "plugins").mkdir()
     with mock.patch.object(lifecycle.os, "listdir", side_effect=PermissionError("denied")):
         result = lifecycle.backup_paths({"working_dir": str(tmp_path)})
@@ -1713,6 +1771,17 @@ def test_import_survives_user_made_start_scripts(tmp_path, name, content, ram, e
     assert result.get("extra_args") == extra
 
 
+def test_a_settings_refresh_reads_only_properties_not_the_old_start_script(tmp_path, monkeypatch):
+    from minecraft import lifecycle
+    (tmp_path / "server.properties").write_text("motd=Edited\n", encoding="utf-8")
+    (tmp_path / "start.bat").write_text("java -Xmx12G -Dold=1 -jar server.jar\n", encoding="utf-8")
+    config = {"working_dir": str(tmp_path), "ram": "4G", "instance_id": "current"}
+    monkeypatch.setattr(lifecycle.plugins, "instance_commands", lambda *_: pytest.fail("unnecessary plugin scan"))
+    result = lifecycle.import_settings(config)
+    assert result["settings"] == {"motd": "Edited"}
+    assert "extra_args" not in result and "executable_path" not in result
+
+
 def test_import_without_a_start_script_leaves_the_memory_setting_alone(tmp_path):
     from minecraft.lifecycle import import_settings, ServerPropertiesManager
     ServerPropertiesManager(str(tmp_path)).write({"motd": "kept"})
@@ -1882,6 +1951,33 @@ def test_a_setting_with_a_line_break_is_a_write_failure():
         assert ServerPropertiesManager(tmpdir).read()["motd"] == "old"
 
 
+def test_properties_use_logical_lines_and_preserve_untouched_entries(tmp_path):
+    from minecraft.lifecycle import ServerPropertiesManager
+    path = tmp_path / "server.properties"
+    untouched = (b"! comment\\\r\n  level-name : saves/\\\r\n  Island\r\n"
+                 b"other\\:key = untouched\\\\\r\nserver-port 25567\r\n")
+    path.write_bytes(untouched + b"motd=first\r\nm\\u006ftd = two\\\r\n  parts  \r\n")
+    manager = ServerPropertiesManager(tmp_path)
+    assert manager.read() == {
+        "level-name": "saves/Island", "other:key": "untouched\\", "server-port": "25567", "motd": "twoparts  ",
+    }
+    assert manager.update({"motd": "  tab\tand\fspaces  "})
+    assert path.read_bytes() == untouched + b"motd=\\  tab\\tand\\fspaces  \r\n"
+    assert manager.read()["motd"] == "  tab\tand\fspaces  "
+
+
+def test_an_invalid_java_escape_blocks_world_operations_and_writes(tmp_path):
+    from minecraft import lifecycle
+    path = tmp_path / "server.properties"
+    before = b"level-name=Island\\u00Q0\nmotd=old\n"
+    path.write_bytes(before)
+    config = {"working_dir": str(tmp_path)}
+    assert lifecycle.backup_paths(config)["success"] is False
+    assert lifecycle.reset_preview(config)["success"] is False
+    assert lifecycle.configure({**config, "settings": {"motd": "new"}})["success"] is False
+    assert path.read_bytes() == before
+
+
 def test_server_properties_values_use_java_escapes():
     """PC 실측: 저장마다 '월드 유형' 형식 경고. 서버는 level-type=minecraft\\:normal로 쓴다(Java Properties)"""
     from minecraft.lifecycle import ServerPropertiesManager, configure, import_settings
@@ -1927,7 +2023,7 @@ def test_non_ascii_values_are_written_as_unicode_escapes():
 
 def test_an_escaped_line_break_survives_import_and_save():
     """motd=a\\nb(두 줄 MOTD)는 가져온 값 그대로 다시 저장할 수 있다. 진짜 줄바꿈으로 풀면 공용 도우미가 거부한다"""
-    from minecraft.lifecycle import ServerPropertiesManager, configure, import_settings
+    from minecraft.lifecycle import configure, import_settings
     with tempfile.TemporaryDirectory() as tmpdir:
         path = os.path.join(tmpdir, "server.properties")
         with open(path, "w", encoding="utf-8") as f:
@@ -2404,14 +2500,13 @@ def test_gamerule_names_follow_the_server_version():
 
 def test_an_unreadable_properties_file_is_an_error_not_empty_settings(tmp_path, monkeypatch):
     """읽지 못한 server.properties를 빈 설정으로 답하지 않는다 (원인이 사용자 답에 남게)"""
-    import sys
     from minecraft.lifecycle import read_properties
-    properties = sys.modules[read_properties.__globals__["ServerPropertiesManager"].__module__]
+    from pathlib import Path
     (tmp_path / "server.properties").write_text("motd=hi\n")
 
     def denied(*_args, **_kwargs):
         raise PermissionError(13, "Access is denied")
-    monkeypatch.setattr(properties, "read_key_values", denied)
+    monkeypatch.setattr(Path, "read_bytes", denied)
 
     with pytest.raises(PermissionError):
         read_properties({"working_dir": str(tmp_path)})

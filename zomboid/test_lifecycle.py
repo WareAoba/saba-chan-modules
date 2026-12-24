@@ -188,12 +188,13 @@ def test_missing_start_script_blocks_the_start(tmp_path):
     # 실행 경로가 받아 주는 다른 스크립트 이름이나, 스크립트 없이 JRE와 jar만 있어도 막지 않는다
     other = server / ("StartServer.bat" if sys.platform == "win32" else "StartServer.sh")
     other.write_text("")
-    assert not any(i["severity"] == "critical" for i in validate(config)["issues"])
+    assert any(i["code"] == "java_not_found" and i["severity"] == "critical" for i in validate(config)["issues"])
     other.unlink()
     java = server / "jre64" / "bin" / ("java.exe" if sys.platform == "win32" else "java")
     java.parent.mkdir(parents=True)
     java.write_text("")
     (server / "java").mkdir()
+    assert any(i["code"] == "classpath_not_found" for i in validate(config)["issues"])
     (server / "java" / "projectzomboid.jar").write_text("")
     assert not any(i["severity"] == "critical" for i in validate(config)["issues"])
 
@@ -204,7 +205,12 @@ def test_first_launch_without_admin_password_is_blocked(tmp_path):
     server.mkdir()
     (server / "StartServer64.bat").write_text("")
     (server / "start-server.sh").write_text("")
-    home = tmp_path / "home"
+    java = server / "jre64" / "bin" / ("java.exe" if sys.platform == "win32" else "java")
+    java.parent.mkdir(parents=True)
+    java.write_bytes(b"java")
+    (server / "java").mkdir()
+    (server / "java" / "projectzomboid.jar").write_bytes(b"jar")
+    home = tmp_path / "home #1 %20"
     config = {"working_dir": str(server), "cache_dir": str(home), "server_name": "s1"}
     codes = [i["code"] for i in validate(config)["issues"] if i["severity"] == "critical"]
     assert codes == ["admin_password_required"]
@@ -525,7 +531,6 @@ def test_highlight_marks_unix_path_after_space_only():
 def test_saving_one_setting_keeps_other_values_in_a_locale_encoded_ini(tmp_path, monkeypatch):
     """PZ나 메모장이 cp949로 쓴 ini에서 설정 하나를 저장하면 다른 키의 한글 값이 U+FFFD로 영구히 깨졌다.
     영문 Windows(cp1252)에서도 한글 값을 깨진 글자로 읽지 않는다"""
-    from zomboid import lifecycle
     from zomboid.lifecycle import IniManager
     monkeypatch.setattr(__import__("locale"), "getpreferredencoding", lambda do_setlocale=True: "cp1252")
     ini = tmp_path / "servertest.ini"
@@ -694,9 +699,10 @@ def test_reset_preview_lists_this_servers_world_without_deleting(tmp_path):
     [item] = scope["items"]
     world = home / "Saves" / "Multiplayer" / "servertest"
     assert item["paths"] == [str(world)] and item["label"] and scope["note"]
+    assert reset_server({**config, "scope": "settings"})["success"] is False
     assert (world / "map.bin").exists()
     assert reset_preview({**config, "server_name": "../other"})["success"] is False
-    assert reset_server(config)["success"] is True
+    assert reset_server({**config, "scope": scope["id"]})["success"] is True
     assert not world.exists()
 
 
@@ -713,13 +719,23 @@ def test_reset_refuses_a_server_name_outside_its_own_world(tmp_path, name):
 
 
 @pytest.mark.parametrize("key", ["cache_dir", "config_dir"])
-@pytest.mark.parametrize("name", ["../other", "a/b", "a\\b", "C:other"])
+@pytest.mark.parametrize("name", ["../other", "a/b", "a\\b", "C:other", ".", "..", "other ", "other."])
 def test_ini_path_rejects_a_profile_name_outside_its_folder(tmp_path, key, name):
     from daemon_rcon import PathOutside
     from zomboid.lifecycle import IniManager
 
     with pytest.raises(PathOutside):
         IniManager.get_ini_path({key: str(tmp_path), "server_name": name})
+
+
+def test_an_invalid_profile_cannot_be_started_or_backed_up(tmp_path):
+    from daemon_rcon import PathOutside
+    from zomboid import lifecycle
+    config = {"working_dir": str(tmp_path), "cache_dir": str(tmp_path), "server_name": "."}
+    assert any(issue["code"] == "invalid_server_name" for issue in lifecycle.validate(config)["issues"])
+    assert lifecycle.get_launch_command(config)["success"] is False
+    with pytest.raises(PathOutside):
+        lifecycle.backup_paths(config)
 
 
 @pytest.mark.parametrize("layout", ["server", "home", "flat"])
@@ -812,6 +828,25 @@ def _existing_server(tmp_path, script, monkeypatch=None):
     return server
 
 
+def test_a_nosteam_installation_is_detected_and_uses_its_script(tmp_path, monkeypatch):
+    from zomboid import lifecycle
+    monkeypatch.setattr(lifecycle.sys, "platform", "win32")
+    script = tmp_path / "StartServer64_nosteam.bat"
+    script.write_text('".\\jre64\\bin\\java.exe" -Xmx8g -cp java/ zombie.network.GameServer -nosteam\n')
+    assert any(script.name in s.split("|") for s in _load_module_toml()["detection"]["dir_signatures"])
+    assert lifecycle._find_launch_script(str(tmp_path)) == str(script)
+    settings, _ = lifecycle._script_settings(str(tmp_path))
+    assert settings["no_steam"] is True
+    java = tmp_path / "jre64" / "bin" / "java.exe"
+    java.parent.mkdir(parents=True)
+    java.write_bytes(b"java")
+    (tmp_path / "java").mkdir()
+    (tmp_path / "java" / "projectzomboid.jar").write_bytes(b"jar")
+    for enabled in (True, False):
+        args = lifecycle.get_launch_command({"working_dir": str(tmp_path), "preview": True, "no_steam": enabled})["args"]
+        assert args.count("-nosteam") == int(enabled)
+
+
 def test_import_reads_the_script_this_os_would_run(tmp_path, monkeypatch):
     """.bat과 .sh가 함께 있으면 실행할 때 고르는 스크립트(_find_launch_script)의 값을 가져온다"""
     from zomboid import lifecycle
@@ -820,7 +855,7 @@ def test_import_reads_the_script_this_os_would_run(tmp_path, monkeypatch):
     (server / "start-server.sh").write_text('#!/bin/sh\n./jre64/bin/java -Xmx6g -cp java/ zombie.network.GameServer -servername linux "$@"\n', encoding="utf-8")
     monkeypatch.setattr(lifecycle, "_find_launch_script", lambda d: os.path.join(d, "start-server.sh"))
 
-    found = lifecycle._script_settings(str(server))
+    found, _ = lifecycle._script_settings(str(server))
 
     assert found["ram"] == 6
     assert found["server_name"] == "linux"
@@ -833,7 +868,7 @@ def test_import_resolves_a_relative_data_folder_against_the_server_folder(tmp_pa
     server = _existing_server(tmp_path, '".\\jre64\\bin\\java.exe" -Xmx8g -cp java/ zombie.network.GameServer -cachedir=./data\n', monkeypatch)
     monkeypatch.chdir(tmp_path)
 
-    found = lifecycle._script_settings(str(server))
+    found, _ = lifecycle._script_settings(str(server))
 
     assert found["data_home"] == os.path.normpath(os.path.join(str(server), "data"))
 
@@ -859,6 +894,21 @@ def test_import_reads_memory_profile_and_data_folder_from_the_start_script(tmp_p
     assert settings["data_home"] == str(home)
     assert settings["public_name"] == "Mine"
     assert settings["max_players"] == 12
+
+
+def test_refresh_reads_the_selected_profile_even_after_the_script_changes(tmp_path, monkeypatch):
+    from zomboid import lifecycle
+    server = _existing_server(tmp_path, (
+        '".\\jre64\\bin\\java.exe" -Xmx16g -cp java/ zombie.network.GameServer -servername old -cachedir=old\n'
+    ), monkeypatch)
+    home = tmp_path / "home"
+    (home / "Server").mkdir(parents=True)
+    (home / "Server" / "live.ini").write_text("PublicName=Live\n")
+    config = {"working_dir": str(server), "server_name": "live", "data_home": str(home), "ram": 6}
+    settings = lifecycle.import_settings(config)["settings"]
+    assert settings["public_name"] == "Live"
+    for key in ("server_name", "ram", "data_home"):
+        assert settings.get(key, config[key]) == config[key]
 
 
 def test_read_and_import_answer_only_setting_names(tmp_path):
@@ -897,10 +947,7 @@ def test_launch_does_not_repeat_the_scripts_data_folder(tmp_path, monkeypatch):
     """스크립트에 -cachedir가 있어도 데몬이 정한 데이터 폴더 하나만 넘긴다 (둘이면 어느 쪽을 쓸지 PZ에 맡기게 된다)"""
     from zomboid import lifecycle
 
-    server = _existing_server(tmp_path, '".\\jre64\\bin\\java.exe" -Xmx8g -cp java/ zombie.network.GameServer -cachedir=C:\\old\n')
-    monkeypatch.setattr(lifecycle, "_find_launch_script", lambda d: os.path.join(d, "StartServer64.bat"))
-    (server / "jre64" / "bin").mkdir(parents=True)
-    (server / "jre64" / "bin" / "java.exe").write_text("", encoding="utf-8")
+    server = _user_script_server(tmp_path, monkeypatch, '".\\jre64\\bin\\java.exe" -Xmx8g -cp java/ zombie.network.GameServer -cachedir=C:\\old\n')
     home = tmp_path / "new home"
 
     result = lifecycle.get_launch_command({"working_dir": str(server), "data_home": str(home), "preview": True})
@@ -1115,9 +1162,7 @@ def test_join_and_leave_patterns_count_b41_names_and_b42_connection_ids():
 
 
 def _launchable_server(tmp_path, monkeypatch, java_version=None):
-    server = _existing_server(tmp_path, '".\\jre64\\bin\\java.exe" -Xms16g -Xmx16g -XX:+UseZGC -cp java/ zombie.network.GameServer\n', monkeypatch)
-    (server / "jre64" / "bin").mkdir(parents=True)
-    (server / "jre64" / "bin" / "java.exe").write_text("", encoding="utf-8")
+    server = _user_script_server(tmp_path, monkeypatch, '".\\jre64\\bin\\java.exe" -Xms16g -Xmx16g -XX:+UseZGC -cp java/ zombie.network.GameServer\n')
     if java_version:
         (server / "jre64" / "release").write_text(f'IMPLEMENTOR="Azul Systems, Inc."\nJAVA_VERSION="{java_version}"\n', encoding="utf-8")
     return server
@@ -1238,9 +1283,7 @@ def test_launch_puts_user_jvm_args_before_the_main_class_and_game_args_after(tmp
     """-javaagent 같은 JVM 인자는 메인 클래스 뒤에 붙으면 게임 인자가 되어 JVM이 읽지 않는다.
     JVM 인자는 -cp 앞에, 게임 인자는 메인 클래스 뒤에 넣고, 스크립트에 이미 있는 인자는 거듭 넣지 않는다"""
     from zomboid import lifecycle
-    server = _existing_server(tmp_path, '".\\jre64\\bin\\java.exe" -Xmx16g -Dzomboid.znetlog=1 -cp java/ zombie.network.GameServer\n', monkeypatch)
-    (server / "jre64" / "bin").mkdir(parents=True)
-    (server / "jre64" / "bin" / "java.exe").write_text("", encoding="utf-8")
+    server = _user_script_server(tmp_path, monkeypatch, '".\\jre64\\bin\\java.exe" -Xmx16g -Dzomboid.znetlog=1 -cp java/ zombie.network.GameServer\n')
 
     result = lifecycle.get_launch_command({"working_dir": str(server), "ram": 4, "preview": True,
                                            "extra_args": ["-javaagent:ZombieBuddy.jar", "-Dzomboid.znetlog=1", "-debug"]})
@@ -1292,9 +1335,38 @@ def test_import_skips_script_values_that_are_typed_in_at_each_start(tmp_path, mo
         '".\\jre64\\bin\\java.exe" -Xms%RAM%g -Xmx%RAM%g -cp java/ zombie.network.GameServer -servername %NAME% -cachedir=%DIR%\n'
     ), monkeypatch)
 
-    found = lifecycle._script_settings(str(server))
+    found, _ = lifecycle._script_settings(str(server))
 
     assert found == {}
+
+
+def test_launch_uses_only_java_bundled_with_the_server(tmp_path, monkeypatch):
+    from zomboid import lifecycle
+    monkeypatch.setattr(lifecycle.sys, "platform", "win32")
+    external = tmp_path / "java.exe"
+    external.write_bytes(b"external")
+    server = _user_script_server(tmp_path, monkeypatch, f'"{external}" -cp java/* zombie.network.GameServer\n')
+    config = {"working_dir": str(server), "cache_dir": str(tmp_path / "home"),
+              "preview": True, "admin_password": "pw12"}
+    bundled = server / "jre64" / "bin" / "java.exe"
+    assert os.path.samefile(lifecycle.get_launch_command(config)["program"], bundled)
+    bundled.unlink()
+    assert any(i["code"] == "java_not_found" for i in lifecycle.validate(config)["issues"])
+    assert not lifecycle.get_launch_command(config)["success"]
+
+
+@pytest.mark.parametrize("classpath", ["java/missing.jar", "java/*", "java/"])
+def test_missing_script_classpath_must_be_resolved_before_launch(tmp_path, monkeypatch, classpath):
+    from zomboid import lifecycle
+    server = _user_script_server(tmp_path, monkeypatch,
+                                 f'"./jre64/bin/java.exe" -cp {classpath} zombie.network.GameServer\n')
+    config = {"working_dir": str(server), "cache_dir": str(tmp_path / "home"),
+              "preview": True, "admin_password": "pw12"}
+    args = lifecycle.get_launch_command(config)["args"]
+    assert "missing.jar" not in args[args.index("-cp") + 1]
+    (server / "java" / "projectzomboid.jar").unlink()
+    assert any(i["code"] == "classpath_not_found" for i in lifecycle.validate(config)["issues"])
+    assert not lifecycle.get_launch_command(config)["success"]
 
 
 def _user_script_server(tmp_path, monkeypatch, script):
@@ -1304,6 +1376,28 @@ def _user_script_server(tmp_path, monkeypatch, script):
     (server / "java").mkdir()
     (server / "java" / "projectzomboid.jar").write_text("", encoding="utf-8")
     return server
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_launch_only_uses_the_assigned_profile_ports_and_initial_password(tmp_path, monkeypatch, existing):
+    from zomboid import lifecycle
+    server = _user_script_server(tmp_path, monkeypatch, (
+        '".\\jre64\\bin\\java.exe" -Xmx4g -Ddeployment.user.cachedir=old -cp java/ zombie.network.GameServer '
+        '-servername old -serverName another -adminpassword obsolete -port 1111 -udpport 1112 -statistic 0\n'
+    ))
+    monkeypatch.setattr(lifecycle, "_has_server_db", lambda _config: existing)
+    home = tmp_path / "new"
+    args = lifecycle.get_launch_command({
+        "working_dir": str(server), "server_name": "chosen", "cache_dir": str(home), "port": 2233, "ram": 8,
+        "admin_password": "initial", "preview": True,
+        "extra_args": ["-servername", "stale", "-adminpassword", "-Dold=1", "-port=9999", "-Xmx2g", "-debug"],
+    })["args"]
+    assert all(arg not in args for arg in ("obsolete", "-Dold=1", "stale", "old", "another", "1111", "1112",
+                                           "-port=9999", "-Xmx2g", "-Ddeployment.user.cachedir=old"))
+    for flag, value in (("-servername", "chosen"), ("-port", "2233"), ("-udpport", "2234"), ("-statistic", "0")):
+        assert args.count(flag) == 1 and args[args.index(flag) + 1] == value
+    assert args.count("-adminpassword") == args.count("initial") == int(not existing)
+    assert "-debug" in args and "-Xmx8G" in args and f"-cachedir={home}" in args
 
 
 def test_launch_drops_script_args_whose_variables_are_unknown(tmp_path, monkeypatch):

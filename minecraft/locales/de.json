@@ -198,7 +198,6 @@
     "server_jar_not_found": "Server-Jar nicht gefunden: {{path}}. Prüfe den Pfad in den Instanzeinstellungen.",
     "not_a_server_folder": "Kein Minecraft-Serverordner (weder server.properties noch eula.txt), nichts gelöscht: {{path}}",
     "unsafe_world_name": "Weltname (level-name) \"{{name}}\" nicht verwendbar, nichts gelöscht. Er verweist nicht auf einen Weltordner im Serverordner oder entspricht einem Eintrag, der beim Zurücksetzen erhalten bleibt. Korrigiere level-name in server.properties und versuche es erneut.",
-    "unknown_reset_scope": "Unbekannter Zurücksetzungsbereich \"{{scope}}\", nichts gelöscht",
     "properties_write_failed": "Speichern von server.properties fehlgeschlagen",
     "eula_write_failed": "Speichern von eula.txt fehlgeschlagen",
     "working_dir_error": "Erstellen des Arbeitsverzeichnisses fehlgeschlagen: {{path}}",

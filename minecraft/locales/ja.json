@@ -201,7 +201,6 @@
     "server_jar_not_found": "サーバー jar なし: {{path}}。インスタンス設定のパスを確認してください。",
     "not_a_server_folder": "Minecraft のサーバーフォルダーではないため、何も削除していません(server.properties と eula.txt なし): {{path}}",
     "unsafe_world_name": "ワールド名(level-name)「{{name}}」は使用できないため、何も削除していません。サーバーフォルダー内のワールドフォルダーを指していないか、初期化時に残す項目と同じ名前です。server.properties の level-name を修正してから再試行してください。",
-    "unknown_reset_scope": "初期化の範囲「{{scope}}」が不明なため、何も削除していません",
     "properties_write_failed": "server.properties の保存失敗",
     "eula_write_failed": "eula.txt の保存失敗",
     "working_dir_error": "作業ディレクトリの作成失敗: {{path}}",

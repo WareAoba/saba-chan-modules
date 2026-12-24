@@ -209,7 +209,6 @@
     "server_jar_not_found": "Server jar not found: {{path}}. Check the path in instance settings.",
     "not_a_server_folder": "Not a Minecraft server folder (no server.properties or eula.txt); nothing deleted: {{path}}",
     "unsafe_world_name": "World name (level-name) \"{{name}}\" is not usable; nothing deleted. It does not point to a world folder inside the server folder, or matches an item the reset keeps. Fix level-name in server.properties and try again.",
-    "unknown_reset_scope": "Unknown reset scope \"{{scope}}\"; nothing deleted",
     "properties_write_failed": "server.properties save failed",
     "eula_write_failed": "eula.txt save failed",
     "working_dir_error": "Working directory creation failed: {{path}}",

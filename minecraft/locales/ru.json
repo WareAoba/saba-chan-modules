@@ -198,7 +198,6 @@
     "server_jar_not_found": "Jar сервера не найден: {{path}}. Проверьте путь в настройках экземпляра.",
     "not_a_server_folder": "Не папка сервера Minecraft (нет server.properties и eula.txt); ничего не удалено: {{path}}",
     "unsafe_world_name": "Имя мира (level-name) «{{name}}» недопустимо, ничего не удалено. Оно не указывает на папку мира внутри папки сервера или совпадает с элементом, который остаётся при сбросе. Исправьте level-name в server.properties и повторите попытку.",
-    "unknown_reset_scope": "Неизвестная область сброса «{{scope}}»; ничего не удалено",
     "properties_write_failed": "Не удалось сохранить server.properties",
     "eula_write_failed": "Не удалось сохранить eula.txt",
     "working_dir_error": "Не удалось создать рабочий каталог: {{path}}",

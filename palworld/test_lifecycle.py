@@ -274,6 +274,7 @@ def test_backup_snapshots_list_the_games_world_backups_newest_first(tmp_path):
         (snap / "Players").mkdir(parents=True)
         (snap / "Level.sav").write_bytes(b"x")
     (world / "backup" / "local" / "2026.10.24-10.30.00").mkdir(parents=True)
+    (world / "backup" / "world" / "2026.10.24-11.00.00").mkdir()
     result = backup_snapshots({"working_dir": str(tmp_path)})
     assert result["success"] is True, result
     ids = [s["id"] for s in result["snapshots"]]
@@ -350,6 +351,19 @@ def test_stop_works_without_ue4_extension():
     assert _run_cli("stop", {"pid": 2 ** 22 + 12345})["error_code"] == "graceful_stop_unavailable"
     assert _run_cli("stop", {"pid": 2 ** 22 + 12345, "force": True})["success"] is True
     assert _run_cli("nope", {})["success"] is False
+
+
+@pytest.mark.parametrize(("platform", "name"), [("win32", "PalServer.exe"), ("linux", "PalServer.sh")])
+def test_import_and_launch_use_the_server_executable_for_this_platform(tmp_path, monkeypatch, platform, name):
+    from palworld import lifecycle
+    monkeypatch.setattr(lifecycle.sys, "platform", platform)
+    exe = tmp_path / name
+    exe.write_bytes(b"server")
+    assert any(name in s.split("|") for s in _load_module_toml()["detection"]["dir_signatures"])
+    result = lifecycle.import_settings({"working_dir": str(tmp_path), "migration_import": True})
+    assert result["success"] and result["executable_path"] == name
+    preview = lifecycle.get_launch_command({"working_dir": str(tmp_path), "server_executable": str(exe), "preview": True})
+    assert preview["program"] == str(exe)
 
 
 def test_validate_accepts_daemon_server_executable_key(tmp_path):
@@ -479,7 +493,7 @@ def test_rest_client_leaves_host_and_credentials_to_the_daemon(monkeypatch):
     from palworld import lifecycle
     rest = mock.Mock(return_value=_daemon_rest_response({"currentplayernum": 1}, "GET", "/v1/api/metrics"))
     monkeypatch.setattr(lifecycle, "daemon_rest", rest, raising=False)
-    with mock.patch.object(lifecycle, "_read_admin_password_from_ini", side_effect=AssertionError("로컬 자격증명 조회")):
+    with mock.patch.object(lifecycle, "get_credentials", side_effect=AssertionError("로컬 자격증명 조회")):
         client = lifecycle._rest_client({"instance_id": "i1", "rest_host": "10.0.0.5", "rest_port": 8300})
         assert client.metrics() == {"currentplayernum": 1}
     rest.assert_called_once_with("i1", "GET", "/v1/api/metrics", body=None, timeout=5)
@@ -500,7 +514,7 @@ def test_a_sandboxed_run_reaches_its_rest_api_through_the_daemon(monkeypatch, tm
         return _daemon_rest_response(data, args["method"], args["path"], args.get("body"))
     monkeypatch.setenv("SABA_HOST_DIR", str(tmp_path))
     monkeypatch.setattr(daemon_rcon, "_host_request", host)
-    with mock.patch.object(lifecycle, "_read_admin_password_from_ini", return_value=None):
+    with mock.patch.object(lifecycle, "get_credentials", return_value={"rest_password": ""}):
         assert lifecycle.player_count({"players_detail": True}) == {"success": True, "online": 2, "max": 32, "players": [{"name": "Pal"}]}
         assert lifecycle.stop({"pid": 4321, "managed": True})["success"] is True
     assert [(op, args["method"], args["path"]) for op, args in calls] == [
@@ -580,7 +594,6 @@ def test_a_failed_rest_policy_write_does_not_sync_an_unwritten_password(tmp_path
     ini = tmp_path / "PalWorldSettings.ini"
     ini.write_text("", encoding="utf-8")
     with mock.patch.object(lifecycle, "_get_settings_ini_path", return_value=str(ini)), \
-         mock.patch.object(lifecycle, "_parse_option_settings", side_effect=lambda _path: {}), \
          mock.patch.object(lifecycle, "_write_option_settings", return_value=False):
         result = lifecycle._enforce_rest_policy(str(tmp_path), {"admin_password": "fromdaemon"})
         assert result["changed"] is False and result["write_failed"] is True
@@ -806,7 +819,6 @@ def test_diagnose_rules_come_from_module_toml_with_their_phrases(tmp_path):
 def test_install_reads_the_steam_app_from_module_toml_and_asks_for_a_missing_extension(tmp_path, monkeypatch):
     """Steam app_id는 module.toml [install] 한 곳에 둔다(steamcmd install_for_module). 익스텐션이 없거나 꺼져 있으면
     (import 가드의 ModuleNotFoundError) 데몬이 켜기를 안내하도록 extension_required로 답한다"""
-    import extensions.steamcmd
     from palworld import lifecycle
     with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": False}) as install:
         lifecycle.install_server({"install_dir": str(tmp_path / "server")})
@@ -1019,7 +1031,6 @@ def test_whole_number_floats_do_not_turn_integer_options_into_decimals(tmp_path)
 
 
 def test_a_setting_with_a_line_break_is_refused_without_touching_the_file(tmp_path):
-    from palworld import lifecycle
     ok, before, _ = _configure_and_read(tmp_path, {"server_name": "keep"})
     result, after, _ = _configure_and_read(tmp_path, {"server_name": "x\nRCONEnabled=True"})
     assert ok["success"] and result["success"] is False
@@ -1054,6 +1065,52 @@ def _broken_ini(tmp_path):
     return ini
 
 
+@pytest.mark.parametrize("action", ["read_properties", "import_settings", "get_credentials", "reset_properties", "reset_server"])
+def test_a_broken_line_is_not_an_empty_settings_file(tmp_path, action):
+    from palworld import lifecycle
+    ini = _broken_ini(tmp_path)
+    result = getattr(lifecycle, action)({"working_dir": str(tmp_path)})
+    assert not result["success"] and result["error_code"] == "settings_unreadable"
+    assert open(ini, encoding="utf-8").read() == _BROKEN_OPTION_LINE
+
+
+def test_other_sections_do_not_block_initialization(tmp_path):
+    from palworld import lifecycle
+    ini = _broken_ini(tmp_path)
+    with open(ini, "w", encoding="utf-8") as f:
+        f.write("[Other]\nOptionSettings=(A=1)\n[/Script/Pal.PalGameWorldSettings]\n")
+    assert lifecycle.configure({"working_dir": str(tmp_path), "settings": {"server_name": "ok"}})["success"]
+    assert lifecycle._parse_option_settings(ini)["ServerName"] == "ok"
+    assert "OptionSettings=(A=1)" in open(ini, encoding="utf-8").read()
+
+
+@pytest.mark.parametrize("line,parsed,readable", [
+    ('ServerName="old",Lost', {"ServerName": "old"}, False),
+    ('ServerName="old"Lost=1', {"ServerName": "old", "Lost": "1"}, False),
+    ('Port=1 Name="old"', {"Port": '1 Name="old"'}, False),
+    ('ServerName="old",ServerName="new"', {"ServerName": "new"}, False),
+    ('ServerName="a,b",CrossplayPlatforms=(Steam,Xbox),Port=8211',
+     {"ServerName": "a,b", "CrossplayPlatforms": "(Steam,Xbox)", "Port": "8211"}, True),
+])
+def test_legacy_reader_must_account_for_the_whole_option_line(tmp_path, monkeypatch, line, parsed, readable):
+    from palworld import lifecycle
+    ini = _broken_ini(tmp_path)
+    original = f"{lifecycle._SECTION}\nOptionSettings=({line})\n"
+    with open(ini, "w", encoding="utf-8") as f:
+        f.write(original)
+    extension = lifecycle._ue4_ini()
+    monkeypatch.delattr(extension, "read_option_settings", raising=False)
+    monkeypatch.setattr(extension, "parse_option_settings", lambda *_: parsed)
+    writer = mock.Mock(return_value=True)
+    monkeypatch.setattr(extension, "write_option_settings", writer)
+    assert lifecycle._parse_option_settings(ini) == (parsed if readable else None)
+    if not readable:
+        result = lifecycle.configure({"working_dir": str(tmp_path), "settings": {"server_name": "changed"}})
+        assert result["error_code"] == "settings_unreadable"
+        writer.assert_not_called()
+        assert open(ini, encoding="utf-8").read() == original
+
+
 def test_a_broken_option_line_is_not_replaced_with_defaults(tmp_path):
     """OptionSettings 줄의 `)`가 빠지면 읽지 못한다. 빈 파일로 보고 기본값·바꾼 키만으로 덮으면 사용자 값이 사라진다"""
     from palworld import lifecycle
@@ -1068,7 +1125,7 @@ def test_a_broken_option_line_is_not_replaced_with_defaults(tmp_path):
     assert open(ini, encoding="utf-8").read() == _BROKEN_OPTION_LINE
     # 업데이트(재설치): 기본값으로 다시 쓰지 않는다
     with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": True}):
-        lifecycle.install_server({"install_dir": str(tmp_path)})
+        assert lifecycle.install_server({"install_dir": str(tmp_path)})["error_code"] == "settings_unreadable"
     assert open(ini, encoding="utf-8").read() == _BROKEN_OPTION_LINE
 
 
@@ -1103,15 +1160,19 @@ def test_random_admin_password_is_only_for_the_admin_password(tmp_path):
     assert r["admin_password"] == props["AdminPassword"]
 
 
-def test_an_admin_password_with_edge_quotes_is_passed_to_the_daemon_as_written(tmp_path):
+@pytest.mark.parametrize("pw", ['"quoted"', " 0042 ", ' "abc" '])
+def test_an_admin_password_with_edge_quotes_is_passed_to_the_daemon_as_written(tmp_path, pw):
     """파서가 이미 따옴표를 벗긴다: 비밀번호 자체가 "로 시작·끝나면 한 번 더 벗기지 않는다"""
     from palworld import lifecycle
-    pw = '"quoted"'
-    ini = lifecycle._get_settings_ini_path({"working_dir": str(tmp_path)})
+    config = {"working_dir": str(tmp_path)}
+    ini = lifecycle._get_settings_ini_path(config)
     os.makedirs(os.path.dirname(ini))
     lifecycle._write_option_settings(ini, {"AdminPassword": pw, "RESTAPIEnabled": "True", "RCONEnabled": "False"})
     assert lifecycle._enforce_rest_policy(str(tmp_path), {})["admin_password"] == pw
-    assert lifecycle._read_admin_password_from_ini({"working_dir": str(tmp_path)}) == pw
+    assert lifecycle.get_credentials(config)["rest_password"] == pw
+    assert lifecycle.import_settings(config)["settings"]["admin_password"] == pw
+    assert lifecycle.reset_properties(config)["success"]
+    assert lifecycle.get_credentials(config)["rest_password"] == pw
 
 
 def test_module_toml_defaults_match_the_games_default_settings_file():
@@ -1165,6 +1226,20 @@ def test_kick_and_ban_never_pick_a_partial_name_match(monkeypatch, command):
     result = lifecycle.command({"instance_id": "i1", "command": command, "args": {"userid": "Bob"}})
     assert result["success"] is False
     assert rest.call_count == 1
+
+
+def test_server_reset_only_accepts_the_settings_scope(tmp_path):
+    from pathlib import Path
+    from palworld import lifecycle
+    config = {"working_dir": str(tmp_path)}
+    assert lifecycle.configure({**config, "settings": {"server_name": "mine"}})["success"]
+    [scope] = lifecycle.reset_preview(config)["scopes"]
+    [file] = scope["items"][0]["paths"]
+    before = Path(file).read_bytes()
+    assert lifecycle.reset_server({**config, "scope": "world"})["success"] is False
+    assert Path(file).read_bytes() == before
+    assert lifecycle.reset_server({**config, "scope": scope["id"]})["success"]
+    assert lifecycle._parse_option_settings(file) == _load_default_ini_props()
 
 
 def test_reset_writes_the_official_defaults_shipped_with_the_module(tmp_path):

@@ -11,6 +11,7 @@ import sys
 import os
 import re
 import sqlite3
+from pathlib import Path
 
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -29,7 +30,10 @@ i18n = I18n(MODULE_DIR)
 
 def _server_name(config):
     """서버 이름 (-servername). 칸을 비우면 module.toml 기본값(PZ 기본 프로필 servertest)"""
-    return str(config.get("server_name") or setting_default(MODULE_DIR, "server_name"))
+    name = config.get("server_name") or setting_default(MODULE_DIR, "server_name")
+    if not safe_name(name):
+        raise PathOutside(name)
+    return name
 
 
 def _cache_dir(config):
@@ -275,16 +279,15 @@ def _parse_java_cmdline(cmdline):
     # 따옴표 안의 java 경로 추출
     m = re.match(r'^"([^"]+)"\s*(.*)$', cmdline)
     if m:
-        java_exe = m.group(1).strip().strip('"').strip(".")
+        java_exe = m.group(1).strip()
         rest = m.group(2)
     else:
         parts = cmdline.split(None, 1)
-        java_exe = parts[0].strip('"').lstrip("./\\")
+        java_exe = parts[0].strip('"')
         rest = parts[1] if len(parts) > 1 else ""
 
     # 경로 정규화 (.\jre64\bin\java.exe → jre64/bin/java.exe)
-    java_exe = java_exe.lstrip(".\\/")
-    java_exe = java_exe.replace("\\", "/")
+    java_exe = java_exe.replace("\\", "/").removeprefix("./")
 
     # 토큰 분리 (따옴표 인식)
     tokens = []
@@ -352,6 +355,27 @@ def _known_game_args(args):
     return out
 
 
+def _bundled_java(server_dir, path):
+    java = Path(server_dir, path).resolve()
+    return str(java) if java.is_relative_to(Path(server_dir).resolve()) and java.is_file() else None
+
+
+def _usable_classpath(server_dir, info, separator):
+    """설치 폴더를 기준으로 JAR, 와일드카드 또는 메인 클래스가 있는 디렉터리를 확인한다."""
+    classpath = info["classpath"]
+    if not classpath or _UNRESOLVED_RE.search(classpath):
+        return False
+    main = info["main_class"].replace(".", "/") + ".class"
+    for entry in classpath.split(separator):
+        path = Path(server_dir, entry)
+        if path.name == "*":
+            if any(p.is_file() for p in path.parent.glob("*.jar")):
+                return True
+        elif path.is_file() or (path / main).is_file():
+            return True
+    return False
+
+
 def _parse_launch_info(config, server_dir):
     """배치/쉘 스크립트를 파싱하여 실행 정보를 반환합니다.
     
@@ -367,11 +391,13 @@ def _parse_launch_info(config, server_dir):
         return None
 
     # java_exe 절대 경로 해석
-    java_abs = os.path.join(server_dir, info["java_exe"])
-    if not os.path.isfile(java_abs):
+    java_abs = _bundled_java(server_dir, info["java_exe"])
+    if not java_abs:
         # 파싱된 경로에 파일이 없으면 기존 탐색으로 폴백
         return None
     info["java_exe_abs"] = java_abs
+    if not _usable_classpath(server_dir, info, ";" if script.lower().endswith(".bat") else ":"):
+        info["classpath"] = ""
 
     return info
 
@@ -384,19 +410,10 @@ def _find_java(server_dir):
         return None
     
     # PZ bundles its own JRE in jre64/bin/ (Windows) or jre64/bin/ (Linux)
-    if sys.platform == "win32":
-        candidates = [
-            os.path.join(server_dir, "jre64", "bin", "java.exe"),
-            os.path.join(server_dir, "jre", "bin", "java.exe"),
-        ]
-    else:
-        candidates = [
-            os.path.join(server_dir, "jre64", "bin", "java"),
-            os.path.join(server_dir, "jre", "bin", "java"),
-        ]
-    
-    for java_path in candidates:
-        if os.path.isfile(java_path):
+    executable = "java.exe" if sys.platform == "win32" else "java"
+    for jre in ("jre64", "jre"):
+        java_path = _bundled_java(server_dir, Path(jre, "bin", executable))
+        if java_path:
             return java_path
     
     return None
@@ -432,14 +449,16 @@ def _managed_jvm_arg(arg):
             or bool(re.fullmatch(r"-XX:\+Use\w+GC|-XX:[+-]ZGenerational", arg)))
 
 
-def _script_jvm_args(server_dir):
-    """쓰던 실행 스크립트에만 있던 JVM 인자 (자바 모드 로더 등). Steam 업데이트가 스크립트를 공식 내용으로 되돌려도 남게
-    가져오기가 추가 실행 인자로 옮긴다"""
-    script = _find_launch_script(server_dir) if server_dir else None
-    info = _parse_launch_script(script) if script else None
-    if not info:
-        return []
-    return [a for a in info["jvm_flags"] if not _managed_jvm_arg(a) and not _UNRESOLVED_RE.search(a)]
+def _unmanaged_args(args, managed):
+    """앱이 정하는 옵션과 그 값을 함께 뺀다. 값이 -D 등으로 시작해도 JVM 옵션으로 옮기지 않는다."""
+    tokens = iter(args)
+    for arg in tokens:
+        key, equals, _ = arg.partition("=")
+        if key.lower() in managed:
+            if not equals:
+                next(tokens, None)
+        else:
+            yield arg
 
 
 def _gc_flags(config, flags):
@@ -466,7 +485,7 @@ def _resolve_classpath(server_dir):
     
     jars = []
     for f in sorted(os.listdir(java_dir)):
-        if f.endswith(".jar"):
+        if f.lower().endswith(".jar") and os.path.isfile(os.path.join(java_dir, f)):
             jars.append(os.path.join("java", f))
     
     sep = ";" if sys.platform == "win32" else ":"
@@ -499,17 +518,26 @@ def _enforce_rcon_policy(ini_path, config=None):
     return access[1] if access else ""
 
 
+def _launch_runtime(config, server_dir):
+    """실행 전 점검과 시작이 같은 Java와 클래스 경로를 고른다."""
+    parsed = _parse_launch_info(config, server_dir)
+    java_path = parsed["java_exe_abs"] if parsed else _find_java(server_dir)
+    classpath = parsed["classpath"] if parsed else ""
+    if not classpath:
+        classpath = _resolve_classpath(server_dir)
+    return parsed, java_path, classpath
+
+
 def validate(config):
-    """Validate all prerequisites before starting the PZ server.
-    
-    Checks:
-      1. Server installation directory exists
-      2. Server executable (bat/sh) or Java binary exists
-      3. Working directory is valid
-      4. Port availability
-      5. RCON configuration
-    """
+    """시작 전에 서버 폴더, 프로필, Java 실행 환경과 최초 관리자 암호를 확인한다."""
     issues = []
+    try:
+        _server_name(config)
+    except PathOutside as e:
+        return {"success": False, "issues": [{
+            "severity": "critical", "code": "invalid_server_name",
+            "message": i18n.t("errors.invalid_server_name", name=e.path),
+        }]}
     server_dir = _find_server_dir(config)
     
     if not server_dir or not os.path.isdir(server_dir):
@@ -521,27 +549,16 @@ def validate(config):
         })
         return {"success": False, "issues": issues}
     
-    executable = config.get("executable_path", "")
-    if not executable or not os.path.exists(executable):
-        # 실행 경로(get_launch_command)와 같은 기준: 공식 스크립트, 없으면 동봉 JRE + java/*.jar
-        found = bool(_find_launch_script(server_dir) or (_find_java(server_dir) and _resolve_classpath(server_dir)))
-        
-        if not found:
-            issues.append({
-                "severity": "critical",
-                "code": "executable_not_found",
-                "message": i18n.t("errors.executable_not_found"),
-                "solution": i18n.t("errors.solutions.executable_not_found"),
-            })
-    
-    # Check bundled Java
-    java_path = _find_java(server_dir)
-    if not java_path:
+    _, java_path, classpath = _launch_runtime(config, server_dir)
+    if not java_path or not classpath:
+        if not java_path:
+            code = "java_not_found" if _find_launch_script(server_dir) else "executable_not_found"
+        else:
+            code = "classpath_not_found"
         issues.append({
-            "severity": "warning",
-            "code": "java_not_found",
-            "message": i18n.t("errors.java_not_found"),
-            "solution": i18n.t("errors.solutions.java_not_found"),
+            "severity": "critical", "code": code,
+            "message": i18n.t(f"errors.{code}"),
+            "solution": i18n.t(f"errors.solutions.{code}"),
         })
     
     # 첫 실행에 관리자 비밀번호가 없으면 PZ가 콘솔에서 비밀번호를 기다리며 멈춘다: 켜기 전에 막는다
@@ -561,11 +578,11 @@ def _has_server_db(config):
     """이 서버 이름의 계정 DB(<데이터 폴더>/db/<이름>.db)에 계정이 있는가. 있으면 관리자 계정이 이미 만들어졌다.
     빈 파일·깨진 파일·계정 없는 DB(첫 실행이 비밀번호 전에 멈춘 경우)는 없는 것으로 본다"""
     server_name = _server_name(config)
-    path = str(safe_join(_zomboid_home(config), "db", f"{server_name}.db"))
-    if not os.path.isfile(path) or os.path.getsize(path) == 0:
+    path = safe_join(_zomboid_home(config), "db", f"{server_name}.db")
+    if not path.is_file() or path.stat().st_size == 0:
         return False
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
         try:
             return conn.execute("SELECT 1 FROM whitelist LIMIT 1").fetchone() is not None
         finally:
@@ -588,29 +605,35 @@ def get_launch_command(config):
     # 사용자 설정값. 비었으면 PC에 맞춘 자동값
     # 설정 ram은 GB 숫자. 비었거나 읽을 수 없으면 PC 메모리에 맞춘 자동값 (minecraft와 같은 공용 java_heap)
     heap = java_heap(config.get("ram"))
-    server_name = _server_name(config)
+    try:
+        server_name = _server_name(config)
+    except PathOutside as e:
+        return {"success": False, "message": i18n.t("errors.invalid_server_name", name=e.path)}
     preview = bool(config.get("preview"))  # 미리보기는 파일·폴더를 만들거나 고치지 않는다
+    parsed, java_path, classpath = _launch_runtime(config, server_dir)
+    if not java_path:
+        return {"success": False, "message": i18n.t("errors.java_not_found")}
+    if not classpath:
+        return {"success": False, "message": i18n.t("errors.classpath_not_found")}
     if not preview:
         _enforce_rcon_policy(IniManager.get_ini_path(config), config)
 
-    # 1차: 배치/쉘 스크립트 파싱
-    parsed = _parse_launch_info(config, server_dir)
+    try:
+        port = int(config.get("port") or 0)
+    except (ValueError, TypeError):
+        port = 0
+    managed = {"-servername", "-adminpassword", "-cachedir"}
+    if 0 < port <= 65535:
+        managed.update(("-port", "-udpport"))
 
-    # 사용자가 더한 인자: JVM 인자는 메인 클래스 앞에, 게임 인자는 뒤에 (스크립트에 이미 있는 JVM 인자는 거듭 넣지 않는다)
+    # 사용자가 더한 인자 중 JVM 인자는 메인 클래스 앞에, 게임 인자는 뒤에 넣는다.
     user_args = config.get("extra_args")
-    user_args = [str(a) for a in user_args] if isinstance(user_args, list) else []
+    user_args = list(_unmanaged_args(map(str, user_args), managed)) if isinstance(user_args, list) else []
     in_script = set(parsed["jvm_flags"]) if parsed else set()
-    user_jvm = [a for a in user_args if _is_jvm_arg(a) and a not in in_script]
+    user_jvm = [a for a in user_args if _is_jvm_arg(a) and a not in in_script and not _managed_jvm_arg(a)]
     user_game = [a for a in user_args if not _is_jvm_arg(a)]
 
     if parsed:
-        java_path = parsed["java_exe_abs"]
-        classpath = parsed["classpath"]
-        if not classpath or _UNRESOLVED_RE.search(classpath):
-            classpath = _resolve_classpath(server_dir)
-            if not classpath:
-                return {"success": False, "message": i18n.t("errors.classpath_not_found")}
-        
         # 파싱된 JVM 플래그에서 메모리 설정만 사용자 값으로 교체. 값을 모르는 변수가 남은 플래그는 뺀다 (JVM이 시작을 거절한다)
         jvm_flags = []
         for flag in parsed["jvm_flags"]:
@@ -618,41 +641,16 @@ def get_launch_command(config):
                 jvm_flags.append(f"-Xms{heap}")
             elif flag.startswith("-Xmx"):
                 jvm_flags.append(f"-Xmx{heap}")
-            elif not _UNRESOLVED_RE.search(flag):
+            elif not flag.startswith("-Ddeployment.user.cachedir=") and not _UNRESOLVED_RE.search(flag):
                 jvm_flags.append(flag)
         jvm_flags = _gc_flags(config, jvm_flags)
         jvm_flags += _coh_flags(java_path, jvm_flags)
         
-        # main_class 뒤 인자: 스크립트 원본의 extra_args에서 -servername을 찾아 교체
         main_class = parsed["main_class"]
-        extra_args = []
-        skip_next = False
-        servername_set = False
-        for i, arg in enumerate(_known_game_args(parsed["extra_args"])):
-            if skip_next:
-                skip_next = False
-                continue
-            if arg == "-servername":
-                extra_args.extend(["-servername", server_name])
-                servername_set = True
-                skip_next = True  # 다음 인자(원본 서버이름) 건너뛰기
-            else:
-                extra_args.append(arg)
-        
-        if not servername_set:
-            extra_args.extend(["-servername", server_name])
-        
+        extra_args = _known_game_args(_unmanaged_args(parsed["extra_args"], managed))
         args = jvm_flags + user_jvm + ["-cp", classpath, main_class] + extra_args + user_game
     else:
         # 2차: 하드코딩 폴백
-        java_path = _find_java(server_dir)
-        if not java_path:
-            return {"success": False, "message": i18n.t("errors.java_not_found")}
-        
-        classpath = _resolve_classpath(server_dir)
-        if not classpath:
-            return {"success": False, "message": i18n.t("errors.classpath_not_found")}
-        
         native_libs = _get_native_libs(server_dir)
         
         args = _gc_flags(config, [
@@ -664,24 +662,20 @@ def get_launch_command(config):
             f"-Djava.library.path={native_libs}",
             "-cp", classpath,
             "zombie.network.GameServer",
-            "-servername", server_name,
             "-statistic", "0",
         ])
         main = args.index("-cp")
         args = args[:main] + user_jvm + args[main:] + user_game
     
-    # 공통 후처리
-    # No-steam mode
-    if config.get("no_steam", False):
-        args.append("-nosteam")
-        # -Dzomboid.steam=1 → 0으로 교체
-        args = ["-Dzomboid.steam=0" if a == "-Dzomboid.steam=1" else a for a in args]
+    args.extend(["-servername", server_name])
+    if "no_steam" in config:
+        steam = "0" if config["no_steam"] else "1"
+        args = [f"-Dzomboid.steam={steam}" if a in ("-Dzomboid.steam=0", "-Dzomboid.steam=1") else a
+                for a in args if a.lower() != "-nosteam"]
+        if config["no_steam"]:
+            args.append("-nosteam")
     
     # 데몬이 정한 포트(다른 인스턴스와 겹치지 않게 옮긴 값). ini의 DefaultPort보다 앞선다
-    try:
-        port = int(config.get("port") or 0)
-    except (ValueError, TypeError):
-        port = 0
     if 0 < port <= 65535:
         args.extend(["-port", str(port)])
         # 두 번째 포트(ini UDPPort): ini 값이 남으면 다른 인스턴스와 겹친다. udp_port 설정은 데몬이 다른 포트와
@@ -709,7 +703,6 @@ def get_launch_command(config):
             except OSError:
                 return {"success": False, "message": i18n.t("errors.data_home_unavailable")}
         # 가져온 서버의 스크립트에 있던 -cachedir는 빼고 데몬이 정한 폴더 하나만 넘긴다
-        args = [a for a in args if not a.startswith("-cachedir=")]
         args.append(f"-cachedir={home}")
     
     return {
@@ -790,10 +783,10 @@ def _script_settings(server_dir):
     """쓰던 실행 스크립트가 정한 메모리(-Xmx)·서버 이름(-servername)·데이터 폴더(-cachedir).
     가져오기가 모듈 기본값(4GB, servertest, ~/Zomboid)으로 덮지 않게 한다. 읽지 못한 값은 빠진다"""
     # 실행할 때 쓰는 스크립트와 같은 것 (Windows는 .bat, 그 밖은 .sh)
-    script = _find_launch_script(server_dir)
+    script = _find_launch_script(server_dir) if server_dir else None
     info = _parse_launch_script(script) if script else None
     if not info:
-        return {}
+        return {}, []
     found = {}
     ram = _heap_gb(info["memory"][1])
     if ram:
@@ -802,6 +795,8 @@ def _script_settings(server_dir):
         if flag.startswith("-Ddeployment.user.cachedir=") and not _UNRESOLVED_RE.search(flag):
             found["data_home"] = flag.split("=", 1)[1]
     args = _known_game_args(info["extra_args"])  # 실행할 때 입력받던 값(%NAME%)은 가져오지 않는다
+    if "-nosteam" in args or "-Dzomboid.steam=0" in info["jvm_flags"]:
+        found["no_steam"] = True
     for i, arg in enumerate(args):
         if arg == "-servername" and i + 1 < len(args):
             found["server_name"] = args[i + 1]
@@ -810,7 +805,9 @@ def _script_settings(server_dir):
     # 상대 경로는 서버가 도는 폴더(서버 폴더) 기준이다
     if found.get("data_home"):
         found["data_home"] = os.path.normpath(os.path.join(server_dir, os.path.expanduser(found["data_home"])))
-    return found
+    # Steam 업데이트 뒤에도 쓰던 모드 로더 등은 추가 실행 인자로 남긴다.
+    extra = [a for a in info["jvm_flags"] if not _managed_jvm_arg(a) and not _UNRESOLVED_RE.search(a)]
+    return found, extra
 
 
 def _only_profile(home):
@@ -830,9 +827,11 @@ def import_settings(config):
     데이터 폴더에 하나뿐인 프로필을 쓴다 (쓰던 월드 대신 새 servertest 월드가 뜨지 않게).
     """
     server_dir = _find_server_dir(config)
-    found = _script_settings(server_dir) if server_dir else {}
+    found, script_args = _script_settings(server_dir)
+    # 최초 가져오기 뒤에는 실행 스크립트가 바뀌어도 선택한 프로필을 읽는다.
+    found = {key: value for key, value in found.items() if key not in config}
     config = {**config, **found}
-    if "server_name" not in found and not config.get("server_name"):
+    if "server_name" not in config:
         profile = _only_profile(_zomboid_home(config))
         if profile:
             found["server_name"] = config["server_name"] = profile
@@ -849,7 +848,7 @@ def import_settings(config):
         if not result.get("success"):
             return result
         raw_props = result.get("properties", {})
-    extra = {"extra_args": script_args} if (script_args := _script_jvm_args(server_dir)) else {}
+    extra = {"extra_args": script_args} if script_args else {}
     if not raw_props:
         return {"success": True, "settings": {**found, "data_home": _zomboid_home(config)}, **extra,
                 "message": i18n.t("messages.no_properties_found")}
@@ -1036,13 +1035,14 @@ def _write_initial_ini(config):
 
 def _reset_world_dir(config):
     """초기화가 지우는 이 서버의 월드 폴더 `<data folder>/Saves/Multiplayer/{servername}`. 이름이 안전하지 않으면 실패 응답(dict)"""
-    server_name = _server_name(config)
-    multiplayer = os.path.join(_zomboid_home(config), "Saves", "Multiplayer")
-    saves_dir = os.path.join(multiplayer, server_name)
-    # 이 서버의 월드 폴더 하나만 지운다 (이름에 구분자·'..'·드라이브(C:)가 있거나, Windows가 잘라 내는 끝 공백·점이 있으면 다른 서버의 월드까지 지울 수 있다)
-    if not safe_name(server_name) or os.path.dirname(os.path.abspath(saves_dir)) != os.path.abspath(multiplayer):
-        return {"success": False, "message": i18n.t("errors.invalid_server_name", name=server_name)}
+    try:
+        server_name = _server_name(config)
+    except PathOutside as e:
+        return {"success": False, "message": i18n.t("errors.invalid_server_name", name=e.path)}
     return str(safe_join(_zomboid_home(config), "Saves", "Multiplayer", server_name))
+
+
+_RESET_SCOPE = "world"
 
 
 def reset_preview(config):
@@ -1051,7 +1051,7 @@ def reset_preview(config):
     if isinstance(saves_dir, dict):
         return saves_dir
     item = {"label": i18n.t("reset.items.world"), "paths": [saves_dir]}
-    return {"success": True, "scopes": [{"id": "world", "items": [item], "note": i18n.t("reset.description")}]}
+    return {"success": True, "scopes": [{"id": _RESET_SCOPE, "items": [item], "note": i18n.t("reset.description")}]}
 
 
 def reset_server(config):
@@ -1060,6 +1060,8 @@ def reset_server(config):
     Deletes: <data folder>/Saves/Multiplayer/{servername}/
     Keeps: <data folder>/Server/{servername}.ini and .lua files
     """
+    if config.get("scope", _RESET_SCOPE) != _RESET_SCOPE:
+        return {"success": False, "message": i18n.t("errors.unknown_reset_scope", scope=config["scope"])}
     saves_dir = _reset_world_dir(config)
     if isinstance(saves_dir, dict):
         return saves_dir

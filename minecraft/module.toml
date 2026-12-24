@@ -12,7 +12,7 @@ icon = "icon.png"
 log_pattern = '^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )(?P<level>INFO|WARN|ERROR|DEBUG|FATAL)\]'
 
 [module.dependencies]
-saba-core = ">=0.1.14-beta.4"
+saba-core = ">=0.1.14-rc.2"
 
 [permissions]
 network = true          # 서버 파일 내려받기, 포트 확인
@@ -48,14 +48,13 @@ kick_command = "kick"
 
 # 월드 백업 (A2). Bukkit 계열은 네더·엔드를 따로 둔다 (없으면 빠진다)
 [backup]
-# 월드와 서버 루트의 데이터 파일(권한·밴·화이트리스트)과 설정. 없는 경로는 데몬이 뺀다
+# 월드는 backup_paths가 server.properties에서 고른다. 없는 경로는 데몬이 뺀다
 # (PaperMC 문서 "Vanilla data files"). eula.txt는 설치·시작 때 모듈이 준비하므로 백업하지 않는다
 # 플러그인·모드 서버: plugins/·mods/(jar와 각 플러그인 데이터)와 config/, Bukkit 계열 설정 파일
 # (PaperMC 문서 "Configuration"). 사바쨩이 다시 받아 주지 않으므로 넣는다. 캐시(.paper-remapped,
 # libraries, logs)는 넣지 않는다. plugins/는 hook(backup_paths)이 다시 그릴 수 있는 지도 타일을 빼고 고른다
 # (항목 단위라 복원은 백업에 든 플러그인만 되돌리고, 백업 뒤에 더한 플러그인 jar·폴더는 그대로 둔다)
-paths = ["{level_name}", "{level_name}_nether", "{level_name}_the_end",
-         "server.properties", "ops.json", "whitelist.json", "banned-players.json", "banned-ips.json",
+paths = ["server.properties", "ops.json", "whitelist.json", "banned-players.json", "banned-ips.json",
          "mods", "config",
          "bukkit.yml", "spigot.yml", "commands.yml", "permissions.yml", "help.yml",
          "paper.yml", "purpur.yml", "pufferfish.yml"]

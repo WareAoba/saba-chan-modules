@@ -239,6 +239,75 @@ def test_import_reads_world_location_from_the_game_file(lc, tmp_path):
     assert result["executable_path"] == lc._server_exe_name()
 
 
+def test_import_and_partial_changes_keep_a_world_beside_the_config(lc, tmp_path):
+    server = _server(tmp_path, lc)
+    config = _config(server)
+    path = server / "serverconfig.txt"
+    path.write_text("world=Home.wld\nworldpath=Old\nbanlist=alternate.txt\n", encoding="utf-8")
+    (server / "Home.wld").write_bytes(b"world")
+    settings = lc.import_settings(config)["settings"]
+    assert settings["world_dir"] == str(server) and settings["world_name"] == "Home"
+    assert lc.backup_paths(config)["paths"] == [str(server / "Home.wld"), str(path), str(server / "alternate.txt")]
+    assert lc.reset_preview(config)["scopes"][0]["items"][0]["paths"] == [str(server / "Home.wld")]
+    active = lc.backup_paths({**config, "backup_source": "running"})
+    assert active["paths"][0] == str(server / "Worlds" / "Island.wld")
+    assert lc.configure({**config, "settings": {"world_name": "New"}})["success"]
+    assert lc._read_config_file(path)["world"] == str(server / "New.wld")
+    assert lc.configure({**config, "settings": {"world_dir": str(server / "Maps")}})["success"]
+    assert lc._read_config_file(path)["world"] == str(server / "Maps" / "New.wld")
+
+
+def test_reset_refuses_unimported_external_world_from_file(lc, tmp_path):
+    server = _populated_server(tmp_path, lc)
+    other = tmp_path / "Unrelated.wld"
+    other.write_bytes(b"unrelated")
+    (server / "serverconfig.txt").write_text(f"world={other}\n", encoding="utf-8")
+    from daemon_rcon import PathOutside
+    with pytest.raises(PathOutside):
+        lc.reset_server(_config(server))
+    assert other.read_bytes() == b"unrelated"
+    assert (server / "Worlds" / "Island.wld").exists()
+
+
+def test_changing_the_world_directory_does_not_require_access_to_the_old_folder(lc, tmp_path):
+    server = _server(tmp_path, lc)
+    old = tmp_path / "Old" / "Lake.wld"
+    path = server / "serverconfig.txt"
+    path.write_text(f"world={old}\n", encoding="utf-8")
+    new = tmp_path / "New"
+    config = _config(server, world_dir=str(new), settings={"world_dir": str(new)})
+    assert lc.configure(config)["success"]
+    assert lc._read_config_file(path)["world"] == str(new / "Lake.wld")
+    assert not old.parent.exists()
+
+
+@pytest.mark.parametrize("world", ["Worlds/.wld", "Worlds/"])
+def test_incomplete_world_filename_never_selects_a_different_world(lc, tmp_path, world):
+    server = _populated_server(tmp_path, lc)
+    (server / "serverconfig.txt").write_text(f"world={world}\n", encoding="utf-8")
+    config = _config(server)
+    assert not lc.backup_paths(config)["success"]
+    assert not lc.reset_server(config)["success"]
+    assert (server / "Worlds" / "Island.wld").is_file()
+
+
+def test_a_case_sensitive_server_never_substitutes_another_world(lc, monkeypatch):
+    import posixpath
+    with monkeypatch.context() as scope:
+        scope.setattr(os.path, "normcase", posixpath.normcase)
+        with pytest.raises(ValueError):
+            lc._settings_from_file({"world": "Home.WLD"})
+
+
+def test_a_directory_named_like_a_world_file_is_not_a_reset_target(lc, tmp_path):
+    server = _server(tmp_path, lc)
+    path = server / "Worlds" / "Island.wld"
+    path.mkdir(parents=True)
+    (path / "keep").write_bytes(b"unrelated")
+    assert not lc.reset_server(_config(server))["success"]
+    assert (path / "keep").is_file()
+
+
 def test_import_without_config_file_still_succeeds(lc, tmp_path):
     server = _server(tmp_path, lc)
     result = lc.import_settings({"working_dir": str(server)})
@@ -407,8 +476,9 @@ def test_reset_preview_lists_the_world_and_its_backups_without_deleting(lc, tmp_
     [item] = scope["items"]
     assert set(item["paths"]) == {str(worlds / "Island.wld"), str(worlds / "Island.wld.bak"), str(worlds / "Island.wld.bak2")}
     assert item["label"] and scope["note"]
+    assert lc.reset_server(_config(server, scope="settings"))["success"] is False
     assert (worlds / "Island.wld").exists() and (worlds / "Island.wld.bak2").exists()
-    assert lc.reset_server(_config(server))["success"]
+    assert lc.reset_server(_config(server, scope=scope["id"]))["success"]
     assert [p for p in item["paths"] if os.path.exists(p)] == []
 
 
@@ -504,7 +574,8 @@ def test_install_keeps_existing_config(lc, tmp_path, monkeypatch):
     (install / "serverconfig.txt").write_text("motd=mine\nworld=keep.wld\n", encoding="utf-8")
     (install / "Worlds").mkdir()
     (install / "Worlds" / "Island.wld").write_bytes(b"save")
-    assert lc.install_server({"version": "1.4.5.8", "install_dir": str(install)})["success"]
+    assert lc.install_server({"version": "1.4.5.8", "install_dir": str(install),
+                              "settings": {"motd": "old", "port": 7790}})["success"]
     assert _read(install / "serverconfig.txt") == "motd=mine\nworld=keep.wld\n"
     assert (install / "Worlds" / "Island.wld").read_bytes() == b"save"
 

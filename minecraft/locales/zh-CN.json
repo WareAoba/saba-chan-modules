@@ -198,7 +198,6 @@
     "server_jar_not_found": "未找到服务器 jar:{{path}}。请检查实例设置中的路径。",
     "not_a_server_folder": "不是 Minecraft 服务器文件夹(没有 server.properties 和 eula.txt),未删除任何内容:{{path}}",
     "unsafe_world_name": "世界名称(level-name)“{{name}}”不可用,未删除任何内容。它没有指向服务器文件夹内的世界文件夹,或与重置时保留的项目同名。请修正 server.properties 中的 level-name 后重试。",
-    "unknown_reset_scope": "未知的重置范围“{{scope}}”,未删除任何内容",
     "properties_write_failed": "保存 server.properties 失败",
     "eula_write_failed": "保存 eula.txt 失败",
     "working_dir_error": "创建工作目录失败:{{path}}",

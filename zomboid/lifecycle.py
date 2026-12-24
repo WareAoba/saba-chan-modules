@@ -826,19 +826,20 @@ def import_settings(config):
     실행 스크립트의 메모리·서버 이름·데이터 폴더도 읽고, 스크립트가 서버 이름을 정하지 않았으면
     데이터 폴더에 하나뿐인 프로필을 쓴다 (쓰던 월드 대신 새 servertest 월드가 뜨지 않게).
     """
-    server_dir = _find_server_dir(config)
-    found, script_args = _script_settings(server_dir)
-    # 최초 가져오기 뒤에는 실행 스크립트가 바뀌어도 선택한 프로필을 읽는다.
-    found = {key: value for key, value in found.items() if key not in config}
-    config = {**config, **found}
-    if "server_name" not in config:
-        profile = _only_profile(_zomboid_home(config))
-        if profile:
-            found["server_name"] = config["server_name"] = profile
-    if "server_name" in found and not safe_name(found["server_name"]):
-        # 스크립트의 이름이 프로필 폴더 밖을 가리키면 그 이름은 쓰지 않는다
-        found.pop("server_name")
-        config.pop("server_name", None)
+    # 일반 설정 동기화 때는 빈 메모리(자동)와 기본 프로필도 사용자가 고른 값이다.
+    found, script_args = {}, []
+    if not config.get("instance_id") or config.get("migration_import"):
+        found, script_args = _script_settings(_find_server_dir(config))
+        found = {key: value for key, value in found.items() if key not in config}
+        config = {**config, **found}
+        if "server_name" not in config:
+            profile = _only_profile(_zomboid_home(config))
+            if profile:
+                found["server_name"] = config["server_name"] = profile
+        if "server_name" in found and not safe_name(found["server_name"]):
+            # 스크립트의 이름이 프로필 폴더 밖을 가리키면 그 이름은 쓰지 않는다
+            found.pop("server_name")
+            config.pop("server_name", None)
 
     # 읽지 못한 ini(없음·권한 없음) 대신 기본값을 가져오면 사용자 설정을 기본값으로 덮는다
     if not os.path.isfile(IniManager.get_ini_path(config)):

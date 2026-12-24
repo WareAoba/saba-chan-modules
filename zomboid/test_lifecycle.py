@@ -911,6 +911,22 @@ def test_refresh_reads_the_selected_profile_even_after_the_script_changes(tmp_pa
         assert settings.get(key, config[key]) == config[key]
 
 
+def test_live_settings_keep_automatic_memory_and_default_profile(tmp_path, monkeypatch):
+    from zomboid import lifecycle
+    server = _existing_server(tmp_path, (
+        '".\\jre64\\bin\\java.exe" -Xmx16g -cp java/ zombie.network.GameServer -servername old\n'
+    ), monkeypatch)
+    home = tmp_path / "home"
+    (home / "Server").mkdir(parents=True)
+    (home / "Server" / "servertest.ini").write_text("MaxPlayers=17\n")
+    config = {"instance_id": "trial", "working_dir": str(server), "cache_dir": str(home)}
+    settings = lifecycle.import_settings(config)["settings"]
+    assert "ram" not in settings and "server_name" not in settings
+    assert settings["max_players"] == 17
+    imported = lifecycle.import_settings({**config, "migration_import": True})["settings"]
+    assert imported["ram"] == 16 and imported["server_name"] == "old"
+
+
 def test_read_and_import_answer_only_setting_names(tmp_path):
     """INI에 설정 화면에 없는 키가 있어도 read_properties·import_settings는 설정 이름만 돌려준다.
     원본 키를 돌려주면 CLI `properties set`이 거절하고 module_settings에 쓰이지 않는 키가 쌓인다"""

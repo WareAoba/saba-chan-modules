@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from daemon_rcon import atomic_write, read_key_values, remote_access_values, setting_defaults_to_file, update_key_values
+from i18n import I18n
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -43,6 +44,14 @@ def ensure_eula(working_dir):
         return False
 
 
+class InvalidPropertyCharacter(ValueError):
+    def __init__(self):
+        super().__init__(I18n(MODULE_DIR).t("errors.invalid_property_character"))
+
+    def response(self):
+        return {"success": False, "message": str(self)}
+
+
 def _unescape_property(value):
     """Java .properties 값의 이스케이프를 푼다 (\\uXXXX, \\:, \\= 등).
     줄바꿈 \\n·\\r은 이스케이프 모양 그대로 둔다: 한 줄 값만 저장할 수 있어 진짜 줄바꿈으로 풀면 다시 저장하지 못한다"""
@@ -53,13 +62,13 @@ def _unescape_property(value):
         if len(s) == 5:
             return chr(int(s[1:], 16))
         if s == "u":
-            raise ValueError("Invalid Unicode escape in server.properties")
+            raise InvalidPropertyCharacter()
         if s in "nr":
             return "\\" + s
         return {"t": "\t", "f": "\f"}.get(s, s)
     text = re.sub(r"\\(u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", repl, value)
     if re.search(r"[\ud800-\udfff]", text):
-        raise ValueError("Unpaired surrogate in server.properties")
+        raise InvalidPropertyCharacter()
     return text
 
 
@@ -173,5 +182,7 @@ class ServerPropertiesManager:
             if updated != text:
                 atomic_write(self.path, updated.encode("utf-8"))
             return True
+        except InvalidPropertyCharacter:
+            raise
         except (OSError, ValueError):
             return False

@@ -199,6 +199,7 @@
     "not_a_server_folder": "No es una carpeta de servidor de Minecraft (sin server.properties ni eula.txt); no se borró nada: {{path}}",
     "unsafe_world_name": "El nombre de mundo (level-name) \"{{name}}\" no es válido y no se borró nada. No apunta a una carpeta de mundo dentro de la carpeta del servidor o coincide con un elemento que se conserva al restablecer. Corrige level-name en server.properties e inténtalo de nuevo.",
     "properties_write_failed": "Error al guardar server.properties",
+    "invalid_property_character": "El texto contiene caracteres no admitidos.",
     "eula_write_failed": "Error al guardar eula.txt",
     "working_dir_error": "Error al crear el directorio de trabajo: {{path}}",
     "server_reset_partial": "Error al borrar algunos elementos: {{errors}}",

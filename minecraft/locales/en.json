@@ -210,6 +210,7 @@
     "not_a_server_folder": "Not a Minecraft server folder (no server.properties or eula.txt); nothing deleted: {{path}}",
     "unsafe_world_name": "World name (level-name) \"{{name}}\" is not usable; nothing deleted. It does not point to a world folder inside the server folder, or matches an item the reset keeps. Fix level-name in server.properties and try again.",
     "properties_write_failed": "server.properties save failed",
+    "invalid_property_character": "The text contains unsupported characters.",
     "eula_write_failed": "eula.txt save failed",
     "working_dir_error": "Working directory creation failed: {{path}}",
     "server_reset_partial": "Some items could not be deleted: {{errors}}",

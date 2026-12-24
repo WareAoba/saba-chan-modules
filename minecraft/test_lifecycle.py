@@ -1966,15 +1966,18 @@ def test_properties_use_logical_lines_and_preserve_untouched_entries(tmp_path):
     assert manager.read()["motd"] == "  tab\tand\fspaces  "
 
 
-def test_an_invalid_java_escape_blocks_world_operations_and_writes(tmp_path):
+@pytest.mark.parametrize("escape", [b"\\u00Q0", b"\\uD800"])
+def test_an_invalid_java_escape_blocks_world_operations_and_writes(tmp_path, monkeypatch, escape):
     from minecraft import lifecycle
+    monkeypatch.setenv("SABA_LANG", "ko")
     path = tmp_path / "server.properties"
-    before = b"level-name=Island\\u00Q0\nmotd=old\n"
+    before = b"# heading\r\nmotd=old\nlevel-name=Island\\\r\n  " + escape + b"\n"
     path.write_bytes(before)
     config = {"working_dir": str(tmp_path)}
-    assert lifecycle.backup_paths(config)["success"] is False
-    assert lifecycle.reset_preview(config)["success"] is False
-    assert lifecycle.configure({**config, "settings": {"motd": "new"}})["success"] is False
+    for result in (lifecycle.backup_paths(config), lifecycle.reset_preview(config), lifecycle.read_properties(config),
+                   lifecycle.configure({**config, "settings": {"motd": "new"}})):
+        assert result["success"] is False
+        assert result["message"] == "사용할 수 없는 문자가 포함되어 있습니다."
     assert path.read_bytes() == before
 
 

@@ -199,6 +199,7 @@
     "not_a_server_folder": "Kein Minecraft-Serverordner (weder server.properties noch eula.txt), nichts gelöscht: {{path}}",
     "unsafe_world_name": "Weltname (level-name) \"{{name}}\" nicht verwendbar, nichts gelöscht. Er verweist nicht auf einen Weltordner im Serverordner oder entspricht einem Eintrag, der beim Zurücksetzen erhalten bleibt. Korrigiere level-name in server.properties und versuche es erneut.",
     "properties_write_failed": "Speichern von server.properties fehlgeschlagen",
+    "invalid_property_character": "Der Text enthält nicht unterstützte Zeichen.",
     "eula_write_failed": "Speichern von eula.txt fehlgeschlagen",
     "working_dir_error": "Erstellen des Arbeitsverzeichnisses fehlgeschlagen: {{path}}",
     "server_reset_partial": "Löschen einiger Elemente fehlgeschlagen: {{errors}}",

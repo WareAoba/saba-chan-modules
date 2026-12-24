@@ -21,7 +21,7 @@ import plugins
 import server_types
 from installer import ServerInstaller
 from java import JavaDetector, JavaDownloader, required_java
-from properties import ServerPropertiesManager, _default_properties, ensure_eula
+from properties import InvalidPropertyCharacter, ServerPropertiesManager, _default_properties, ensure_eula
 import daemon_rcon
 from daemon_rcon import (COMPACT_OBJECT_HEADERS, PathOutside, enforce_remote_access, graceful_stop, is_process_alive, java_heap,
                          rcon_access, request_console, request_terminate, safe_join, safe_name, setting_default, setting_file_keys,
@@ -513,7 +513,11 @@ def get_launch_command(config):
     if not config.get("preview"):
         if not ensure_eula(abs_working_dir):
             return {"success": False, "message": i18n.t("errors.eula_write_failed")}
-        if not _enforce_rcon_policy(abs_working_dir, config=config):
+        try:
+            applied = _enforce_rcon_policy(abs_working_dir, config=config)
+        except InvalidPropertyCharacter as e:
+            return e.response()
+        if not applied:
             # RCON 값과 관리 방식이 다르면 데몬이 명령을 보낼 수 없다.
             return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
@@ -545,7 +549,10 @@ def configure(config):
     except ValueError:
         return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
-    success = mgr.update(props_changes)
+    try:
+        success = mgr.update(props_changes)
+    except InvalidPropertyCharacter as e:
+        return e.response()
     return {
         "success": success,
         "message": i18n.t("messages.properties_updated") if success
@@ -645,7 +652,11 @@ def read_properties(config):
             "properties": settings_from_file(MODULE_DIR, _default_properties()),
             "message": i18n.t("messages.properties_using_defaults"),
         }
-    return {"success": True, "exists": True, "properties": settings_from_file(MODULE_DIR, mgr.read())}
+    try:
+        props = mgr.read()
+    except InvalidPropertyCharacter as e:
+        return e.response()
+    return {"success": True, "exists": True, "properties": settings_from_file(MODULE_DIR, props)}
 
 
 def reset_properties(config):
@@ -919,13 +930,18 @@ def status(config):
         return result
     except PathOutside:
         raise
+    except InvalidPropertyCharacter as e:
+        return e.response()
     except Exception as e:
         return {"success": False, "message": i18n.t("errors.status_check_failed", error=str(e))}
 
 
 def player_count(config):
     """접속자 수 (module.toml [status] players). 데몬이 켜진 서버에 1분마다 부른다 (Server List Ping)"""
-    host = _ping_host(config)
+    try:
+        host = _ping_host(config)
+    except InvalidPropertyCharacter as e:
+        return e.response()
     if not host:
         # 핑에 답하지 않는 설정: 수는 모르지만 실패가 아니다 (실패로 답하면 데몬이 응답 없음으로 알린다)
         return {"success": True}
@@ -1322,6 +1338,8 @@ def backup_paths(config):
         return {"success": True, "paths": paths}
     except PathOutside:
         raise
+    except InvalidPropertyCharacter as e:
+        return e.response()
     except (OSError, ValueError) as e:
         return {"success": False, "message": i18n.t("errors.backup_paths_failed", error=str(e))}
 

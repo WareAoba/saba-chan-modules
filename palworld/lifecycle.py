@@ -162,21 +162,18 @@ def _enforce_rest_policy(working_dir, config=None):
     - AdminPassword(REST 인증 비밀번호)가 비어 있으면 설정 admin_password, 그것도 없으면 새로 만든다
     - ServerPassword(접속 비밀번호)는 건드리지 않는다
 
-    바뀐 것과 실제 AdminPassword를 돌려준다. INI가 아직 없으면 None
+    INI가 없거나 비어 있으면 기본값으로 만든다. 바뀐 것과 실제 AdminPassword를 돌려준다.
     """
     config = config or {}
     ini_path = _get_settings_ini_path({"working_dir": working_dir})
-    if not ini_path or not os.path.isfile(ini_path):
-        return None  # INI will be generated on first run
-
-    props = _parse_option_settings(ini_path)
+    props = _parse_option_settings(ini_path) if ini_path else None
     if props is None:
         return {"changed": False, "unreadable": True}
+    ini_admin_pw = props.get("AdminPassword", "")
     changed = False
 
-    # INI 파일이 존재하지만 비어있는 경우(빈 파일/파싱 실패) → 기본 설정으로 채움
     if not props:
-        props = _default_settings()
+        props = _initial_settings(config)
         if not props:
             return {"changed": False, "unreadable": True}
         changed = True
@@ -192,7 +189,7 @@ def _enforce_rest_policy(working_dir, config=None):
 
     # 데몬은 시작할 때 "비밀번호 자동 생성"이 켜져 있으면 빈 admin_password만 채우고, 꺼져 있으면 비워 둔다.
     # 그래서 config에 없을 수 있다: 그때는 INI 값을 쓰거나 여기서 만든다 (get_launch_command가 데몬에 돌려준다)
-    ini_admin_pw = current_admin_pw = props.get("AdminPassword", "")
+    current_admin_pw = props.get("AdminPassword", "")
     if not current_admin_pw:
         current_admin_pw = config_value(config, "admin_password")
         if not current_admin_pw:
@@ -335,15 +332,34 @@ def get_credentials(config):
     Rust daemon이 명령어 실행 전에 호출하여 실제 비밀번호를 얻습니다.
     매번 파일에서 읽으므로 메모리 동기화 문제가 없습니다."""
     ini_path = _get_settings_ini_path(config)
-    props = _parse_option_settings(ini_path) if ini_path and os.path.isfile(ini_path) else {}
+    props = _parse_option_settings(ini_path) if ini_path else {}
     if props is None:
         return _unreadable_settings()
     return {"success": True, "rest_password": props.get("AdminPassword", "")}
 
 
-def _default_settings():
-    """게임이 주는 공식 기본값 (모듈에 실린 DefaultPalWorldSettings.ini). 기본값은 이 파일 한 곳에만 둔다"""
-    return _parse_option_settings(os.path.join(MODULE_DIR, "DefaultPalWorldSettings.ini"))
+def _default_settings(config=None, template=None):
+    """새 INI는 모듈에 실린 기본값으로 만든다. 조회 때는 서버에 설치된 기본 파일도 읽는다."""
+    defaults = _parse_option_settings(template or os.path.join(MODULE_DIR, "DefaultPalWorldSettings.ini"))
+    if defaults and config:
+        # 새 INI를 데몬이 다시 읽어도 이 인스턴스의 포트가 기본값으로 돌아가지 않게 한다.
+        for key, ini_key in (("port", "PublicPort"), ("rest_port", "RESTAPIPort")):
+            port = config_value(config, key)
+            if port:
+                defaults[ini_key] = str(port)
+    return defaults
+
+
+def _initial_settings(config):
+    """새 파일을 만들 때만 기존 인스턴스의 접속 설정을 이어받는다. 명시적 설정 초기화에는 쓰지 않는다."""
+    defaults = _default_settings(config)
+    if defaults:
+        try:
+            _apply_settings(defaults, {key: config_value(config, key) for key in ("server_password", "admin_password")})
+        except ValueError:
+            return None
+    return defaults
+
 
 def _get_settings_ini_path(config):
     """Resolve path to PalWorldSettings.ini from config."""
@@ -418,6 +434,9 @@ def _legacy_options(ue4_ini, ini_path):
 
 def _parse_option_settings(ini_path):
     """빈 설정은 {}, 읽지 못한 파일은 None. 손상된 파일을 기본값으로 덮지 않는다."""
+    # 예전 ue4_ini가 교체 도중 남긴 원본이다. 새 설정을 쓰면 확장이 복구 직후 그 위에 덮어쓴다.
+    if not os.path.exists(ini_path) and os.path.isfile(f"{ini_path}.saba-bak"):
+        return None
     ue4_ini = _ue4_ini()
     try:
         if hasattr(ue4_ini, "read_option_settings"):
@@ -547,9 +566,10 @@ def configure(config):
     if not ini_path:
         return {"success": False, "message": i18n.t("errors.no_server_dir")}
 
-    # Read existing properties (or start fresh)
     props = _parse_option_settings(ini_path)
-    if props is None:
+    if props == {}:
+        props = _initial_settings(config)
+    if not props:
         return _unreadable_settings()
     try:
         updated_keys = _apply_settings(props, settings)
@@ -624,15 +644,18 @@ def read_properties(config):
         return {"success": False, "message": i18n.t("errors.no_server_dir")}
 
     exists = os.path.isfile(ini_path)
+    props = _parse_option_settings(ini_path)
+    if props is None:
+        return _unreadable_settings()
     if not exists:
         working_dir = config.get("working_dir") or os.path.dirname(os.path.abspath(config["server_executable"]))
         ini_path = str(safe_join(working_dir, "DefaultPalWorldSettings.ini"))
         if not os.path.isfile(ini_path):
             return {"success": True, "exists": False, "properties": {}, "message": i18n.t("errors.settings_not_found")}
 
-    props = _parse_option_settings(ini_path)
-    if props is None:
-        return _unreadable_settings()
+        props = _default_settings(config, ini_path)
+        if props is None:
+            return _unreadable_settings()
     result = {"success": True, "exists": exists, "properties": _settings_from_ini(props)}
     if not exists:
         result["message"] = i18n.t("messages.using_defaults")
@@ -649,14 +672,10 @@ def reset_properties(config):
         return {"success": False, "message": i18n.t("reset.not_found")}
 
     current = _parse_option_settings(ini_path)
-    defaults = _default_settings()
+    defaults = _default_settings(config)
     if current is None or not defaults:
         return _unreadable_settings()
-    # 포트와 REST 비밀번호는 이 서버의 값이다: 기본값으로 쓰면 데몬이 파일을 다시 읽어 인스턴스 포트까지 되돌려
-    # 다른 서버와 겹치고, 데몬이 REST에 붙이는 비밀번호가 맞지 않는다
-    for key, ini_key in (("port", "PublicPort"), ("rest_port", "RESTAPIPort")):
-        if config_value(config, key):
-            defaults[ini_key] = str(config_value(config, key))
+    # 데몬이 REST에 붙이는 비밀번호도 유지한다.
     admin_password = current.get("AdminPassword")
     if admin_password:
         defaults["AdminPassword"] = admin_password
@@ -790,11 +809,11 @@ def install_server(config):
             os.makedirs(os.path.dirname(ini_path), exist_ok=True)
 
             # 업데이트도 install_server를 다시 부른다: 사용자가 채운 INI는 그대로 둔다
-            current = _parse_option_settings(ini_path) if os.path.isfile(ini_path) else {}
+            current = _parse_option_settings(ini_path)
             if current is None:
                 return _unreadable_settings()
             if not current:
-                defaults = _default_settings()
+                defaults = _initial_settings(config)
                 if not defaults:
                     return _unreadable_settings()
                 # 만들 때 고른 설정(이름·비밀번호·인원·포트 등)을 처음 값으로

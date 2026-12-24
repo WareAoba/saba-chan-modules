@@ -11,7 +11,8 @@ import re
 import time
 from pathlib import Path
 
-from daemon_rcon import atomic_write, read_key_values, remote_access_values, setting_defaults_to_file, update_key_values
+from daemon_rcon import (atomic_write, config_value, read_key_values, remote_access_values, setting_defaults_to_file, settings_to_file,
+                         update_key_values)
 from i18n import I18n
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -76,7 +77,10 @@ def _default_properties(config=None):
     """새 server.properties의 값: module.toml 설정 기본값(공용 setting_defaults_to_file) 위에 사바쨩이 정하는
     원격 접속 값(module.toml [remote_access]). 기본값을 module.toml 한 곳에만 둔다. 동봉 server.properties는
     1.21.9 서버가 만든 키 목록의 기준 파일일 뿐이다 (test_module_toml)"""
-    return {**setting_defaults_to_file(MODULE_DIR), **remote_access_values(MODULE_DIR, config)}
+    # 전체 초기화로 파일이 사라져도 인스턴스에 배정한 포트와 백업할 월드 이름은 유지한다.
+    instance = {key: value for key in ("port", "level_name") if (value := config_value(config, key))}
+    return {**setting_defaults_to_file(MODULE_DIR), **settings_to_file(MODULE_DIR, instance),
+            **remote_access_values(MODULE_DIR, config)}
 
 
 def _utf16_escapes(m):

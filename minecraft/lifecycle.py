@@ -23,8 +23,8 @@ from installer import ServerInstaller
 from java import JavaDetector, JavaDownloader, required_java
 from properties import InvalidPropertyCharacter, ServerPropertiesManager, _default_properties, ensure_eula
 import daemon_rcon
-from daemon_rcon import (COMPACT_OBJECT_HEADERS, PathOutside, enforce_remote_access, graceful_stop, is_process_alive, java_heap,
-                         rcon_access, request_console, request_terminate, safe_join, safe_name, setting_default, setting_file_keys,
+from daemon_rcon import (COMPACT_OBJECT_HEADERS, PathOutside, config_value, enforce_remote_access, graceful_stop, is_process_alive, java_heap,
+                         request_console, request_terminate, safe_join, safe_name, setting_default, setting_file_keys,
                          settings_from_file, settings_to_file, chat_reply, delete_paths, stop_command)
 
 
@@ -347,6 +347,19 @@ def validate(config):
     }
 
 
+def _write_initial_properties(mgr, config, changes=None):
+    """백업·초기화가 다룰 수 있는 월드만 새 설정에 기록한다."""
+    try:
+        props = {**_default_properties(config), **(changes or {})}
+        world = {"backup_source": "settings", "level_name": props.get("level-name")}
+        props["level-name"] = _world_paths(world, Path(mgr.path).parent)[0]
+    except PathOutside:
+        raise
+    except (OSError, ValueError):
+        return False
+    return mgr.write(props)
+
+
 def _enforce_rcon_policy(working_dir, config=None):
     """
     RCON은 관리형 시작을 끈 서버에서만 켠다 (실행 직전마다). 쓸 값은 module.toml `[remote_access]` (공용 remote_access_values).
@@ -356,9 +369,8 @@ def _enforce_rcon_policy(working_dir, config=None):
     값을 파일에 쓰지 못했으면 False
     """
     mgr = ServerPropertiesManager(working_dir)
-    if not mgr.exists() and not rcon_access(config):
-        return True  # server.properties will be generated on first run (defaults keep RCON off)
-    # 켤 때 파일이 없으면 기본값 위에 만든다 (ServerPropertiesManager.update)
+    if not mgr.exists():
+        return _write_initial_properties(mgr, config)
     written = []
     enforce_remote_access(MODULE_DIR, config, mgr.read(), lambda changes: written.append(mgr.update(changes)))
     return all(written)
@@ -550,7 +562,7 @@ def configure(config):
         return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
     try:
-        success = mgr.update(props_changes)
+        success = mgr.update(props_changes) if mgr.exists() else _write_initial_properties(mgr, config, props_changes)
     except InvalidPropertyCharacter as e:
         return e.response()
     return {
@@ -649,7 +661,7 @@ def read_properties(config):
     if not mgr.exists():
         return {
             "success": True, "exists": False,
-            "properties": settings_from_file(MODULE_DIR, _default_properties()),
+            "properties": settings_from_file(MODULE_DIR, _default_properties(config)),
             "message": i18n.t("messages.properties_using_defaults"),
         }
     try:
@@ -666,10 +678,7 @@ def reset_properties(config):
         return {"success": False, "message": i18n.t("errors.no_working_dir")}
 
     mgr = ServerPropertiesManager(working_dir)
-    defaults = _default_properties()
-    # 포트는 이 서버의 값이다: 기본값(25565)으로 쓰면 데몬이 인스턴스 포트까지 되돌려 다른 서버와 겹친다
-    if config.get("port"):
-        defaults["server-port"] = str(config["port"])
+    defaults = _default_properties({"port": config_value(config, "port")})
     success = mgr.write(defaults)
     return {
         "success": success,
@@ -703,7 +712,7 @@ _NON_WORLD_ROOTS = _RESET_KEEP | {path.casefold() for _, paths in _RESET_GROUPS 
 
 def _world_paths(config, working_path):
     """백업과 초기화가 같은 월드를 쓰도록 서버 파일의 level-name을 먼저 읽는다."""
-    name = config.get("level_name")
+    name = config_value(config, "level_name")
     if config.get("backup_source") != "settings":
         properties = ServerPropertiesManager(working_path)
         if properties.exists() or config.get("backup_source") == "running":
@@ -822,7 +831,7 @@ def reset_server(config):
     (jars, eula.txt, the bundled java/, loader files of Forge/NeoForge/Fabric/Quilt).
 
     `scope`(`reset_preview`가 밝힌 범위)가 "world"면 월드만, 없거나 "all"이면 전부 지운다.
-    server.properties will be recreated from module defaults on next configure().
+    다음 설정 저장이나 시작 때 인스턴스 포트·월드 이름과 모듈 기본값으로 server.properties를 다시 만든다.
     """
     scope = config.get("scope", "all")
     if not isinstance(scope, str) or scope not in _RESET_SCOPES:
@@ -870,7 +879,7 @@ def stop(config):
 
 def _port(config):
     """인스턴스 포트. 데몬이 주지 않았으면 module.toml 기본값"""
-    return int(config.get("port") or _default_properties()["server-port"])
+    return int(config_value(config, "port") or _default_properties()["server-port"])
 
 
 def _ping_host(config):
@@ -1330,7 +1339,7 @@ def backup_paths(config):
         worlds = _world_paths(config, server)
         if config.get("backup_source") == "running":
             # 파일을 직접 바꾼 시점이 시작 전인지 후인지 알 수 없으면 잘못된 월드로 백업을 만들지 않는다.
-            saved = config.get("level_name") or setting_default(MODULE_DIR, "level_name")
+            saved = config_value(config, "level_name") or setting_default(MODULE_DIR, "level_name")
             if not isinstance(saved, str) or worlds[0] != saved.replace("\\", "/"):
                 return {"success": False, "error_code": "server_running"}
         paths = [str(server / world) for world in worlds]

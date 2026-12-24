@@ -1312,6 +1312,49 @@ def test_reset_server_deletes_the_world_named_in_server_properties(tmp_path):
     assert sorted(p.name for p in srv.iterdir()) == []
 
 
+@pytest.mark.parametrize("first_action", ["launch", "unmanaged", "configure", "read"])
+def test_full_reset_keeps_the_instance_port_and_world(tmp_path, first_action):
+    from minecraft import lifecycle
+
+    _server_dir(tmp_path, "server-port=25570\nlevel-name=survival\nmotd=old\n", ["survival/level.dat"])
+    config = {"working_dir": str(tmp_path), "server_executable": _make_fake_jar(tmp_path),
+              "port": 25570, "level_name": "survival"}
+    assert lifecycle.reset_server({**config, "scope": "all"})["success"]
+    assert not (tmp_path / "survival").exists()
+    mgr = lifecycle.ServerPropertiesManager(tmp_path)
+    assert lifecycle.get_launch_command({**config, "preview": True})["success"]
+    assert not mgr.exists()
+    if first_action == "read":
+        result = lifecycle.read_properties(config)
+        assert not result["exists"] and not mgr.exists()
+        assert (result["properties"]["port"], result["properties"]["level_name"]) == (25570, "survival")
+        return
+    if first_action == "configure":
+        # 부분 저장 때 데몬은 변경한 값만 settings에, 나머지는 module_settings에 보낼 수 있다.
+        config["module_settings"] = {key: config.pop(key) for key in ("port", "level_name")}
+        assert lifecycle.configure({**config, "settings": {"motd": "new"}})["success"]
+    if first_action == "unmanaged":
+        config.update(managed=False, rcon_port=25580, rcon_password="test-pw")
+    assert lifecycle.get_launch_command(config)["success"]
+    props = mgr.read()
+    assert (props.get("server-port"), props.get("level-name")) == ("25570", "survival")
+    assert props["motd"] == ("new" if first_action == "configure" else lifecycle._default_properties()["motd"])
+    assert props["enable-rcon"] == ("true" if first_action == "unmanaged" else "false")
+    assert lifecycle.backup_paths({**config, "backup_source": "settings"})["paths"][0] == str(tmp_path / "survival")
+    assert lifecycle.backup_paths({**config, "backup_source": "running"})["success"]
+
+
+@pytest.mark.parametrize("action", ["get_launch_command", "configure"])
+def test_recreating_properties_refuses_a_cached_world_that_overlaps_server_files(tmp_path, action):
+    from minecraft import lifecycle
+
+    config = {"working_dir": str(tmp_path), "server_executable": _make_fake_jar(tmp_path),
+              "level_name": "plugins", "settings": {"motd": "new"}}
+    result = getattr(lifecycle, action)(config)
+    assert not result["success"] and result["message"] == lifecycle.i18n.t("errors.properties_write_failed")
+    assert not (tmp_path / "server.properties").exists()
+
+
 def test_reset_server_follows_a_world_in_a_subfolder_and_escaped_names(tmp_path):
     """바닐라는 하위 경로 level-name을 받고, 값은 Java properties 이스케이프로 저장된다"""
     from minecraft import lifecycle

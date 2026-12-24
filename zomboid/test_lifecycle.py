@@ -1112,6 +1112,16 @@ B42_21_LINES = {
 }
 
 
+def test_ready_uses_server_output_after_loading_and_ignores_command_echoes():
+    import re
+    patterns = [re.compile(p) for p in _load_module_toml()["extensions"]["saba-core"]["ready_patterns"]]
+    for line in (B41_LINE, B42_21_LINES["info"], B42_21_LINES["listening"]):
+        assert any(p.search(line) for p in patterns), line
+    for line in (B42_21_LINES["console"].replace("ㅎㅇㅎㅇ", "SERVER STARTED"), B42_LINE,
+                 "LOG  : General      f:0 st:928,881> LOADING ASSETS: START"):
+        assert not any(p.search(line) for p in patterns), line
+
+
 @pytest.mark.parametrize("key, part", [
     ("info", ("f:0 st:116,999,001", "dim")),
     ("caller", ("f:0 st:116,947,061", "dim")),

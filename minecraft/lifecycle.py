@@ -21,10 +21,11 @@ import plugins
 import server_types
 from installer import ServerInstaller
 from java import JavaDetector, JavaDownloader, required_java
-from properties import InvalidPropertyCharacter, ServerPropertiesManager, _default_properties, ensure_eula
+from properties import (RESET_GROUPS, InvalidPropertyCharacter, ServerPropertiesManager, _default_properties,
+                        ensure_eula, world_paths)
 import daemon_rcon
 from daemon_rcon import (COMPACT_OBJECT_HEADERS, PathOutside, config_value, enforce_remote_access, graceful_stop, is_process_alive, java_heap,
-                         request_console, request_terminate, safe_join, safe_name, setting_default, setting_file_keys,
+                         request_console, request_terminate, safe_join, setting_default, setting_file_keys,
                          settings_from_file, settings_to_file, chat_reply, delete_paths, stop_command)
 
 
@@ -347,19 +348,6 @@ def validate(config):
     }
 
 
-def _write_initial_properties(mgr, config, changes=None):
-    """백업·초기화가 다룰 수 있는 월드만 새 설정에 기록한다."""
-    try:
-        props = {**_default_properties(config), **(changes or {})}
-        world = {"backup_source": "settings", "level_name": props.get("level-name")}
-        props["level-name"] = _world_paths(world, Path(mgr.path).parent)[0]
-    except PathOutside:
-        raise
-    except (OSError, ValueError):
-        return False
-    return mgr.write(props)
-
-
 def _enforce_rcon_policy(working_dir, config=None):
     """
     RCON은 관리형 시작을 끈 서버에서만 켠다 (실행 직전마다). 쓸 값은 module.toml `[remote_access]` (공용 remote_access_values).
@@ -370,7 +358,7 @@ def _enforce_rcon_policy(working_dir, config=None):
     """
     mgr = ServerPropertiesManager(working_dir)
     if not mgr.exists():
-        return _write_initial_properties(mgr, config)
+        return mgr.update({}, config)
     written = []
     enforce_remote_access(MODULE_DIR, config, mgr.read(), lambda changes: written.append(mgr.update(changes)))
     return all(written)
@@ -562,7 +550,7 @@ def configure(config):
         return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
     try:
-        success = mgr.update(props_changes) if mgr.exists() else _write_initial_properties(mgr, config, props_changes)
+        success = mgr.update(props_changes, config)
     except InvalidPropertyCharacter as e:
         return e.response()
     return {
@@ -687,27 +675,8 @@ def reset_properties(config):
     }
 
 
-# 서버 초기화가 지우는 것: 서버(바닐라·Bukkit 계열·모드 로더)가 서버 폴더에 만드는 월드 밖 항목
-# 초기화가 지우는 서버 생성 항목, 미리 보기에 보이는 묶음별 (이름은 locales `reset.items.<묶음>`). 월드는 level-name으로 따로 구한다
-_RESET_GROUPS = (
-    ("settings", ("server.properties",)),
-    ("lists", ("ops.json", "whitelist.json", "banned-players.json", "banned-ips.json")),
-    ("addons", ("plugins", "mods", "config", "permissions.yml", "commands.yml", "help.yml",
-                "bukkit.yml", "spigot.yml", "paper.yml", "purpur.yml", "wepif.yml")),
-    ("logs", ("logs", "crash-reports", "cache", "debug", "usercache.json", "version_history.json", ".console_history")),
-)
 # 초기화 범위와 그 범위가 지우는 묶음 (None이면 전부). 범위 없이 부르면 "all"
 _RESET_SCOPES = {"world": ("world",), "all": None}
-
-
-# 초기화가 지우지 않는 것: 서버를 띄우는 파일·폴더(.jar도)와 인스턴스 폴더의 데몬 파일
-_RESET_KEEP = {
-    "eula.txt", "user_jvm_args.txt", "run.bat", "run.sh",
-    "fabric-server-launcher.properties", "quilt-server-launcher.properties",
-    "java", "libraries", "versions", ".fabric", ".quilt",
-    "instance.json", "settings.json", "settings.json.tmp", "managed.pid", "run", "backups", "rcon.json", "rcon.json.tmp", "migration",
-}
-_NON_WORLD_ROOTS = _RESET_KEEP | {path.casefold() for _, paths in _RESET_GROUPS for path in paths}
 
 
 def _world_paths(config, working_path):
@@ -717,21 +686,7 @@ def _world_paths(config, working_path):
         properties = ServerPropertiesManager(working_path)
         if properties.exists() or config.get("backup_source") == "running":
             name = properties.read().get("level-name")
-    name = name or setting_default(MODULE_DIR, "level_name")
-    if not isinstance(name, str):
-        raise ValueError(i18n.t("errors.unsafe_world_name", name=str(name)))
-    parts = re.split(r"[\\/]", name)
-    first = parts[0].casefold()
-    if not all(safe_name(p) for p in parts) or first in _NON_WORLD_ROOTS or first.endswith(".jar"):
-        raise ValueError(i18n.t("errors.unsafe_world_name", name=name))
-    base = working_path.resolve()
-    world = "/".join(parts)
-    paths = [world, f"{world}_nether", f"{world}_the_end"]
-    for rel in paths:
-        path = base / rel
-        if path.resolve() != path or (path.exists() and not path.is_dir()):
-            raise ValueError(i18n.t("errors.unsafe_world_name", name=name))
-    return paths
+    return world_paths(name, working_path)
 
 
 def _reset_plan(config):
@@ -750,7 +705,7 @@ def _reset_plan(config):
     if not any((working_path / name).is_file() for name in ("server.properties", "eula.txt")):
         return {"success": False, "message": i18n.t("errors.not_a_server_folder", path=str(working_path))}
 
-    groups = [(name, list(paths)) for name, paths in _RESET_GROUPS]
+    groups = [(name, list(paths)) for name, paths in RESET_GROUPS]
     # 인스턴스 폴더에 서버를 두면 logs/는 데몬 로그와 같은 폴더다
     if (working_path / "instance.json").is_file():
         dict(groups)["logs"].remove("logs")
@@ -1284,11 +1239,12 @@ def install_server(config):
     jar_name = os.path.basename(config.get("server_executable") or "server.jar")
     settings = config.get("settings") or {}
     # 업데이트에도 인스턴스 설정이 온다. 기존 파일에는 요청이 명시한 initial_settings만 적용한다.
-    initial_settings = {}
+    initial_settings = dict(config.get("initial_settings") or {})
     if not ServerPropertiesManager(install_dir).exists():
-        file_keys = setting_file_keys(MODULE_DIR)
-        initial_settings = {k: v for k, v in settings.items() if k in file_keys and v is not None}
-    initial_settings.update(config.get("initial_settings") or {})
+        # 명시한 초기값은 설정 이름과 파일 키 어느 쪽으로 보내도 인스턴스 값보다 우선한다.
+        for key, file_key in setting_file_keys(MODULE_DIR).items():
+            if settings.get(key) is not None and file_key not in initial_settings:
+                initial_settings.setdefault(key, settings[key])
     # 서버 종류는 인스턴스 설정(`settings`)에서 — 데몬이 설치 때 넘긴다.
     # 없으면(GUI의 버전 설치) 폴더에 있는 서버의 종류를 따른다: Paper·Fabric을 바닐라로 덮지 않는다
     server_type = (settings.get("server_type") or config.get("server_type")

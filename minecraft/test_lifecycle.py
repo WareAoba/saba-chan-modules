@@ -736,8 +736,8 @@ def test_an_unhashed_launcher_must_arrive_whole_before_it_replaces_the_old_one(t
     assert result["success"], result
     assert jar.read_bytes() == good
 
-def test_new_install_writes_the_instance_settings_to_server_properties(tmp_path):
-    """새 설치는 인스턴스 설정(프리셋·옮긴 포트)을 server.properties에 쓰고, 사바쨩 설정은 쓰지 않는다."""
+
+def _install_vanilla(tmp_path, **config):
     import hashlib
     import io
     from minecraft import lifecycle
@@ -756,25 +756,36 @@ def test_new_install_writes_the_instance_settings_to_server_properties(tmp_path)
     details = {"has_server": True, "download_url": "https://example.invalid/server.jar", "sha1": hashlib.sha1(body).hexdigest()}
     with mock.patch.object(lifecycle.ServerInstaller, "get_version_details", return_value=details), \
             mock.patch("urllib.request.urlopen", return_value=Resp(body)):
-        result = lifecycle.install_server({"version": "1.21.1", "install_dir": str(tmp_path),
-                                           "settings": {"port": 25570, "difficulty": "hard", "pvp": False,
-                                                        "ram": "4G", "server_type": "vanilla"}})
+        return lifecycle.install_server({"version": "1.21.1", "install_dir": str(tmp_path), **config})
+
+
+def test_new_install_writes_the_instance_settings_to_server_properties(tmp_path):
+    """새 설치는 인스턴스 설정(프리셋·옮긴 포트)을 server.properties에 쓰고, 사바쨩 설정은 쓰지 않는다."""
+    result = _install_vanilla(tmp_path, settings={"port": 25570, "difficulty": "hard", "pvp": False,
+                                                 "ram": "4G", "server_type": "vanilla", "level_name": "plugins"},
+                              initial_settings={"level-name": r"saves\island"})
     assert result["success"], result
     assert "eula=true" in (tmp_path / "eula.txt").read_text().splitlines()
 
     props = (tmp_path / "server.properties").read_text(encoding="utf-8")
     assert "server-port=25570" in props and "difficulty=hard" in props and "pvp=false" in props
+    assert "level-name=saves/island" in props.splitlines()
     assert "ram" not in props and "server_type" not in props
 
     # 업데이트 시에도 데몬은 인스턴스 설정을 보낸다. 사용자가 바꾼 게임 파일이 우선이다.
     existing = b"# kept\r\nserver-port=25580\r\nlevel-name=existing\r\n"
     (tmp_path / "server.properties").write_bytes(existing)
-    with mock.patch.object(lifecycle.ServerInstaller, "get_version_details", return_value=details), \
-            mock.patch("urllib.request.urlopen", return_value=Resp(body)):
-        updated = lifecycle.install_server({"version": "1.21.1", "install_dir": str(tmp_path),
-                                            "settings": {"port": 25570, "level_name": "old", "server_type": "vanilla"}})
+    updated = _install_vanilla(tmp_path, settings={"port": 25570, "level_name": "plugins", "server_type": "vanilla"})
     assert updated["success"], updated
     assert (tmp_path / "server.properties").read_bytes() == existing
+
+
+@pytest.mark.parametrize("config", [{"settings": {"level_name": "plugins"}},
+                                    {"settings": {"level_name": "world"}, "initial_settings": {"level-name": "mods/data"}}])
+def test_install_rejects_a_world_that_overlaps_server_files(tmp_path, config):
+    result = _install_vanilla(tmp_path, **config)
+    assert not result["success"] and result["error_code"] == "settings_write_failed"
+    assert not (tmp_path / "server.properties").exists()
 
 
 def test_java_download_failure_is_reported_in_the_user_language(tmp_path, monkeypatch):
@@ -1353,6 +1364,25 @@ def test_recreating_properties_refuses_a_cached_world_that_overlaps_server_files
     result = getattr(lifecycle, action)(config)
     assert not result["success"] and result["message"] == lifecycle.i18n.t("errors.properties_write_failed")
     assert not (tmp_path / "server.properties").exists()
+
+
+def test_configure_checks_only_the_new_world_and_keeps_the_old_file_on_failure(tmp_path):
+    from minecraft import lifecycle
+
+    config = {"working_dir": str(tmp_path), "level_name": "plugins"}
+    path = tmp_path / "server.properties"
+    path.write_bytes(b"level-name=plugins\r\nmotd=old\r\n")
+    assert lifecycle.configure({**config, "settings": {"motd": "new"}})["success"]
+    before = b"level-name=plugins\r\nmotd=new\r\n"
+    assert path.read_bytes() == before
+    result = lifecycle.configure({**config, "settings": {"level_name": "backups", "motd": "lost"}})
+    assert not result["success"] and result["message"] == lifecycle.i18n.t("errors.properties_write_failed")
+    assert path.read_bytes() == before
+
+    assert lifecycle.configure({**config, "settings": {"level_name": r"saves\island"}})["success"]
+    assert lifecycle.ServerPropertiesManager(tmp_path).read()["level-name"] == "saves/island"
+    assert lifecycle.backup_paths(config)["paths"][0] == str(tmp_path / "saves" / "island")
+    assert lifecycle.reset_preview(config)["scopes"][0]["items"][0]["paths"][0] == "saves/island"
 
 
 def test_reset_server_follows_a_world_in_a_subfolder_and_escaped_names(tmp_path):

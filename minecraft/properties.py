@@ -23,12 +23,19 @@ def ensure_eula(working_dir):
         if not os.path.exists(path):
             atomic_write(path, b"# Minecraft EULA: https://aka.ms/MinecraftEULA\neula=true\n")
             return True
-        # Java Properties는 첫 키 앞의 BOM도 키에 포함한다. 주석 앞의 BOM은 그대로 둔다.
+        # Java Properties는 첫 키 앞의 BOM도 키에 포함한다. 주석 앞의 UTF-8 BOM은 그대로 둔다.
         with open(path, "rb") as f:
-            has_bom = f.read(len(codecs.BOM_UTF8)) == codecs.BOM_UTF8
-            bom_key = has_bom and f.readline().partition(b"=")[0].strip() == b"eula"
-        if bom_key or read_key_values(path, comments=("#", "!")).get("eula", "").lstrip().lower() != "true":
-            update_key_values(path, {"eula": "true"}, comments=("#", "!"), write_encoding="utf-8" if bom_key else None)
+            prefix = f.read(len(codecs.BOM_UTF8))
+            bom_key = prefix == codecs.BOM_UTF8 and f.readline().partition(b"=")[0].strip() == b"eula"
+        options = {}
+        if prefix.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+            # Windows PowerShell이 쓴 UTF-16 파일에 다른 인코딩의 줄을 덧붙이지 않는다.
+            options = {"encodings": ("utf-16",), "write_encoding": "utf-8"}
+        elif bom_key:
+            options = {"write_encoding": "utf-8"}
+        elif read_key_values(path, comments=("#", "!")).get("eula", "").lstrip().lower() == "true":
+            return True
+        update_key_values(path, {"eula": "true"}, comments=("#", "!"), **options)
         return True
     except (OSError, UnicodeError):
         return False

@@ -297,6 +297,16 @@ def test_java_can_read_eula_on_first_line_of_bom_file(tmp_path, value):
     assert path.read_bytes() == b"eula=true\r\n# local\r\n"
 
 
+def test_windows_powershell_eula_preserves_comments_in_one_encoding(tmp_path):
+    from minecraft.lifecycle import get_launch_command
+
+    config = {"server_executable": _make_fake_jar(tmp_path), "working_dir": str(tmp_path)}
+    path = tmp_path / "eula.txt"
+    path.write_bytes("# 이전 설정\r\neula=false\r\n".encode("utf-16"))
+    assert get_launch_command(config)["success"]
+    assert path.read_bytes() == "# 이전 설정\r\neula=true\r\n".encode("utf-8")
+
+
 def test_eula_write_failure_stops_launch(tmp_path):
     from minecraft.lifecycle import get_launch_command
 

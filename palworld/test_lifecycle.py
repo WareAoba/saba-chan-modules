@@ -410,9 +410,9 @@ def test_deny_technology_list_is_written_as_a_quoted_list(tmp_path):
     """Palworld wants DenyTechnologyList=("PALBOX","RepairBench"), not one string"""
     from palworld import lifecycle
     written = {}
-    with mock.patch.object(lifecycle, "_parse_option_settings", return_value={}), \
-         mock.patch.object(lifecycle, "_write_option_settings", side_effect=lambda path, props: written.update(props) or True):
-        lifecycle.configure({"working_dir": str(tmp_path), "settings": {"deny_technology_list": "PALBOX, RepairBench"}})
+    with mock.patch.object(lifecycle, "_write_option_settings", side_effect=lambda path, props: written.update(props) or True):
+        result = lifecycle.configure({"working_dir": str(tmp_path), "settings": {"deny_technology_list": "PALBOX, RepairBench"}})
+    assert result["success"]
     assert written["DenyTechnologyList"] == '("PALBOX","RepairBench")'
     assert lifecycle._to_ini_list("", '"') == ""
     assert lifecycle._to_ini_list('("A")', '"') == '("A")'
@@ -701,8 +701,7 @@ def test_first_install_fails_when_the_chosen_settings_cannot_be_written(tmp_path
 @pytest.mark.parametrize("failure", [False, OSError("쓰기 거부")])
 def test_configure_reports_the_settings_write_failure_code(tmp_path, failure):
     from palworld import lifecycle
-    with mock.patch.object(lifecycle, "_parse_option_settings", return_value={}), \
-         mock.patch.object(lifecycle, "_write_option_settings", side_effect=failure if isinstance(failure, Exception) else None, return_value=failure):
+    with mock.patch.object(lifecycle, "_write_option_settings", side_effect=failure if isinstance(failure, Exception) else None, return_value=failure):
         result = lifecycle.configure({"working_dir": str(tmp_path), "settings": {"server_name": "Pal"}})
     assert result["success"] is False
     assert result["error_code"] == "settings_write_failed"
@@ -1127,6 +1126,89 @@ def test_a_broken_option_line_is_not_replaced_with_defaults(tmp_path):
     with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": True}):
         assert lifecycle.install_server({"install_dir": str(tmp_path)})["error_code"] == "settings_unreadable"
     assert open(ini, encoding="utf-8").read() == _BROKEN_OPTION_LINE
+
+
+@pytest.mark.parametrize("empty_file", [False, True])
+def test_first_launch_prepares_the_ini_with_the_instance_ports_and_rest_access(tmp_path, empty_file):
+    from pathlib import Path
+    from palworld import lifecycle
+
+    exe = tmp_path / "PalServer.exe"
+    exe.touch()
+    config = {"working_dir": str(tmp_path), "server_executable": str(exe), "port": 8300,
+              "rest_port": 8301, "admin_password": "test-pw"}
+    ini = Path(lifecycle._get_settings_ini_path(config))
+    if empty_file:
+        ini.parent.mkdir(parents=True)
+        ini.touch()
+    assert lifecycle.get_launch_command({**config, "preview": True})["success"]
+    if empty_file:
+        assert ini.read_bytes() == b""
+    else:
+        assert not ini.parent.exists()
+
+    launch = lifecycle.get_launch_command(config)
+    assert launch["success"] and ini.is_file()
+    assert launch["rest_credentials"] == {"rest_password": "test-pw"}
+    props = lifecycle._parse_option_settings(ini)
+    assert (props["PublicPort"], props["RESTAPIPort"], props["AdminPassword"]) == ("8300", "8301", "test-pw")
+    assert (props["RESTAPIEnabled"], props["RCONEnabled"]) == ("True", "False")
+    assert props["ServerName"] == _load_default_ini_props()["ServerName"]
+
+
+@pytest.mark.parametrize("first_action", ["configure", "launch"])
+def test_initial_settings_keep_instance_access_before_a_partial_save(tmp_path, first_action):
+    from palworld import lifecycle
+
+    config = {"working_dir": str(tmp_path), "server_executable": __file__, "port": 8300,
+              "module_settings": {"rest_port": 8301, "server_password": "join-me", "admin_password": "admin-test"}}
+    if first_action == "configure":
+        assert lifecycle.configure({**config, "settings": {"server_name": "friends"}})["success"]
+    else:
+        assert lifecycle.get_launch_command(config)["success"]
+    props = lifecycle._parse_option_settings(lifecycle._get_settings_ini_path(config))
+    assert (props["PublicPort"], props["RESTAPIPort"]) == ("8300", "8301")
+    assert (props["ServerPassword"], props["AdminPassword"]) == ("join-me", "admin-test")
+    if first_action == "configure":
+        assert props["ServerName"] == "friends"
+
+
+def test_reading_the_game_template_before_first_launch_keeps_instance_ports(tmp_path):
+    from palworld import lifecycle
+
+    template = tmp_path / "DefaultPalWorldSettings.ini"
+    template.write_text(f"{lifecycle._SECTION}\nOptionSettings=(PublicPort=8211,RESTAPIPort=8212)\n")
+    config = {"working_dir": str(tmp_path), "port": 8300, "rest_port": 8301}
+    settings = lifecycle.import_settings(config)["settings"]
+    assert (settings["port"], settings["rest_port"]) == (8300, 8301)
+    assert not os.path.exists(lifecycle._get_settings_ini_path(config))
+
+
+def test_launch_does_not_replace_a_pending_ini_recovery_with_defaults(tmp_path):
+    from pathlib import Path
+    from palworld import lifecycle
+
+    config = {"working_dir": str(tmp_path), "server_executable": __file__}
+    ini = Path(lifecycle._get_settings_ini_path(config))
+    ini.parent.mkdir(parents=True)
+    backup = ini.with_suffix(".ini.saba-bak")
+    original = f'{lifecycle._SECTION}\nOptionSettings=(ServerName="preserve")\n'.encode()
+    backup.write_bytes(original)
+    for read in (lifecycle.read_properties, lifecycle.get_credentials):
+        result = read(config)
+        assert not result["success"] and result["error_code"] == "settings_unreadable"
+    result = lifecycle.get_launch_command(config)
+    assert not result["success"] and result["error_code"] == "settings_unreadable"
+    assert not ini.exists() and backup.read_bytes() == original
+
+
+def test_first_launch_requires_a_writable_ini(tmp_path):
+    from palworld import lifecycle
+
+    with mock.patch.object(lifecycle, "_write_option_settings", return_value=False):
+        result = lifecycle.get_launch_command({"server_executable": __file__, "working_dir": str(tmp_path)})
+    assert not result["success"] and result["message"] == lifecycle.i18n.t("errors.rest_policy_write_failed")
+    assert not os.path.exists(lifecycle._get_settings_ini_path({"working_dir": str(tmp_path)}))
 
 
 def test_an_ini_with_only_the_section_header_is_still_filled_with_defaults(tmp_path):

@@ -236,6 +236,17 @@ def _launch_args(config):
     return args
 
 
+def _install_xna(folder):
+    xna, missing = load_extension(i18n, "xna")
+    if missing:
+        return missing
+    try:
+        xna.install(folder)
+    except xna.XnaError as e:
+        return {"success": False, "error_code": "xna_install_failed",
+                "message": i18n.t("errors.xna_install_failed", error=str(e))}
+
+
 def get_launch_command(config):
     """`TerrariaServer -config serverconfig.txt`.
     월드를 고르는 대화형 질문이 뜨지 않게, 그리고 월드가 공용 Documents 폴더로 가지 않게
@@ -254,6 +265,11 @@ def get_launch_command(config):
         return {"success": False, "message": str(e)}
 
     if not config.get("preview"):
+        if _is_windows():
+            # 이전 버전으로 설치한 서버에는 XNA가 불러오는 DirectX 파일이 없다.
+            failure = _install_xna(working_dir)
+            if failure:
+                return failure
         updates = {
             "world": world_file,
             "worldpath": world_dir,
@@ -564,15 +580,10 @@ def install_server(config):
             pass
 
     if _is_windows():
-        xna, missing = load_extension(i18n, "xna")
-        if missing:
-            return missing
         progress(90, i18n.t("messages.installing_xna"))
-        try:
-            xna.install(install_dir)
-        except xna.XnaError as e:
-            return {"success": False, "error_code": "xna_install_failed",
-                    "message": i18n.t("errors.xna_install_failed", error=str(e))}
+        failure = _install_xna(install_dir)
+        if failure:
+            return failure
 
     updates = {} if existing_config else _file_updates(config.get("settings"))
     if updates:

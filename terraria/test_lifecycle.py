@@ -658,6 +658,29 @@ def test_validate_reports_missing_xna(lc, tmp_path, monkeypatch, xna_ext):
     assert "xna_framework_missing" not in [i["code"] for i in lc.validate(_config(server))["issues"]]
 
 
+def test_windows_launch_completes_legacy_xna_only_on_real_start(lc, tmp_path, monkeypatch, xna_ext):
+    server = _server(tmp_path, lc)
+    monkeypatch.setattr(lc, "_is_windows", lambda: True)
+    xna_ext["present"] = True
+    assert not lc.validate(_config(server))["issues"]
+    assert lc.get_launch_command(_config(server, preview=True))["success"]
+    assert not xna_ext["installed"]
+    assert lc.get_launch_command(_config(server))["success"]
+    assert xna_ext["installed"] == [str(server)]
+
+
+def test_windows_runtime_failure_leaves_config_untouched(lc, tmp_path, monkeypatch, xna_ext):
+    server = _server(tmp_path, lc)
+    monkeypatch.setattr(lc, "_is_windows", lambda: True)
+    config = server / "serverconfig.txt"
+    config.write_bytes(b"worldname=Keep\r\n")
+    xna_ext["fail"] = "bad checksum"
+    result = lc.get_launch_command(_config(server))
+    assert result["success"] is False and result["error_code"] == "xna_install_failed"
+    assert "bad checksum" in result["message"]
+    assert config.read_bytes() == b"worldname=Keep\r\n"
+
+
 def test_validate_reports_a_missing_xna_extension(lc, tmp_path, monkeypatch):
     _no_xna_ext(monkeypatch)
     monkeypatch.setattr(lc, "_is_windows", lambda: True)

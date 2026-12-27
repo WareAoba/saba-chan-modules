@@ -12,7 +12,7 @@ icon = "icon.png"
 log_pattern = '^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )(?P<level>INFO|WARN|ERROR|DEBUG|FATAL)\]'
 
 [module.dependencies]
-saba-core = ">=0.1.14-rc.2"
+saba-core = ">=0.1.14-rc.3"
 
 [permissions]
 network = true          # 서버 파일 내려받기, 포트 확인
@@ -78,6 +78,8 @@ install_subdir = "server"
 [status]
 # 켜진 서버의 접속자 수 (데몬이 1분마다 부른다)
 players = "player_count"
+players_command = "list"
+player_name_pattern = '(?P<name>[A-Za-z0-9_.\-]{1,16})'
 
 [detection]
 # cmd_patterns: java.exe 프로세스의 커맨드라인에서 Minecraft 서버를 식별하는 패턴
@@ -93,6 +95,7 @@ crash_artifacts = ["crash-reports/*.txt", "hs_err_pid*.log"]
 
 # 데몬이 읽는 선언 (예약 이름 saba-core, 계약 06 §4)
 [extensions.saba-core]
+version_pattern = '^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )INFO\](?: \[[^\]]*\])?: Starting minecraft server version (?P<version>\S+)'
 # 돌아가는 CPU (saba-chan 0.1.12 architectures). 자바 서버라 JVM이 있는 두 CPU 모두.
 # aarch64는 Oracle A1(Ubuntu 24.04)에서 만들기·시작·명령·정지를 실측 (2026-10-29)
 architectures = ["x86_64", "aarch64"]
@@ -308,6 +311,83 @@ type = "boolean"
 label = "Enable Status"
 description = "Show server in multiplayer server list"
 default = true
+group = "network"
+
+[[settings.fields]]
+name = "enable_legacy_status"
+versions = ">=26.4"
+restart_required = true
+file_key = "enable-legacy-status"
+type = "boolean"
+label = "Legacy status queries"
+description = "Allow clients from before 1.7 to query the status and ping the server."
+default = true
+visible_when = { field = "enable_status", equals = true }
+group = "network"
+
+[[settings.fields]]
+name = "status_contact_details"
+versions = ">=26.4"
+restart_required = true
+file_key = "status-contact-details"
+type = "text"
+label = "Public contact details"
+description = "Shown in the server status response. Enter only information you want to make public."
+default = ""
+visible_when = { field = "enable_status", equals = true }
+group = "network"
+
+[[settings.fields]]
+name = "allowed_connection_ids"
+versions = ">=26.4"
+restart_required = true
+file_key = "allowed-connection-ids"
+type = "text"
+label = "Allowed connection IDs"
+description = "Separate IDs with commas. If set, both status requests and logins require a matching ID."
+default = ""
+group = "network"
+
+[[settings.fields]]
+name = "key_rotation_period_seconds"
+versions = ">=26.4"
+restart_required = true
+file_key = "key-rotation-period-seconds"
+type = "number"
+label = "Key rotation interval (seconds)"
+description = "Minimum time before keys for new connections are renewed. A value of 0 uses a new key per connection."
+default = 60
+min = 0
+max = 2147483647
+step = 1
+group = "network"
+
+[[settings.fields]]
+name = "chat_spam_threshold_seconds"
+versions = ">=26.2"
+restart_required = true
+file_key = "chat-spam-threshold-seconds"
+type = "number"
+label = "Chat spam threshold (seconds)"
+description = "Disconnect players who reach this chat spam threshold. Set to 0 to disable the limit."
+default = 10
+min = 0
+max = 2147483647
+step = 1
+group = "network"
+
+[[settings.fields]]
+name = "command_spam_threshold_seconds"
+versions = ">=26.2"
+restart_required = true
+file_key = "command-spam-threshold-seconds"
+type = "number"
+label = "Command spam threshold (seconds)"
+description = "Disconnect players who reach this command spam threshold. Set to 0 to disable the limit."
+default = 10
+min = 0
+max = 2147483647
+step = 1
 group = "network"
 
 [[settings.fields]]
@@ -619,6 +699,7 @@ default = true
 name = "debug"
 restart_required = true
 file_key = "debug"
+visible_when = { field = "server_type", in = ["paper", "folia", "purpur", "pufferfish", "spigot", "craftbukkit"] }
 type = "boolean"
 label = "Debug"
 description = "Extra debug logging from the server"
@@ -926,21 +1007,34 @@ default = false
 
 # ─── Commands (displayed in GUI command palette) ──────────────
 
+[patterns]
+profile_time = '[\d.,]+ second\(s\) and \d+ tick\(s\) \([\d.,]+ tick\(s\) per second\)'
+command_log = '''(?:\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )[A-Z]+\](?: \[[^\]]*\])?: )?(?:System chat: )?'''
+
 [commands]
 # 서버에 설치된 플러그인·모드 명령은 lifecycle instance_commands()가 준다 (plugins.py, plugin_catalog/)
 hook = true
-# 콘솔 답이 이 모양이면 디스코드 답이 실패로 알린다 (reason이 이유). 문구는 server jar en_us.json
-# argument.entity.notfound.player·argument.entity.notfound.entity·command.unknown.command·command.unknown.argument·argument.item.id.invalid
-# 로그 머리 바로 뒤에 온 줄만 (공지 `[Server] …`·채팅 `<이름> …` 본문의 같은 문구는 실패가 아니다)
+watch_paths = ["plugins", "mods", "config/paper-global.yml"]
+# 전용 서버 en_us.json과 26.4.1 실측. RCON은 로그 머리가 없다. 공지와 채팅 본문은 제외한다.
 failure_patterns = [
-    '(?m)^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )[A-Z]+\](?: \[[^\]]*\])?: (?:System chat: )?(?P<reason>No player was found)',
-    # tp·teleport의 대상이 없을 때 (argument.entity.notfound.entity, 클라우드 실측 26.1·26.3 전 종류)
-    '(?m)^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )[A-Z]+\](?: \[[^\]]*\])?: (?:System chat: )?(?P<reason>No entity was found)',
-    '(?m)^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )[A-Z]+\](?: \[[^\]]*\])?: (?:System chat: )?(?P<reason>Unknown or incomplete command)',
-    '(?m)^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )[A-Z]+\](?: \[[^\]]*\])?: (?:System chat: )?(?P<reason>Incorrect argument for command)',
-    '''(?m)^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )[A-Z]+\](?: \[[^\]]*\])?: (?:System chat: )?(?P<reason>Unknown item '[^']*')''',
+    '''(?m)^{command_log}(?P<reason>Only one (?:entity|player) is allowed, but the provided selector allows more than one|No matches for selector '[^'\r\n]+' of type '[^'\r\n]+'|Must specify at least one player to transfer|[^<\r\n]+ cannot be spectated|Test (?:structure )?\S+ could not be found|(?:Block|Entity) .+ has no loot table|Entity can't hold any items|No tests (?:found|to run)|Found no test instances|Could not find any tests to (?:clear|reset)|Test instance block entity could not be found(?: for test at .+)?)\r?$''',
+    '''(?m)^{command_log}(?P<reason>Unknown (?:function|data pack) '[^'\r\n]+'|That position is not loaded|Could not set the block|Test failed|Entity [^<\r\n]+ has no profile|Failed to dump JFR recording: Not currently profiling|The target block is not a block entity|Unable to modify player data|Failed to create debug report|Reload failed[^\r\n]*|Unable to step the game - the game must be frozen first)\r?$''',
+    '(?m)^{command_log}(?P<reason>No (?:player|entity) was found|That player does not exist|(?:A player|An entity) is required to run this command here|Invalid IP address or unknown player|Invalid position for teleport|Unable to save the game \(is there enough disk space\?\)|Unknown command or insufficient permissions|An unexpected error occurred while trying to execute that command)\r?$',
+    '''(?m)^{command_log}(?P<reason>Unknown or incomplete command|Incorrect argument for command|Unknown (?:item|block type|game mode|ID) '[^'\r\n]*'|Expected (?:integer|float|double|bool|value|a coordinate)|Invalid (?:integer|float|double|unit|ID|UUID|name or UUID)|Can't give more than \d+ of [^\r\n]+|Can't find element '[^'\r\n]+')''',
     # Spigot(spigot.yml messages.unknown-command)·CraftBukkit의 모르는 명령 답 (실측 26.1·26.3)
-    '(?m)^\[\d{2}:\d{2}:\d{2}(?:\] \[[^\]]*/| )[A-Z]+\](?: \[[^\]]*\])?: (?:System chat: )?(?P<reason>Unknown command)\. Type "/?help" for help\.',
+    '(?m)^{command_log}(?P<reason>Unknown command)\. Type "/?help" for help\.',
+    '''(?m)^{command_log}(?P<reason>No bossbar exists with the ID '[^'\r\n]+'|A bossbar already exists with the ID '[^'\r\n]+'|(?:An objective|A team) already exists by that name|Invalid IP address|Invalid position for summon|Chunk at [^\r\n]+ is not marked for force loading|Too many (?:blocks|chunks) in the specified (?:area|volume) \([^\r\n]+\)|Invalid maxHeight '[^'\r\n]+'[^\r\n]*|World border cannot be (?:bigger|smaller|further out) than [^\r\n]+)\r?$''',
+    '''(?m)^{command_log}(?P<reason>Could not find a (?:biome|structure|point of interest) of type "[^"\r\n]+" (?:nearby|within a reasonable distance)|There is no (?:feature|structure|template pool|template) with (?:type|ID) "[^"\r\n]+"|Failed to (?:place (?:feature|structure|template)|generate jigsaw)|Could not spread \d+ (?:entity/entities|team\(s\)) around [^\r\n]+|Can only set the world spawn for the Overworld)\r?$''',
+    '''(?m)^{command_log}(?P<reason>(?:Entity [^\r\n]+ has no attribute|Attribute [^\r\n]+ for entity [^\r\n]+ has no modifier) [^\r\n]+|Modifier [^\r\n]+ is already present on attribute [^\r\n]+|[\w .-]+ (?:is not a valid entity for this command|cannot support that enchantment|is not holding any item|couldn't start riding [^\r\n]+)|\d+ is higher than the maximum level of \d+ supported by that enchantment|Cannot set experience points above the maximum points for the player's current level)\r?$''',
+    '''(?m)^{command_log}(?P<reason>No targets accepted items?(?: [^\r\n]+)? into (?:the specified slots|slot [^\r\n]+)|Unable to apply (?:this effect|\d+ effect\(s\)) \([^\r\n]+\)|No effects were provided|Target either already has the tag or has too many tags|You must be on a team to message your team|Enable only works on trigger-objectives|You can only trigger objectives that are 'trigger' type|You cannot trigger this objective yet)\r?$''',
+    '''(?m)^{command_log}(?P<reason>Unable to summon entity(?: due to duplicate UUIDs)?|Monsters cannot be summoned in Peaceful difficulty|No living entities were found to swing|Players can't be ridden|Can't mount entity (?:on itself or any of its passengers|in different dimension)|Cannot spectate yourself|The particle was not visible for anybody|The sound is too far away to be heard|Failed to resolve profile for (?:ID|name) [^\r\n]+)\r?$''',
+    '''(?m)^{command_log}(?P<reason>Pack '[^'\r\n]+' cannot be (?:enabled|disabled), [^\r\n]+|Can't (?:get [^\r\n]+; (?:only numeric tags are allowed|tag doesn't exist|none is set)|schedule (?:a macro|for current tick)|trace from inside of function|find any functions for name [^\r\n]+)|Failed to (?:start JFR profiling|trace function|instantiate function [^\r\n]+)|\d+ required test\(s\) failed :\()\r?$''',
+]
+unchanged_patterns = [
+    '''(?m)^{command_log}(?P<reason>The (?:tick|performance) profiler (?:hasn't started|is already started)|[\w .-]+ is already riding [\w .-]+|No schedules with ID [\w:./-]+|[\w .-]+ is not riding any vehicle|No tick (?:sprint|step) in progress|No chunks were (?:marked for force loading|removed from force loading))\r?$''',
+    '(?m)^{command_log}(?P<reason>Nothing changed\. [^\r\n]+|(?:Saving|Whitelist) is already turned (?:off|on)|Automatic saving is already (?:enabled|disabled)|Player is (?:already|not) whitelisted|Game rule \S+ is already set to \S+|The difficulty did not change[^\r\n]+|Clock \S+ is already [^\r\n]+)\r?$',
+    '''(?m)^{command_log}(?P<reason>No blocks were (?:filled|cloned)|No biome entries were changed|No (?:new recipes were learned|recipes could be forgotten)|Pack '[^'\r\n]+' is (?:not|already) enabled!|Couldn't (?:grant|revoke) [^\r\n]+ as they (?:already|don't) have (?:it|them))\r?$''',
+    '''(?m)^{command_log}(?P<reason>Target has no effects to remove|[\w .-]+ (?:doesn't|don't) have the requested effect(?:\(s\))?|Player (?:already has the specified post effect|does not have (?:any post effects to remove|the specified post effect))|Target does not have this tag)\r?$''',
 ]
 
 [[commands.fields]]
@@ -950,8 +1044,9 @@ label = "Announce"
 description = "Send a message to all players"
 method = "console"
 console_template = "say {message}"
+reply_pattern = '(?m)^{command_log}(?:\[Not Secure\] )?\[Server\] [^\r\n]+\r?$'
 inputs = [
-    { name = "message", type = "text", label = "Message", required = true, placeholder = "Enter message to send" }
+    { name = "message", type = "text", syntax = "rest", label = "Message", required = true, placeholder = "Enter message to send" }
 ]
 
 [[commands.fields]]
@@ -961,30 +1056,35 @@ label = "Give Item"
 description = "Give an item to a player"
 method = "console"
 console_template = "give {player} {item} {amount}"
+reply_pattern = '(?m)^{command_log}Gave \d+ .+ to .+\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player nickname" },
     { name = "item", type = "text", label = "Item ID", required = true, placeholder = "e.g. diamond, iron_ore" },
-    { name = "amount", type = "number", label = "Amount", required = true, default = 1, min = 1, max = 64 }
+    { name = "amount", type = "integer", label = "Amount", required = false, default = 1, min = 1, max = 2147483647 }
 ]
 
 [[commands.fields]]
 name = "save-all"
+disabled_when = { field = "server_type", equals = "folia" }
 risk = "safe"
 label = "Save World"
 description = "Save the game world"
 method = "console"
 console_template = "save-all"
+reply_pattern = '(?m)^{command_log}Saved the game\r?$'
 inputs = []
 
 # 백업이 켜진 서버에서 쓰는 저장: 월드를 디스크에 다 쓴 뒤 "Saved the game"을 찍는다 ([backup] save_command).
 # 실측(클라우드 Linux): 1.20.4는 답 뒤 2~3초 지나 그 줄이 나온다. Folia에는 save-all이 없다. 원격에서는 부르지 않는다
 [[commands.fields]]
 name = "save-flush"
+disabled_when = { field = "server_type", equals = "folia" }
 risk = "safe"
 label = "Save World to Disk"
 description = "Save the game world and wait until every chunk is written to disk"
 method = "console"
 console_template = "save-all flush"
+reply_pattern = '(?m)^{command_log}Saved the game\r?$'
 inputs = []
 remote = false
 
@@ -996,6 +1096,7 @@ label = "Pause Autosave"
 description = "Stop the server from saving the world automatically"
 method = "console"
 console_template = "save-off"
+reply_pattern = '(?m)^{command_log}Automatic saving is now disabled\r?$'
 inputs = []
 remote = false
 
@@ -1006,6 +1107,7 @@ label = "Resume Autosave"
 description = "Let the server save the world automatically again"
 method = "console"
 console_template = "save-on"
+reply_pattern = '(?m)^{command_log}Automatic saving is now enabled\r?$'
 inputs = []
 remote = false
 
@@ -1015,8 +1117,11 @@ risk = "safe"
 label = "Player List"
 description = "View list of connected players"
 method = "console"
-console_template = "list"
-inputs = []
+console_template = "list {format}"
+reply_pattern = '(?m)^{command_log}There are (?P<online>\d+) of a max of (?P<capacity>\d+) players online: ?(?P<names>[^\r\n]*)\r?$'
+inputs = [
+    { name = "format", type = "select", label = "Format", required = false, options = ["uuids"] }
+]
 # 디스코드·챗봇의 접속자 목록은 데몬 `players`([status] players)가 한다
 remote = false
 
@@ -1025,11 +1130,12 @@ name = "weather"
 risk = "safe"
 label = "Change Weather"
 description = "Change the server weather"
-method = "console"
-console_template = "weather {type} {duration}"
+console_heads = ["weather"]
+method = "module"
+reply_pattern = '(?m)^{command_log}Set the weather to (?:clear|rain|rain and thunder|thunder)\r?$'
 inputs = [
     { name = "type", type = "select", label = "Weather", required = true, options = ["clear", "rain", "thunder"] },
-    { name = "duration", type = "number", label = "Duration (seconds)", required = true, default = 1000, min = 1, max = 1000000 }
+    { name = "duration", type = "text", label = "Duration (seconds)", required = false, placeholder = "60, 60s, 1200t, 1d", pattern = '[0-9]{1,9}(?:\.[0-9]{1,6})?[std]?' }
 ]
 
 [[commands.fields]]
@@ -1039,8 +1145,9 @@ label = "Change Difficulty"
 description = "Change the game difficulty"
 method = "console"
 console_template = "difficulty {level}"
+reply_pattern = '(?m)^{command_log}The difficulty (?:is|has been set to) (?P<level>\w+)\r?$'
 inputs = [
-    { name = "level", type = "select", label = "Difficulty", required = true, options = ["peaceful", "easy", "normal", "hard"] }
+    { name = "level", type = "select", label = "Difficulty", required = false, options = ["peaceful", "easy", "normal", "hard"] }
 ]
 
 [[commands.fields]]
@@ -1050,6 +1157,7 @@ label = "Change Game Mode"
 description = "Change a player's game mode"
 method = "console"
 console_template = "gamemode {mode} {player}"
+reply_pattern = '''(?m)^{command_log}Set .+'s game mode to .+\r?$'''
 inputs = [
     { name = "mode", type = "select", label = "Game Mode", required = true, options = ["survival", "creative", "adventure", "spectator"] },
     # 콘솔은 실행 주체가 플레이어가 아니라 대상을 꼭 줘야 한다 (minecraft.wiki Commands/gamemode)
@@ -1063,8 +1171,9 @@ label = "Set Time"
 description = "Change the time of day"
 method = "console"
 console_template = "time set {value}"
+reply_pattern = '(?m)^{command_log}(?:Set the time to \d+|Set \S+ to (?:\d+ tick\(s\)|time marker \S+))\r?$'
 inputs = [
-    { name = "value", type = "select", label = "Time", required = true, options = ["day", "noon", "night", "midnight", "0", "6000", "12000", "18000"] }
+    { name = "value", type = "text", label = "Time", required = true, placeholder = "day, noon, night, midnight, 6000, 60s", pattern = '(?:[0-9]+(?:\.[0-9]+)?[std]?|[a-z_][a-z0-9_./:-]*)' }
 ]
 
 [[commands.fields]]
@@ -1074,7 +1183,9 @@ label = "Game Rule"
 description = "Set a game rule, or print its current value to the server console when the value is empty"
 # 규칙 이름은 1.21.11(스냅숏 25w44a)부터 snake_case로 바뀌었다 (minecraft.net 25w44a). lifecycle.command()가
 # 옛·새 이름을 서버 버전에 맞춰 바꿔 보내고 서버 답을 돌려준다 (_GAMERULE_RENAMED)
+console_heads = ["gamerule"]
 method = "module"
+reply_pattern = '(?m)^{command_log}(?:Game rule|Gamerule) (?P<rule>[\w:.\/-]+) is (?:currently|now) set to:? (?P<value>(?:true|false|-?\d+))\r?$'
 inputs = [
     { name = "rule", type = "text", label = "Rule", required = true, placeholder = "e.g. keep_inventory or keepInventory (matched to the server version)" },
     { name = "value", type = "text", label = "Value", required = false, placeholder = "true, false or a number. Empty prints the current value to the console" }
@@ -1087,9 +1198,10 @@ label = "Teleport"
 description = "Teleport a player"
 method = "console"
 console_template = "tp {player} {target}"
+reply_pattern = '(?m)^{command_log}Teleported .+ to .+\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player", required = true, placeholder = "Player to teleport" },
-    { name = "target", type = "text", label = "Destination", required = true, placeholder = "Target player or coordinates (x y z)" }
+    { name = "target", type = "text", syntax = "rest", label = "Destination", required = true, placeholder = "Target player or coordinates (x y z)" }
 ]
 
 [[commands.fields]]
@@ -1099,9 +1211,10 @@ label = "Kick Player"
 description = "Kick a player from the server"
 method = "console"
 console_template = "kick {player} {reason}"
+reply_pattern = '(?m)^{command_log}Kicked .+: .*\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true },
-    { name = "reason", type = "text", label = "Reason", required = false, placeholder = "Reason for kick" }
+    { name = "reason", type = "text", syntax = "rest", label = "Reason", required = false, placeholder = "Reason for kick" }
 ]
 
 [[commands.fields]]
@@ -1111,9 +1224,10 @@ label = "Ban Player"
 description = "Ban a player from the server"
 method = "console"
 console_template = "ban {player} {reason}"
+reply_pattern = '(?m)^{command_log}Banned .+: .*\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true },
-    { name = "reason", type = "text", label = "Reason", required = false, placeholder = "Reason for ban" }
+    { name = "reason", type = "text", syntax = "rest", label = "Reason", required = false, placeholder = "Reason for ban" }
 ]
 
 [[commands.fields]]
@@ -1123,6 +1237,7 @@ label = "Unban Player"
 description = "Remove a player's ban"
 method = "console"
 console_template = "pardon {player}"
+reply_pattern = '(?m)^{command_log}Unbanned \S+\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true }
 ]
@@ -1134,6 +1249,7 @@ label = "Op Player"
 description = "Give operator permissions"
 method = "console"
 console_template = "op {player}"
+reply_pattern = '(?m)^{command_log}Made .+ a server operator\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true }
 ]
@@ -1145,6 +1261,7 @@ label = "Deop Player"
 description = "Remove operator permissions"
 method = "console"
 console_template = "deop {player}"
+reply_pattern = '(?m)^{command_log}Made .+ no longer a server operator\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true }
 ]
@@ -1156,6 +1273,7 @@ label = "Whitelist"
 description = "Manage the server whitelist"
 method = "console"
 console_template = "whitelist {action}"
+reply_pattern = '(?m)^{command_log}(?:There are (?:no whitelisted players|\d+ whitelisted player\(s\): .*)|Whitelist is now turned (?:on|off)|Reloaded the whitelist)\r?$'
 inputs = [
     { name = "action", type = "select", label = "Action", required = true, options = ["list", "on", "off", "reload"] }
 ]
@@ -1168,6 +1286,7 @@ label = "Whitelist Add"
 description = "Add a player to the whitelist"
 method = "console"
 console_template = "whitelist add {player}"
+reply_pattern = '(?m)^{command_log}Added .+ to the whitelist\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true }
 ]
@@ -1179,6 +1298,7 @@ label = "Whitelist Remove"
 description = "Remove a player from the whitelist"
 method = "console"
 console_template = "whitelist remove {player}"
+reply_pattern = '(?m)^{command_log}Removed .+ from the whitelist\r?$'
 inputs = [
     { name = "player", type = "text", label = "Player Name", required = true }
 ]
@@ -1192,7 +1312,7 @@ method = "console"
 console_template = "seed"
 inputs = []
 # 콘솔 답 `Seed: [-123]` → 디스코드 답 locales commands.seed.done
-reply_pattern = 'Seed: \[(?P<seed>-?\d+)\]'
+reply_pattern = '(?m)^{command_log}Seed: \[(?P<seed>-?\d+)\]\r?$'
 
 [[commands.fields]]
 name = "stop"
@@ -1202,7 +1322,1076 @@ label = "Stop"
 description = "Gracefully stop the server"
 method = "console"
 console_template = "stop"
+reply_pattern = '(?m)^{command_log}Stopping the server\r?$'
 inputs = []
+
+# 26.4.1 전용 서버 help, commands.json 및 en_us.json 기준. Folia는 공식 비활성 명령을 제외한다.
+# https://docs.papermc.io/folia/faq/  https://www.minecraft.net/en-us/article/minecraft-java-edition-26-1
+# 플레이어 전용 teammsg와 trigger는 실행할 플레이어를 명시한다. 기존 플러그인 ID와 겹치면 vanilla-로 구분한다.
+[[commands.fields]]
+name = "advancement"
+risk = "danger"
+label = "Advancements"
+description = "Grant or revoke advancements. Supply an advancement ID for every scope except everything."
+method = "console"
+console_template = "advancement {action} {targets} {scope} {advancement}"
+reply_pattern = '''(?m)^{command_log}(?:Granted (?:criterion '.+' of advancement .+|the advancement .+|\d+ advancements) to .+|Revoked (?:criterion '.+' of advancement .+|the advancement .+|\d+ advancements) from .+)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["grant", "revoke"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "scope", type = "select", label = "Scope", required = true, options = ["everything", "only", "from", "through", "until"] },
+    { name = "advancement", type = "text", label = "Advancement", required = false, syntax = "rest", placeholder = "minecraft:story/root" }
+]
+
+[[commands.fields]]
+name = "attribute"
+risk = "danger"
+label = "Entity attribute"
+description = "Read an attribute or edit its base value or modifiers."
+method = "console"
+console_template = "attribute {target} {attribute} {action} {parameters}"
+reply_pattern = '(?m)^{command_log}(?:The value of attribute .+|The base value for attribute .+|Added modifier .+|Removed modifier .+)\r?$'
+inputs = [
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, @e[type=pig,limit=1]" },
+    { name = "attribute", type = "text", label = "Attribute", required = true, placeholder = "minecraft:max_health" },
+    { name = "action", type = "select", label = "Action", required = true, options = ["get", "base", "modifier"] },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "get, set 20" }
+]
+
+[[commands.fields]]
+name = "ban-ip"
+risk = "danger"
+label = "Ban IP"
+description = "Ban an IP address or the address of an online player."
+method = "console"
+console_template = "ban-ip {target} {reason}"
+reply_pattern = '(?m)^{command_log}Banned IP \S+: .*\r?$'
+inputs = [
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "192.0.2.1, Alex" },
+    { name = "reason", type = "text", label = "Reason", required = false, syntax = "rest" }
+]
+
+[[commands.fields]]
+name = "banlist"
+risk = "safe"
+label = "Ban list"
+description = "List banned players or IP addresses."
+method = "console"
+console_template = "banlist {scope}"
+remote = false
+reply_pattern = '(?m)^{command_log}There are (?:no bans|\d+ ban\(s\):)\r?$'
+inputs = [
+    { name = "scope", type = "select", label = "Scope", required = false, options = ["players", "ips"] }
+]
+
+[[commands.fields]]
+name = "bossbar"
+risk = "caution"
+label = "Boss bars"
+description = "List, create, remove or edit boss bars."
+method = "console"
+console_template = "bossbar {action} {id} {parameters}"
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}(?:There are (?:no|\d+) custom bossbars?.*|Created custom bossbar .+|Removed custom bossbar .+|Changed .+ of custom bossbar .+)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["list", "add", "remove", "get", "set"] },
+    { name = "id", type = "text", label = "ID", required = false, placeholder = "minecraft:event" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "value 10" }
+]
+
+[[commands.fields]]
+name = "clear"
+risk = "danger"
+label = "Clear inventory"
+description = "Omitting the item clears the entire inventory. A count of 0 only checks it."
+method = "console"
+console_template = "clear {targets} {item} {count}"
+reply_pattern = '''(?m)^{command_log}(?:Removed \d+ item\(s\) from|Found \d+ matching item\(s\) on) (?:player \S+|\d+ players)\r?$'''
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "item", type = "text", label = "Item", required = false, placeholder = "minecraft:stone" },
+    { name = "count", type = "integer", label = "Count", required = false, min = 0 }
+]
+
+[[commands.fields]]
+name = "clone"
+risk = "danger"
+label = "Clone blocks"
+description = "Copy a rectangular block region to the destination."
+method = "console"
+console_template = "clone {x1} {y1} {z1} {x2} {y2} {z2} {x} {y} {z} {options}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}Successfully cloned \d+ block\(s\)\r?$'
+inputs = [
+    { name = "x1", type = "text", label = "X1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y1", type = "text", label = "Y1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z1", type = "text", label = "Z1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "x2", type = "text", label = "X2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y2", type = "text", label = "Y2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z2", type = "text", label = "Z2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "x", type = "text", label = "X", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y", type = "text", label = "Y", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z", type = "text", label = "Z", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "options", type = "text", label = "Options", required = false, syntax = "rest", placeholder = "masked normal" }
+]
+
+[[commands.fields]]
+name = "compute"
+risk = "safe"
+label = "Compute value"
+description = "Evaluate an integer or float provider with a default, block or entity context."
+method = "console"
+console_template = "compute {context} {provider}"
+remote = false
+versions = ">=26.3"
+reply_pattern = '(?m)^{command_log}(?:[\w:./-]+|Number provider) returned value (?P<result>-?[0-9.]+)\r?$'
+inputs = [
+    { name = "context", type = "select", label = "Context", required = true, options = ["default", "block", "entity"] },
+    { name = "provider", type = "text", label = "Provider", required = true, syntax = "rest", placeholder = "integer minecraft:brewing/uses_default" }
+]
+
+[[commands.fields]]
+name = "damage"
+risk = "danger"
+label = "Damage entity"
+description = "Deal damage of the specified amount and type to one entity."
+method = "console"
+console_template = "damage {target} {amount} {damage_type} {source}"
+versions = ">=1.19.4"
+reply_pattern = '(?m)^{command_log}Applied [0-9.]+ damage to .+\r?$'
+inputs = [
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, @e[type=pig,limit=1]" },
+    { name = "amount", type = "number", label = "Amount", required = true, min = 0 },
+    { name = "damage_type", type = "text", label = "Damage type", required = false, placeholder = "minecraft:generic" },
+    { name = "source", type = "text", label = "Source", required = false, syntax = "rest", placeholder = "at ~ ~ ~" }
+]
+
+[[commands.fields]]
+name = "data"
+risk = "danger"
+label = "NBT data"
+description = "Read or modify NBT data on an entity, block or storage. For blocks, supply the remaining coordinates first."
+method = "console"
+console_template = "data {action} {source} {target} {parameters}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}(?:[\w.:, -]+ has the following (?:block|entity) data: .*|Storage \S+ has the following contents: .*|Modified (?:entity|block) data .+|Modified storage \S+)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["get", "merge", "modify", "remove"] },
+    { name = "source", type = "select", label = "Source", required = true, options = ["entity", "block", "storage"] },
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, minecraft:example, ~" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "Health, ~ ~ {}" }
+]
+
+[[commands.fields]]
+name = "datapack"
+risk = "danger"
+label = "Data packs"
+description = "Inspect, create or enable and order data packs."
+method = "console"
+console_template = "datapack {action} {pack} {options}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}(?:There are (?:no |\d+ )(?:more )?data packs?(?:\(s\))? (?:available|enabled).*|(?:Enabling|Disabling) data pack .+|Created new empty pack .+)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["list", "enable", "disable", "create"] },
+    { name = "pack", type = "text", label = "Pack", required = false, placeholder = "available, enabled, vanilla" },
+    { name = "options", type = "text", label = "Options", required = false, syntax = "rest", placeholder = "first, last" }
+]
+
+[[commands.fields]]
+name = "debug"
+risk = "danger"
+label = "Debug trace"
+description = "Record a performance profile or function trace on disk."
+method = "console"
+console_template = "debug {action} {function}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}(?:Started tick profiling|Stopped tick profiling after {profile_time}|Traced \d+ command\(s\) from (?:function '[^'\r\n]+'|\d+ functions) to output file [^\r\n]+)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["start", "stop", "function"] },
+    { name = "function", type = "text", label = "Function", required = false, placeholder = "minecraft:example" }
+]
+
+[[commands.fields]]
+name = "defaultgamemode"
+risk = "danger"
+label = "Default game mode"
+description = "Set the default game mode for new players."
+method = "console"
+console_template = "defaultgamemode {mode}"
+reply_pattern = '(?m)^{command_log}The default game mode is now .+\r?$'
+inputs = [
+    { name = "mode", type = "select", label = "Mode", required = true, options = ["survival", "creative", "adventure", "spectator"] }
+]
+
+[[commands.fields]]
+name = "dialog"
+risk = "caution"
+label = "Dialogs"
+description = "Show or dismiss a dialog for selected players."
+method = "console"
+console_template = "dialog {action} {targets} {dialog}"
+remote = false
+versions = ">=1.21.6"
+reply_pattern = '(?m)^{command_log}(?:Displayed dialog to|Cleared dialog for) .+\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["show", "clear"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "dialog", type = "text", label = "Dialog", required = false, syntax = "rest", placeholder = "minecraft:custom_options" }
+]
+
+[[commands.fields]]
+name = "effect"
+risk = "danger"
+label = "Status effects"
+description = "Apply or clear status effects on the targets."
+method = "console"
+console_template = "effect {action} {targets} {effect} {parameters}"
+reply_pattern = '''(?m)^{command_log}(?:Removed (?:every effect|effect .+|\d+ effect\(s\)) from .+|Applied (?:effect .+|\d+ effect\(s\)) to .+)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["give", "clear"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "effect", type = "text", label = "Effect", required = false, placeholder = "minecraft:speed" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "30 0 true" }
+]
+
+[[commands.fields]]
+name = "enchant"
+risk = "caution"
+label = "Enchant item"
+description = "Enchant the item held by each target."
+method = "console"
+console_template = "enchant {targets} {enchantment} {level}"
+reply_pattern = '''(?m)^{command_log}Applied enchantment .+ to (?:\d+ entities|.+'s item)\r?$'''
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "enchantment", type = "text", label = "Enchantment", required = true, placeholder = "minecraft:unbreaking" },
+    { name = "level", type = "integer", label = "Level", required = false, min = 0 }
+]
+
+[[commands.fields]]
+name = "execute"
+risk = "danger"
+label = "Execute command"
+description = "Run a nested command in a different context. Check its effects first."
+method = "console"
+console_template = "execute {context} {expression}"
+remote = false
+reply_pattern = '''(?m)^{command_log}Test passed(?:[.,] [Cc]ount: \d+)?\r?$'''
+inputs = [
+    { name = "context", type = "select", label = "Context", required = true, options = ["run", "as", "at", "if", "unless", "store", "positioned", "rotated", "facing", "align", "anchored", "in", "summon", "on"] },
+    { name = "expression", type = "text", label = "Expression", required = true, syntax = "rest", placeholder = "list, @a run list" }
+]
+
+[[commands.fields]]
+name = "experience"
+risk = "danger"
+label = "Experience"
+description = "Read or change experience. For a query, enter levels or points as the value."
+method = "console"
+console_template = "experience {action} {targets} {value} {unit}"
+reply_pattern = '''(?m)^{command_log}(?:[\w.-]+ has \d+ experience (?:levels|points)|(?:Gave|Set) -?\d+ experience (?:levels|points) (?:to|on) .+)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["add", "set", "query"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "value", type = "text", label = "Value", required = true, placeholder = "10, levels, points" },
+    { name = "unit", type = "select", label = "Unit", required = false, options = ["levels", "points"] }
+]
+
+[[commands.fields]]
+name = "fetchprofile"
+risk = "caution"
+label = "Fetch profile"
+description = "Resolve a profile by name, UUID or entity."
+method = "console"
+console_template = "fetchprofile {source} {target}"
+remote = false
+reply_pattern = '(?m)^{command_log}Resolved profile for (?:entity|name|ID) .+\r?$'
+inputs = [
+    { name = "source", type = "select", label = "Source", required = true, options = ["name", "id", "entity"] },
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, @e[type=pig,limit=1]" }
+]
+
+[[commands.fields]]
+name = "fill"
+risk = "danger"
+label = "Fill blocks"
+description = "Fill the region between two corners with a block."
+method = "console"
+console_template = "fill {x1} {y1} {z1} {x2} {y2} {z2} {block} {mode} {filter}"
+remote = false
+reply_pattern = '(?m)^{command_log}Successfully filled \d+ block\(s\)\r?$'
+inputs = [
+    { name = "x1", type = "text", label = "X1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y1", type = "text", label = "Y1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z1", type = "text", label = "Z1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "x2", type = "text", label = "X2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y2", type = "text", label = "Y2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z2", type = "text", label = "Z2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "block", type = "text", label = "Block", required = true, placeholder = "minecraft:stone" },
+    { name = "mode", type = "select", label = "Mode", required = false, options = ["outline", "hollow", "destroy", "strict", "replace", "keep"] },
+    { name = "filter", type = "text", label = "Filter", required = false, syntax = "rest", placeholder = "minecraft:air" }
+]
+
+[[commands.fields]]
+name = "fillbiome"
+risk = "danger"
+label = "Fill biome"
+description = "Replace the biome within a region."
+method = "console"
+console_template = "fillbiome {x1} {y1} {z1} {x2} {y2} {z2} {biome} {filter}"
+remote = false
+versions = ">=1.19.3"
+reply_pattern = '(?m)^{command_log}\d+ biome entry/entries set between [\d,-]+ .+\r?$'
+inputs = [
+    { name = "x1", type = "text", label = "X1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y1", type = "text", label = "Y1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z1", type = "text", label = "Z1", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "x2", type = "text", label = "X2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y2", type = "text", label = "Y2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z2", type = "text", label = "Z2", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "biome", type = "text", label = "Biome", required = true, placeholder = "minecraft:plains" },
+    { name = "filter", type = "text", label = "Filter", required = false, syntax = "rest", placeholder = "replace minecraft:forest" }
+]
+
+[[commands.fields]]
+name = "forceload"
+risk = "caution"
+label = "Force-load chunks"
+description = "Query, mark or unmark chunks for force loading."
+method = "console"
+console_template = "forceload {action} {region}"
+remote = false
+reply_pattern = '(?m)^{command_log}(?:No force loaded chunks were found in \S+|(?:A|\d+) force loaded chunks? (?:was|were) found in .+|(?:Unmarked|Marked) .+|Chunk at .+ is marked for force loading)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["query", "add", "remove"] },
+    { name = "region", type = "text", label = "Region", required = false, syntax = "rest", placeholder = "0 0, 0 0 16 16, all" }
+]
+
+[[commands.fields]]
+name = "function"
+risk = "danger"
+label = "Run function"
+description = "Run a data pack function or tag, including every command it contains."
+method = "console"
+console_template = "function {function} {parameters}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}(?:Function [\w:./'-]+ returned -?\d+|Executed \d+ (?:functions|command\(s\) from .+))\r?$'''
+inputs = [
+    { name = "function", type = "text", label = "Function", required = true, placeholder = "minecraft:example" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "{name:\"Alex\"}" }
+]
+
+[[commands.fields]]
+name = "help"
+risk = "safe"
+label = "Command help"
+description = "Show all commands or usage for the specified command."
+method = "console"
+console_template = "help {command}"
+remote = false
+reply_pattern = '(?m)(?:^{command_log}/[a-z0-9_.:-]+(?: [^\r\n]*)?\r?$\n?)+'
+inputs = [
+    { name = "command", type = "text", label = "Command", required = false, syntax = "rest", placeholder = "time" }
+]
+
+[[commands.fields]]
+name = "item"
+risk = "danger"
+label = "Inventory slots"
+description = "Replace or modify items in specific block or entity slots."
+method = "console"
+console_template = "item {action} {source} {target} {slots}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}(?:Modified|Replaced) (?:a slot|(?:\d+ )?slot\(s\)) (?:at|on) .+\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["replace", "fill", "override", "modify"] },
+    { name = "source", type = "select", label = "Source", required = true, options = ["entity", "block"] },
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, ~" },
+    { name = "slots", type = "text", label = "Slots", required = true, syntax = "rest", placeholder = "weapon.mainhand with minecraft:stone" }
+]
+
+[[commands.fields]]
+name = "jfr"
+risk = "danger"
+label = "Java Flight Recorder"
+description = "Start a JVM recording or stop it and write it to disk."
+method = "console"
+console_template = "jfr {action}"
+remote = false
+reply_pattern = '''(?m)^{command_log}JFR profiling (?:started|stopped and dumped to .+)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["start", "stop"] }
+]
+
+[[commands.fields]]
+name = "vanilla-kill"
+risk = "danger"
+label = "Kill entities"
+description = "Kill all selected entities."
+method = "console"
+console_template = "kill {targets}"
+remote = false
+reply_pattern = '(?m)^{command_log}Killed .+\r?$'
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @e[type=pig,limit=1]" }
+]
+
+[[commands.fields]]
+name = "locate"
+risk = "caution"
+label = "Locate feature"
+description = "Find the nearest structure, biome or point of interest."
+method = "console"
+console_template = "locate {source} {id}"
+reply_pattern = '(?m)^{command_log}The nearest [\w:./#-]+ is at \[(?P<position>[\d~,\- ]+)\] \(\d+ blocks away\)\r?$'
+inputs = [
+    { name = "source", type = "select", label = "Source", required = true, options = ["structure", "biome", "poi"] },
+    { name = "id", type = "text", label = "ID", required = true, placeholder = "minecraft:village_plains" }
+]
+
+[[commands.fields]]
+name = "loot"
+risk = "danger"
+label = "Generate loot"
+description = "Generate loot for a player, position or slot."
+method = "console"
+console_template = "loot {destination} {target} {source}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}Dropped \d+ .+\r?$'''
+inputs = [
+    { name = "destination", type = "select", label = "Destination", required = true, options = ["give", "insert", "replace", "spawn"] },
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, ~, entity" },
+    { name = "source", type = "text", label = "Source", required = true, syntax = "rest", placeholder = "loot minecraft:chests/simple_dungeon" }
+]
+
+[[commands.fields]]
+name = "vanilla-me"
+risk = "safe"
+label = "Action message"
+description = "Send a server action message to chat."
+method = "console"
+console_template = "me {message}"
+reply_pattern = '(?m)^{command_log}(?:\[Not Secure\] )?\* Server .+\r?$'
+inputs = [
+    { name = "message", type = "text", label = "Message", required = true, syntax = "rest" }
+]
+
+[[commands.fields]]
+name = "vanilla-msg"
+risk = "caution"
+label = "Private message"
+description = "Send a private message to selected players."
+method = "console"
+console_template = "msg {targets} {message}"
+remote = false
+reply_pattern = '(?m)^{command_log}You whisper to .+: .+\r?$'
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "message", type = "text", label = "Message", required = true, syntax = "rest" }
+]
+
+[[commands.fields]]
+name = "pardon-ip"
+risk = "danger"
+label = "Unban IP"
+description = "Remove an IP address from the ban list."
+method = "console"
+console_template = "pardon-ip {address}"
+reply_pattern = '(?m)^{command_log}Unbanned IP .+\r?$'
+inputs = [
+    { name = "address", type = "text", label = "Address", required = true, placeholder = "192.0.2.1" }
+]
+
+[[commands.fields]]
+name = "particle"
+risk = "caution"
+label = "Particles"
+description = "Spawn particles with optional position, count and viewers."
+method = "console"
+console_template = "particle {particle} {parameters}"
+reply_pattern = '''(?m)^{command_log}Displaying particle .+\r?$'''
+inputs = [
+    { name = "particle", type = "text", label = "Particle", required = true, placeholder = "minecraft:flame" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "~ ~ ~ 0 0 0 0 1 force @a" }
+]
+
+[[commands.fields]]
+name = "perf"
+risk = "danger"
+label = "Performance profile"
+description = "Start or stop performance profiling and save the report."
+method = "console"
+console_template = "perf {action}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}(?:Started a \d+-second performance profiling run \(use '/perf stop' to stop early\)|Stopped performance profiling after {profile_time}|Created debug report in [^\r\n]+)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["start", "stop"] }
+]
+
+[[commands.fields]]
+name = "place"
+risk = "danger"
+label = "Place structure"
+description = "Place a feature, structure or template at a position."
+method = "console"
+console_template = "place {source} {id} {parameters}"
+remote = false
+reply_pattern = '(?m)^{command_log}Placed ".+" at .+\r?$'
+inputs = [
+    { name = "source", type = "select", label = "Source", required = true, options = ["feature", "structure", "template", "jigsaw"] },
+    { name = "id", type = "text", label = "ID", required = true, placeholder = "minecraft:oak" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "~ ~ ~" }
+]
+
+[[commands.fields]]
+name = "playsound"
+risk = "caution"
+label = "Play sound"
+description = "Play a game sound for selected players."
+method = "console"
+console_template = "playsound {sound} {source} {targets} {parameters}"
+reply_pattern = '''(?m)^{command_log}Played sound [\w:./-]+ to .+\r?$'''
+inputs = [
+    { name = "sound", type = "text", label = "Sound", required = true, placeholder = "minecraft:block.note_block.pling" },
+    { name = "source", type = "select", label = "Source", required = true, options = ["master", "music", "record", "weather", "block", "hostile", "neutral", "player", "ambient", "voice", "ui"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "~ ~ ~ 1 1" }
+]
+
+[[commands.fields]]
+name = "posteffect"
+risk = "caution"
+label = "Post effects"
+description = "List or edit client post-processing effects."
+method = "console"
+console_template = "posteffect {action} {targets} {effect}"
+versions = ">=26.3"
+reply_pattern = '''(?m)^{command_log}(?:(?:Added post effect .+ to|Removed (?:all post effects|post effect .+) from) .+|Player \S+ (?:does not have any post effects|has \d+ post effect\(s\): .+))\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["list", "add", "clear", "remove"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "effect", type = "text", label = "Effect", required = false, placeholder = "minecraft:blur" }
+]
+
+[[commands.fields]]
+name = "random"
+risk = "caution"
+label = "Random numbers"
+description = "Draw a random value from a range or reset a random sequence."
+method = "console"
+console_template = "random {action} {range} {parameters}"
+remote = false
+reply_pattern = '(?m)^{command_log}(?:Randomized value: -?\d+|Reset .+|.+ rolled -?\d+ .+)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["value", "roll", "reset"] },
+    { name = "range", type = "text", label = "Range", required = true, placeholder = "1..10, minecraft:example" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "minecraft:example" }
+]
+
+[[commands.fields]]
+name = "vanilla-recipe"
+risk = "caution"
+label = "Recipes"
+description = "Grant or remove recipes for selected players."
+method = "console"
+console_template = "recipe {action} {targets} {recipe}"
+reply_pattern = '''(?m)^{command_log}(?:Unlocked \d+ recipe\(s\) for|Took \d+ recipe\(s\) from) .+\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["give", "take"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "recipe", type = "text", label = "Recipe", required = true, placeholder = "minecraft:stick, *" }
+]
+
+[[commands.fields]]
+name = "reload"
+risk = "danger"
+label = "Reload data packs"
+description = "Reload the active data packs."
+method = "console"
+console_template = "reload"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+inputs = []
+
+[[commands.fields]]
+name = "return"
+risk = "danger"
+label = "Function return"
+description = "Return an integer, a failure or a nested command result from a function."
+method = "console"
+console_template = "return {value} {command}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+inputs = [
+    { name = "value", type = "text", label = "Value", required = true, placeholder = "1, fail, run", pattern = '(?:-?[0-9]+|fail|run)' },
+    { name = "command", type = "text", label = "Command", required = false, syntax = "rest", placeholder = "list" }
+]
+
+[[commands.fields]]
+name = "ride"
+risk = "caution"
+label = "Mount or dismount"
+description = "Make an entity ride or dismount a vehicle."
+method = "console"
+console_template = "ride {target} {action} {vehicle}"
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}[\w .-]+ (?:started|stopped) riding [\w .-]+\r?$'''
+inputs = [
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, @e[type=pig,limit=1]" },
+    { name = "action", type = "select", label = "Action", required = true, options = ["mount", "dismount"] },
+    { name = "vehicle", type = "text", label = "Vehicle", required = false, placeholder = "@e[type=horse,limit=1]" }
+]
+
+[[commands.fields]]
+name = "rotate"
+risk = "caution"
+label = "Rotate entity"
+description = "Turn an entity toward a rotation or position."
+method = "console"
+console_template = "rotate {target} {rotation}"
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}Rotated [^<\r\n]+\r?$'
+inputs = [
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, @e[type=pig,limit=1]" },
+    { name = "rotation", type = "text", label = "Rotation", required = true, syntax = "rest", placeholder = "90 0, facing ~ ~ ~" }
+]
+
+[[commands.fields]]
+name = "schedule"
+risk = "danger"
+label = "Schedule function"
+description = "Schedule a data pack function or clear a pending run."
+method = "console"
+console_template = "schedule {action} {function} {duration} {mode}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}(?:Scheduled (?:function|tag) '[^'\r\n]+' in \d+ tick\(s\) at gametime \d+|Removed \d+ schedule\(s\) with ID [\w:./-]+)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["function", "clear"] },
+    { name = "function", type = "text", label = "Function", required = true, placeholder = "minecraft:example" },
+    { name = "duration", type = "text", label = "Duration", required = false, placeholder = "10s" },
+    { name = "mode", type = "select", label = "Mode", required = false, options = ["append", "replace"] }
+]
+
+[[commands.fields]]
+name = "scoreboard"
+risk = "danger"
+label = "Scoreboard"
+description = "Inspect or edit scoreboard objectives and player scores."
+method = "console"
+console_template = "scoreboard {source} {action} {parameters}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}(?:There are (?:no|\d+) (?:objectives?|tracked players?).*|Created new objective .+|Removed objective .+|Set .+|[^\s<]+ has -?\d+ \[.+\])\r?$'
+inputs = [
+    { name = "source", type = "select", label = "Source", required = true, options = ["objectives", "players"] },
+    { name = "action", type = "select", label = "Action", required = true, options = ["list", "add", "remove", "modify", "setdisplay", "get", "set", "reset", "enable", "display", "operation"] },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "points dummy" }
+]
+
+[[commands.fields]]
+name = "setblock"
+risk = "danger"
+label = "Set block"
+description = "Replace the block at one position."
+method = "console"
+console_template = "setblock {x} {y} {z} {block} {mode}"
+remote = false
+reply_pattern = '(?m)^{command_log}Changed the block at .+\r?$'
+inputs = [
+    { name = "x", type = "text", label = "X", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y", type = "text", label = "Y", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z", type = "text", label = "Z", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "block", type = "text", label = "Block", required = true, placeholder = "minecraft:stone" },
+    { name = "mode", type = "select", label = "Mode", required = false, options = ["destroy", "keep", "replace", "strict"] }
+]
+
+[[commands.fields]]
+name = "setidletimeout"
+risk = "danger"
+label = "Idle timeout"
+description = "Set the idle kick timeout in minutes. Zero disables it."
+method = "console"
+console_template = "setidletimeout {minutes}"
+reply_pattern = '(?m)^{command_log}The player idle timeout is now (?:disabled|\d+ minute\(s\))\r?$'
+inputs = [
+    { name = "minutes", type = "integer", label = "Minutes", required = true, min = 0, max = 2147483647 }
+]
+
+[[commands.fields]]
+name = "setworldspawn"
+risk = "danger"
+label = "World spawn"
+description = "Set the default world spawn location and rotation."
+method = "console"
+console_template = "setworldspawn {x} {y} {z} {rotation}"
+reply_pattern = '(?m)^{command_log}Set the world spawn point to .+\r?$'
+inputs = [
+    { name = "x", type = "text", label = "X", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "y", type = "text", label = "Y", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z", type = "text", label = "Z", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "rotation", type = "text", label = "Rotation", required = false, syntax = "rest", placeholder = "0 0" }
+]
+
+[[commands.fields]]
+name = "spawnpoint"
+risk = "caution"
+label = "Player spawn"
+description = "Set the respawn location for selected players."
+method = "console"
+console_template = "spawnpoint {targets} {position}"
+reply_pattern = '''(?m)^{command_log}Set spawn point to -?\d+, -?\d+, -?\d+ .+ in \S+ for .+\r?$'''
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "position", type = "text", label = "Position", required = false, syntax = "rest", placeholder = "~ ~ ~" }
+]
+
+[[commands.fields]]
+name = "spectate"
+risk = "caution"
+label = "Spectate"
+description = "Select the entity a spectator player will watch."
+method = "console"
+console_template = "spectate {target} {player}"
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}(?:Now spectating .+|No longer spectating an entity)\r?$'''
+inputs = [
+    { name = "target", type = "text", label = "Target", required = true, placeholder = "Alex, @e[type=pig,limit=1]" },
+    { name = "player", type = "text", label = "Player", required = true, placeholder = "Alex, @a" }
+]
+
+[[commands.fields]]
+name = "spreadplayers"
+risk = "danger"
+label = "Spread players"
+description = "Scatter targets across random locations around a center."
+method = "console"
+console_template = "spreadplayers {x} {z} {distance} {radius} {teams} {targets}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}Spread \d+ (?:entity/entities|team\(s\)) around .+ with an average distance of .+ block\(s\) apart\r?$'''
+inputs = [
+    { name = "x", type = "text", label = "X", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "z", type = "text", label = "Z", required = true, placeholder = "~", pattern = '(?:[~^](?:-?[0-9]+(?:\.[0-9]+)?)?|-?[0-9]+(?:\.[0-9]+)?)' },
+    { name = "distance", type = "number", label = "Distance", required = true, min = 0 },
+    { name = "radius", type = "number", label = "Radius", required = true, min = 1 },
+    { name = "teams", type = "select", label = "Respect teams", required = true, options = ["true", "false"] },
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @e[type=pig,limit=1]" }
+]
+
+[[commands.fields]]
+name = "stopsound"
+risk = "caution"
+label = "Stop sound"
+description = "Stop a particular sound or all sounds for the selected players."
+method = "console"
+console_template = "stopsound {targets} {source} {sound}"
+reply_pattern = '''(?m)^{command_log}Stopped (?:all (?:'.+' )?sounds|sound '.+'(?: on source '.+')?)\r?$'''
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "source", type = "select", label = "Source", required = false, options = ["*", "master", "music", "record", "weather", "block", "hostile", "neutral", "player", "ambient", "voice", "ui"] },
+    { name = "sound", type = "text", label = "Sound", required = false, placeholder = "minecraft:block.note_block.pling" }
+]
+
+[[commands.fields]]
+name = "stopwatch"
+risk = "caution"
+label = "Stopwatch"
+description = "Create, query, restart or remove a named stopwatch."
+method = "console"
+console_template = "stopwatch {action} {id} {scale}"
+versions = ">=1.21.11"
+reply_pattern = '''(?m)^{command_log}(?:(?:Created|Restarted|Removed) stopwatch '[^']+'|Stopwatch '[^']+' has run for [0-9.]+s)\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["create", "query", "restart", "remove"] },
+    { name = "id", type = "text", label = "ID", required = true, placeholder = "minecraft:timer" },
+    { name = "scale", type = "number", label = "Scale", required = false }
+]
+
+[[commands.fields]]
+name = "summon"
+risk = "danger"
+label = "Summon entity"
+description = "Summon an entity with optional coordinates and NBT data."
+method = "console"
+console_template = "summon {entity} {position}"
+reply_pattern = '(?m)^{command_log}Summoned new .+\r?$'
+inputs = [
+    { name = "entity", type = "text", label = "Entity", required = true, placeholder = "minecraft:pig" },
+    { name = "position", type = "text", label = "Position", required = false, syntax = "rest", placeholder = "~ ~ ~ {NoAI:1b}" }
+]
+
+[[commands.fields]]
+name = "swing"
+risk = "safe"
+label = "Swing arm"
+description = "Display an arm swing for the selected entities."
+method = "console"
+console_template = "swing {targets} {hand} {animation} {duration}"
+reply_pattern = '''(?m)^{command_log}Made (?:\d+ entities swing their arms|.+ swing an arm)\r?$'''
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @e[type=pig,limit=1]" },
+    { name = "hand", type = "select", label = "Hand", required = false, options = ["mainhand", "offhand"] },
+    { name = "animation", type = "text", label = "Animation", required = false, placeholder = "minecraft:whack" },
+    { name = "duration", type = "text", label = "Duration", required = false, placeholder = "6t" }
+]
+
+[[commands.fields]]
+name = "tag"
+risk = "caution"
+label = "Entity tags"
+description = "List, add or remove entity tags."
+method = "console"
+console_template = "tag {targets} {action} {tag}"
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}(?:(?:Added tag '.+' to|Removed tag '.+' from) .+|There are no tags on the \d+ entities|The \d+ entities have \d+ total tag\(s\): .+|[^<\r\n]+ has (?:no tags|\d+ tag\(s\): .+))\r?$'''
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @e[type=pig,limit=1]" },
+    { name = "action", type = "select", label = "Action", required = true, options = ["list", "add", "remove"] },
+    { name = "tag", type = "text", label = "Tag", required = false, placeholder = "example" }
+]
+
+[[commands.fields]]
+name = "team"
+risk = "danger"
+label = "Teams"
+description = "Inspect or change teams and their membership."
+method = "console"
+console_template = "team {action} {team} {parameters}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}(?:There are no teams|There are \d+ team\(s\): .*|Created team .+|Removed team .+|Added .+ to team .+|Removed .+ from team .+)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["list", "add", "remove", "empty", "join", "leave", "modify"] },
+    { name = "team", type = "text", label = "Team", required = false, placeholder = "blue" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "Alex, color blue" }
+]
+
+[[commands.fields]]
+name = "teammsg"
+risk = "danger"
+label = "Team message"
+description = "Send a team message as the named player."
+method = "console"
+console_template = "execute as {player} run teammsg {message}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+inputs = [
+    { name = "player", type = "text", label = "Player", required = true, placeholder = "Alex", pattern = '[A-Za-z0-9_.-]{1,16}' },
+    { name = "message", type = "text", label = "Message", required = true, syntax = "rest" }
+]
+
+[[commands.fields]]
+name = "tellraw"
+risk = "danger"
+label = "Formatted message"
+description = "Send a text component to players. It may include click actions."
+method = "console"
+console_template = "tellraw {targets} {message}"
+remote = false
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "message", type = "text", label = "Message", required = true, syntax = "rest", placeholder = "{\"text\":\"Hello\"}" }
+]
+
+[[commands.fields]]
+name = "test"
+risk = "danger"
+label = "Game tests"
+description = "Run game tests or manage their structures. This may change world blocks."
+method = "console"
+console_template = "test {action} {parameters}"
+remote = false
+reply_pattern = '''(?m)^{command_log}(?:Cleared \d+ structure\(s\)|Created test setup for test .+|Finished locating: found \d+ structure\(s\)|Reset \d+ structure\(s\)|All required tests passed :\))\r?$'''
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["run", "runmultiple", "runthese", "runclosest", "runthat", "runfailed", "verify", "locate", "resetclosest", "resetthese", "resetthat", "clearthat", "clearthese", "clearall", "stop", "pos", "create"] },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "minecraft:example" }
+]
+
+[[commands.fields]]
+name = "tick"
+risk = "danger"
+label = "Tick control"
+description = "Query or adjust the server tick rate, freeze or advance simulation."
+method = "console"
+console_template = "tick {action} {value}"
+remote = false
+versions = ">=1.20.3"
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '(?m)^{command_log}(?:The game is (?:running normally|frozen|sprinting|running, but .+)|Set the target tick rate to .+|Stepping \d+ tick\(s\)|Interrupted the current tick .+|Sprint completed with .+)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["query", "rate", "step", "sprint", "unfreeze", "freeze"] },
+    { name = "value", type = "text", label = "Value", required = false, placeholder = "20, 10t, stop" }
+]
+
+[[commands.fields]]
+name = "time-add"
+risk = "safe"
+label = "Advance time"
+description = "Advance the world clock by ticks, seconds or days."
+method = "console"
+console_template = "time add {value}"
+reply_pattern = '(?m)^{command_log}(?:Set the time to \d+|Set \S+ to (?:\d+ tick\(s\)|time marker \S+))\r?$'
+inputs = [
+    { name = "value", type = "text", label = "Value", required = true, placeholder = "100, 5s, 1d", pattern = '[0-9]+(?:\.[0-9]+)?[std]?' }
+]
+
+[[commands.fields]]
+name = "time-query"
+risk = "safe"
+label = "Query time"
+description = "Read ticks from a clock or timeline."
+method = "console"
+console_template = "time query {value}"
+reply_pattern = '(?m)^{command_log}(?:(?:The time|The game time) is |(?:Clock|Timeline) \S+ (?:is at |has passed ))(?P<count>\d+)(?: tick\(s\)| repetition\(s\))?\r?$'
+inputs = [
+    { name = "value", type = "text", label = "Value", required = true, syntax = "rest", placeholder = "time, gametime, minecraft:day" }
+]
+
+[[commands.fields]]
+name = "time-pause"
+risk = "caution"
+label = "Pause clock"
+description = "Pause the current dimension clock."
+method = "console"
+console_template = "time pause"
+versions = ">=26.1"
+reply_pattern = '(?m)^{command_log}Paused clock \S+\r?$'
+inputs = []
+
+[[commands.fields]]
+name = "time-resume"
+risk = "caution"
+label = "Resume clock"
+description = "Resume the current dimension clock."
+method = "console"
+console_template = "time resume"
+versions = ">=26.1"
+reply_pattern = '(?m)^{command_log}Resumed clock \S+\r?$'
+inputs = []
+
+[[commands.fields]]
+name = "time-rate"
+risk = "caution"
+label = "Clock rate"
+description = "Change the world clock speed multiplier."
+method = "console"
+console_template = "time rate {rate}"
+versions = ">=26.1"
+reply_pattern = '(?m)^{command_log}Clock \S+ will now advance at [0-9.]+x normal rate\r?$'
+inputs = [
+    { name = "rate", type = "number", label = "Rate", required = true, min = 0 }
+]
+
+[[commands.fields]]
+name = "time-of"
+risk = "caution"
+label = "Select clock"
+description = "Query or control a specific world clock."
+method = "console"
+console_template = "time of {clock} {action} {value}"
+versions = ">=26.1"
+reply_pattern = '(?m)^{command_log}(?:(?:The time is \d+|The game time is \d+ tick\(s\)|(?:Clock|Timeline) \S+ is at \d+ tick\(s\)|Timeline \S+ has passed \d+ repetition\(s\))|(?:Set the time to \d+|Set \S+ to (?:\d+ tick\(s\)|time marker \S+))|(?:Resumed|Paused) clock \S+|Clock \S+ will now advance at [0-9.]+x normal rate)\r?$'
+inputs = [
+    { name = "clock", type = "text", label = "Clock", required = true, placeholder = "minecraft:overworld" },
+    { name = "action", type = "select", label = "Action", required = true, options = ["query", "add", "set", "pause", "resume", "rate"] },
+    { name = "value", type = "text", label = "Value", required = false, syntax = "rest", placeholder = "time, day, 6000" }
+]
+
+[[commands.fields]]
+name = "title"
+risk = "caution"
+label = "Screen title"
+description = "Show, configure or clear a title for players."
+method = "console"
+console_template = "title {targets} {action} {message}"
+reply_pattern = '''(?m)^{command_log}(?:Cleared titles|Reset title options|Showing new (?:actionbar title|subtitle|title)|Changed title display times) for .+\r?$'''
+inputs = [
+    { name = "targets", type = "text", label = "Targets", required = true, placeholder = "Alex, @a" },
+    { name = "action", type = "select", label = "Action", required = true, options = ["title", "subtitle", "actionbar", "times", "clear", "reset"] },
+    { name = "message", type = "text", label = "Message", required = false, syntax = "rest", placeholder = "{\"text\":\"Hello\"}, 10 70 20" }
+]
+
+[[commands.fields]]
+name = "transfer"
+risk = "danger"
+label = "Transfer players"
+description = "Transfer the selected players to another server."
+method = "console"
+console_template = "transfer {host} {port} {players}"
+remote = false
+versions = ">=1.20.5"
+reply_pattern = '''(?m)^{command_log}Transferring .+ to \S+:\d+\r?$'''
+inputs = [
+    { name = "host", type = "text", label = "Hostname", required = true, placeholder = "example.org" },
+    { name = "port", type = "integer", label = "Port", required = true, min = 1, max = 65535 },
+    { name = "players", type = "text", label = "Players", required = true, placeholder = "Alex, @a" }
+]
+
+[[commands.fields]]
+name = "trigger"
+risk = "danger"
+label = "Trigger objective"
+description = "Run an enabled trigger objective as the named player."
+method = "console"
+console_template = "execute as {player} run trigger {objective} {mode} {value}"
+remote = false
+disabled_when = { field = "server_type", equals = "folia" }
+reply_pattern = '''(?m)^{command_log}Triggered \[.+\](?: \((?:added -?\d+ to value|set value to -?\d+)\))?\r?$'''
+inputs = [
+    { name = "player", type = "text", label = "Player", required = true, placeholder = "Alex", pattern = '[A-Za-z0-9_.-]{1,16}' },
+    { name = "objective", type = "text", label = "Objective", required = true, placeholder = "points" },
+    { name = "mode", type = "select", label = "Mode", required = false, options = ["add", "set"] },
+    { name = "value", type = "integer", label = "Value", required = false }
+]
+
+[[commands.fields]]
+name = "version"
+risk = "safe"
+label = "Server version"
+description = "Show the running server build and version."
+method = "console"
+console_template = "version"
+remote = false
+reply_pattern = '(?m)^{command_log}(?:Server version info:|This server is running .+)\r?$'
+inputs = []
+
+[[commands.fields]]
+name = "waypoint"
+risk = "caution"
+label = "Waypoints"
+description = "List waypoints or change a waypoint color and style."
+method = "console"
+console_template = "waypoint {action} {target} {parameters}"
+versions = ">=1.21.6"
+reply_pattern = '(?m)^{command_log}(?:No waypoints in \S+|\d+ waypoint\(s\) in .+|Waypoint color is now .+|Reset waypoint color|Waypoint style changed)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["list", "modify"] },
+    { name = "target", type = "text", label = "Target", required = false, placeholder = "Alex" },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "color red, style reset" }
+]
+
+[[commands.fields]]
+name = "worldborder"
+risk = "danger"
+label = "World border"
+description = "Read the border size or adjust its size, center, damage or warnings."
+method = "console"
+console_template = "worldborder {action} {parameters}"
+remote = false
+reply_pattern = '(?m)^{command_log}(?:The world border is currently [0-9.]+ block\(s\) wide|Set the (?:world border|center of the world border) .+|(?:Growing|Shrinking) the world border .+)\r?$'
+inputs = [
+    { name = "action", type = "select", label = "Action", required = true, options = ["get", "set", "add", "center", "damage", "warning"] },
+    { name = "parameters", type = "text", label = "Parameters", required = false, syntax = "rest", placeholder = "1000 60, 0 0, distance 5" }
+]
 
 # ─── Error definitions ────────────────────────────────────────
 
@@ -1228,7 +2417,13 @@ weather = { description = "Change the weather" }
 difficulty = { description = "Change game difficulty" }
 gamemode = { description = "Change game mode" }
 time = { description = "Set time of day" }
-tp = { description = "Teleport a player" }
+tp = { aliases = ["teleport"], description = "Teleport a player" }
+experience = { aliases = ["xp"] }
+teammsg = { aliases = ["tm"] }
+vanilla-msg = { aliases = ["msg", "tell", "w"] }
+vanilla-kill = { aliases = ["kill"] }
+vanilla-me = { aliases = ["me"] }
+vanilla-recipe = { aliases = ["recipe"] }
 kick = { description = "Kick a player" }
 ban = { description = "Ban a player" }
 pardon = { description = "Unban a player" }

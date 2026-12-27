@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "ヘルプ",
+      "done": "コマンド一覧をコンソールに表示しました。",
       "description": "サーバーコマンドの一覧"
     },
     "playing": {
       "label": "プレイヤー一覧",
+      "done": "{{summary}}",
       "description": "接続中のプレイヤー一覧"
     },
     "clear": {
       "label": "コンソール消去",
       "description": "サーバーコンソールを消去"
     },
+    "fps": {
+      "label": "サーバー FPS",
+      "description": "コンソールでサーバーのフレームレート表示を切り替えます。"
+    },
     "save": {
       "label": "ワールド保存",
       "description": "ワールドを保存"
     },
     "say": {
+      "done": "お知らせ · サーバー応答を確認",
       "label": "お知らせ",
       "description": "全プレイヤーにメッセージを送信",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "バージョン",
+      "done": "バージョンは「{{value}}」です。",
       "description": "サーバーのバージョンを表示"
     },
     "time": {
       "label": "ゲーム内時刻",
+      "done": "ゲーム内時刻は「{{value}}」です。",
       "description": "ゲーム内の時刻を表示"
     },
     "port": {
       "label": "ポート",
+      "done": "ポートは「{{value}}」です。",
       "description": "待ち受けポートを表示"
     },
     "maxplayers": {
       "label": "最大人数",
+      "done": "最大人数は「{{value}}」です。",
       "description": "最大人数を表示"
     },
     "motd": {
       "label": "今日のメッセージ",
-      "description": "今日のメッセージを表示"
+      "done": "今日のメッセージは「{{value}}」です。",
+      "description": "今日のメッセージを表示するか、次の再起動まで変更します。",
+      "inputs": {
+        "message": {
+          "label": "新しいメッセージ"
+        }
+      }
     },
     "password": {
-      "label": "パスワード表示",
-      "description": "サーバーコンソールにパスワードを表示"
+      "done": "サーバーパスワード · サーバー応答を確認",
+      "label": "サーバーパスワード",
+      "description": "パスワードを照会するか、次の再起動まで変更します。コンソールの応答は表示されません。",
+      "inputs": {
+        "password": {
+          "label": "新しいパスワード"
+        }
+      }
     },
     "dawn": {
       "label": "夜明け",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "液体を落ち着かせる",
+      "done": "サーバーが水の安定化を開始しました。",
       "description": "ワールドの水をすべて落ち着かせる"
     },
     "kick": {
+      "done": "プレイヤーをキック · サーバー応答を確認",
       "label": "プレイヤーをキック",
       "description": "プレイヤーをサーバーから追い出す",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "プレイヤーをBAN · サーバー応答を確認",
       "label": "プレイヤーをBAN",
       "description": "プレイヤーをBAN(BANリストに記録)",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "シード表示",
+      "done": "シード表示は「{{value}}」です。",
       "description": "現在のワールドシードを表示します"
     }
   },

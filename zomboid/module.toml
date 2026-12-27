@@ -11,8 +11,8 @@ icon = "icon.png"
 log_pattern = '^(?P<level>LOG|WARN|ERROR|DEBUG|FATAL)\s*:'
 
 [module.dependencies]
-saba-core = ">=0.1.14-rc.2"
-ext-steamcmd = ">=0.1.11"  # install_for_module이 install_path·executable_path를 붙인다
+saba-core = ">=0.1.14-rc.3"
+ext-steamcmd = ">=0.1.12"  # 설치한 브랜치와 빌드를 검증한다
 
 [permissions]
 network = true          # 서버 파일 내려받기, 포트 확인
@@ -45,14 +45,19 @@ announce_command = "servermsg"
 [status]
 # 접속자: 수는 데몬이 접속·퇴장 줄로 센다. 목록을 물을 때만 콘솔·RCON `players`를 한 번 보낸다(1분 갱신마다 찍히지 않게)
 players = "player_count"
+players_command = "players"
+player_name_pattern = '(?m)^-(?P<name>[^\r\n]+)\r?$'
 
 [backup]
 hook = true
 save_command = "save"
+# World saved 뒤에도 플레이어와 모드 데이터를 저장한다.
+save_done_pattern = '^LOG\s*:\s+General\s+[^>]*>\s*Saving finish\s*$'
 # 서버가 스스로 만든 백업 zip(BackupsOnStart 등, backups/<종류>/backup_N.zip)을 사바쨩 백업 목록에 보이고 보관·복원한다 (lifecycle backup_snapshots)
 snapshots = true
 
 [extensions.saba-core]
+version_pattern = '^LOG\s*:\s+General\s+[^>]*>\s*version=(?P<version>\d+(?:\.\d+)+)\b'
 data_roots = ["{cache_dir}", "{data_home}", "{home}/Zomboid"]
 # 실서버로 확인한 OS. 리눅스는 실측 전이라 막는다: 공식 start-server.sh는 java를 직접 부르지 않고 LD_LIBRARY_PATH(linux64·natives·jre64/lib/amd64)와
 # LD_PRELOAD=libjsig.so를 준 뒤 ./ProjectZomboid64(ProjectZomboid64.json)를 띄우는데, lifecycle.py는 java 줄만 해석하고 대체 경로는 이 환경을 주지 않는다
@@ -62,7 +67,7 @@ architectures = ["x86_64"]
 # B41·B42의 시작 알림과 B42의 포트 대기 로그. 로딩 중에는 아직 콘솔 명령을 받지 못한다.
 ready_patterns = [
     '^LOG\s*:\s+(?:Network|General)\s+[^>]*>[\s*]*(?:SERVER STARTED|Server Started)[\s*]*$',
-    '^LOG\s*:\s+General\s+[^>]*>\s*Server is (?:now )?listening on port \d+\b',
+    '^LOG\s*:\s+General\s+[^>]*>\s*[Ss]erver is (?:now )?listening on port \d+\b',
 ]
 # 접속·퇴장 (상황판 접속자 수, 데몬이 이 줄로 센다). 형식 근거: CubeCoders AMPTemplates project-zomboid.kvp UserJoinRegex·UserLeaveRegex
 # (2025-12 B42 갱신). B41 Network 줄에는 이름이 있다. B42 Multiplayer 줄에는 이름이 없어 접속 번호(guid)로 센다 (사용자 결정 2026-10-30).
@@ -86,6 +91,10 @@ install_subdir = "server"
 requires_extensions = ["steamcmd"]
 
 [detection]
+graceful_exit_patterns = [
+    '^LOG\s*:\s+General\s+[^>]*>\s*Shutdown handling finished\s*$',
+    '^LOG\s*:\s+Network\s+[^>]*>\s*Server exited\s*$',
+]
 # cmd_patterns: java.exe 프로세스의 커맨드라인에서 Zomboid 서버를 식별하는 패턴
 # 같은 java.exe를 쓰는 다른 게임 서버(예: Minecraft)와 구분하기 위해 사용
 cmd_patterns = ["zombie.network.GameServer", "ProjectZomboid", "pzserver", "zomboid"]
@@ -179,6 +188,15 @@ default = false
 group = "saba-chan"
 
 [[settings.fields]]
+name = "debug_mode"
+restart_required = true
+type = "boolean"
+label = "Server debug mode"
+description = "Enable server-wide debug mode on restart. The log command requires this mode."
+default = false
+group = "saba-chan"
+
+[[settings.fields]]
 name = "managed_start"
 restart_required = true
 type = "boolean"
@@ -229,23 +247,27 @@ name = "max_players"
 restart_required = true
 file_key = "MaxPlayers"
 type = "number"
+format = "integer"
+step = 1
 label = "Max Players"
-description = "Maximum number of players allowed (1-100)"
-default = 16
+description = "Maximum number of players allowed"
+default = 32
 min = 1
-max = 100
+max = 254
 
 [[settings.fields]]
 name = "port"
 restart_required = true
 file_key = "DefaultPort"
 type = "number"
+format = "integer"
+step = 1
 port = true
 public = "udp"
 label = "Game Port"
 description = "UDP port the game server listens on"
 default = 16261
-min = 1024
+min = 0
 max = 65535
 
 [[settings.fields]]
@@ -253,12 +275,14 @@ name = "udp_port"
 restart_required = true
 file_key = "UDPPort"
 type = "number"
+format = "integer"
+step = 1
 port = true
 public = "udp"
 label = "Second UDP Port"
 description = "Second UDP port the game server listens on (UDPPort, usually game port + 1)"
 default = 16262
-min = 1024
+min = 0
 max = 65535
 
 [[settings.fields]]
@@ -349,13 +373,13 @@ file_key = "ServerWelcomeMessage"
 type = "text"
 label = "Welcome Message"
 description = "Welcome message displayed to players after connecting (use <LINE> for line breaks)"
-default = "Welcome to Project Zomboid Multiplayer!"
 
 [[settings.fields]]
 name = "auto_create_user_in_whitelist"
 restart_required = true
 file_key = "AutoCreateUserInWhiteList"
 type = "boolean"
+versions = "<42"
 label = "Auto-Add to Whitelist"
 description = "Automatically add new players to the whitelist when they join"
 default = false
@@ -412,11 +436,13 @@ name = "save_world_every_minutes"
 restart_required = true
 file_key = "SaveWorldEveryMinutes"
 type = "number"
+format = "integer"
+step = 1
 label = "Auto-Save Interval"
 description = "Save world every N minutes (0 = disabled)"
 default = 0
 min = 0
-max = 1440
+max = 2147483647
 group = "advanced"
 
 [[settings.fields]]
@@ -424,11 +450,13 @@ name = "ping_limit"
 restart_required = true
 file_key = "PingLimit"
 type = "number"
+format = "integer"
+step = 1
 label = "Ping Limit"
-description = "Players with a ping above this value (ms) are kicked (100 = disabled)"
-default = 400
-min = 100
-max = 2000
+description = "Maximum ping in milliseconds (0 disables the limit)"
+default = 0
+min = 0
+max = 2147483647
 group = "network"
 
 [[settings.fields]]
@@ -436,6 +464,7 @@ name = "hours_for_loot_respawn"
 restart_required = true
 file_key = "HoursForLootRespawn"
 type = "number"
+versions = "<42"
 label = "Loot Respawn Hours"
 description = "In-game hours before loot can respawn (0 = never)"
 default = 0
@@ -448,6 +477,7 @@ name = "max_items_for_loot_respawn"
 restart_required = true
 file_key = "MaxItemsForLootRespawn"
 type = "number"
+versions = "<42"
 label = "Loot Respawn Threshold"
 description = "Max items in container before loot can respawn"
 default = 4
@@ -472,7 +502,7 @@ file_key = "PlayerSafehouse"
 type = "boolean"
 label = "Player Safehouses"
 description = "Allow players to claim safehouses"
-default = true
+default = false
 group = "building"
 
 [[settings.fields]]
@@ -534,8 +564,8 @@ label = "Speed Limit"
 description = "Vehicle speed limit"
 default = 70.0
 min = 10.0
-max = 200.0
-step = 5.0
+max = 150.0
+step = 0.1
 group = "world"
 
 [[settings.fields]]
@@ -573,6 +603,7 @@ name = "minutes_per_page"
 restart_required = true
 file_key = "MinutesPerPage"
 type = "number"
+versions = "<42"
 label = "Minutes Per Page"
 description = "In-game minutes needed to read a single page"
 default = 1.0
@@ -596,11 +627,13 @@ name = "max_accounts_per_user"
 restart_required = true
 file_key = "MaxAccountsPerUser"
 type = "number"
+format = "integer"
+step = 1
 label = "Max Accounts Per User"
 description = "Maximum accounts a single Steam user may create (0 = unlimited)"
 default = 0
 min = 0
-max = 20
+max = 2147483647
 group = "admin"
 
 # ========== Safety / PVP Combat ==========
@@ -620,11 +653,13 @@ name = "safety_toggle_timer"
 restart_required = true
 file_key = "SafetyToggleTimer"
 type = "number"
+format = "integer"
+step = 1
 label = "Safety Toggle Timer"
 description = "Time in minutes to switch between PvP on and off"
 default = 2
 min = 0
-max = 60
+max = 1000
 group = "pvp"
 
 [[settings.fields]]
@@ -632,11 +667,13 @@ name = "safety_cooldown_timer"
 restart_required = true
 file_key = "SafetyCooldownTimer"
 type = "number"
+format = "integer"
+step = 1
 label = "Safety Cooldown Timer"
 description = "Time in minutes before PvP safety can be toggled again"
 default = 3
 min = 0
-max = 60
+max = 1000
 group = "pvp"
 
 [[settings.fields]]
@@ -659,7 +696,7 @@ description = "PVP melee damage modifier percentage"
 default = 30.0
 min = 0.0
 max = 500.0
-step = 5.0
+step = 0.1
 group = "pvp"
 
 [[settings.fields]]
@@ -672,7 +709,7 @@ description = "PVP firearm damage modifier percentage"
 default = 50.0
 min = 0.0
 max = 500.0
-step = 5.0
+step = 0.1
 group = "pvp"
 
 # ========== Player Behavior ==========
@@ -762,6 +799,7 @@ name = "player_save_on_damage"
 restart_required = true
 file_key = "PlayerSaveOnDamage"
 type = "boolean"
+versions = "<42"
 label = "Save on Damage"
 description = "Auto-save when a player takes damage"
 default = true
@@ -794,11 +832,13 @@ name = "safehouse_day_survived_to_claim"
 restart_required = true
 file_key = "SafehouseDaySurvivedToClaim"
 type = "number"
+format = "integer"
+step = 1
 label = "Days to Claim Safehouse"
 description = "Game-world days a player must survive before claiming a safehouse"
 default = 0
 min = 0
-max = 365
+max = 2147483647
 group = "building"
 
 [[settings.fields]]
@@ -806,11 +846,13 @@ name = "safehouse_removal_time"
 restart_required = true
 file_key = "SafeHouseRemovalTime"
 type = "number"
+format = "integer"
+step = 1
 label = "Safehouse Removal Hours"
 description = "Real-time hours before inactive members are removed from safehouse"
 default = 144
 min = 0
-max = 8760
+max = 2147483647
 group = "building"
 
 [[settings.fields]]
@@ -818,6 +860,7 @@ name = "disable_safehouse_when_player_connected"
 restart_required = true
 file_key = "DisableSafehouseWhenPlayerConnected"
 type = "boolean"
+versions = "<42"
 label = "Disable Safehouse When Online"
 description = "Disable safehouse protection when any member is connected"
 default = false
@@ -830,11 +873,13 @@ name = "faction_day_survived_to_create"
 restart_required = true
 file_key = "FactionDaySurvivedToCreate"
 type = "number"
+format = "integer"
+step = 1
 label = "Days to Create Faction"
 description = "Game-world days a player must survive to create a faction"
 default = 0
 min = 0
-max = 365
+max = 2147483647
 group = "player"
 
 [[settings.fields]]
@@ -842,11 +887,13 @@ name = "faction_players_required_for_tag"
 restart_required = true
 file_key = "FactionPlayersRequiredForTag"
 type = "number"
+format = "integer"
+step = 1
 label = "Players for Faction Tag"
 description = "Number of members required to display a faction tag"
 default = 1
 min = 1
-max = 100
+max = 2147483647
 group = "player"
 
 [[settings.fields]]
@@ -854,6 +901,7 @@ name = "allow_trade_ui"
 restart_required = true
 file_key = "AllowTradeUI"
 type = "boolean"
+versions = "<42"
 label = "Allow Trading"
 description = "Allow direct player-to-player trading"
 default = true
@@ -866,6 +914,7 @@ name = "construction_prevents_loot_respawn"
 restart_required = true
 file_key = "ConstructionPreventsLootRespawn"
 type = "boolean"
+versions = "<42"
 label = "Construction Blocks Loot Respawn"
 description = "Player constructions near containers prevent loot respawn"
 default = true
@@ -876,6 +925,7 @@ name = "hours_for_world_item_removal"
 restart_required = true
 file_key = "HoursForWorldItemRemoval"
 type = "number"
+versions = "<42"
 label = "World Item Removal Hours"
 description = "In-game hours before dropped items/corpses disappear (0 = never)"
 default = 0.0
@@ -889,6 +939,7 @@ name = "world_item_removal_list"
 restart_required = true
 file_key = "WorldItemRemovalList"
 type = "text"
+versions = "<42"
 label = "World Item Removal List"
 description = "Comma-separated list of items to auto-remove when placed on ground"
 default = "Base.Vest,Base.Shirt,Base.Blouse,Base.Skirt,Base.Shoes"
@@ -899,6 +950,8 @@ name = "blood_splat_lifespan_days"
 restart_required = true
 file_key = "BloodSplatLifespanDays"
 type = "number"
+format = "integer"
+step = 1
 label = "Blood Splat Lifespan"
 description = "Days before blood splats fade away (0 = never)"
 default = 0
@@ -911,11 +964,13 @@ name = "item_numbers_limit_per_container"
 restart_required = true
 file_key = "ItemNumbersLimitPerContainer"
 type = "number"
+format = "integer"
+step = 1
 label = "Item Limit Per Container"
 description = "Maximum items allowed per container (0 = unlimited)"
 default = 0
 min = 0
-max = 10000
+max = 9000
 group = "item"
 
 [[settings.fields]]
@@ -945,6 +1000,7 @@ name = "ping_frequency"
 restart_required = true
 file_key = "PingFrequency"
 type = "number"
+versions = "<42"
 label = "Ping Frequency"
 description = "How often the server checks connection to players (seconds)"
 default = 10
@@ -967,6 +1023,7 @@ name = "kick_fast_players"
 restart_required = true
 file_key = "KickFastPlayers"
 type = "boolean"
+versions = "<42"
 label = "Kick Speed Hackers"
 description = "Kick players moving faster than possible (may be buggy)"
 default = false
@@ -977,6 +1034,7 @@ name = "steam_port1"
 restart_required = true
 file_key = "SteamPort1"
 type = "number"
+versions = "<42"
 port = true
 label = "Steam Port 1"
 description = "First Steam networking port"
@@ -990,6 +1048,7 @@ name = "steam_port2"
 restart_required = true
 file_key = "SteamPort2"
 type = "number"
+versions = "<42"
 port = true
 label = "Steam Port 2"
 description = "Second Steam networking port"
@@ -1002,10 +1061,10 @@ group = "network"
 name = "steam_scoreboard"
 restart_required = true
 file_key = "SteamScoreboard"
-type = "text"
+type = "boolean"
 label = "Steam Scoreboard"
-description = "Show Steam names/avatars in player list (true/false/admin)"
-default = "true"
+description = "Show Steam names and avatars in the player list"
+default = false
 group = "network"
 
 [[settings.fields]]
@@ -1023,6 +1082,7 @@ name = "upnp_lease_time"
 restart_required = true
 file_key = "UPnPLeaseTime"
 type = "number"
+versions = "<42"
 label = "UPnP Lease Time"
 description = "UPnP port mapping lease time in seconds"
 default = 86400
@@ -1035,6 +1095,7 @@ name = "upnp_zero_lease_time_fallback"
 restart_required = true
 file_key = "UPnPZeroLeaseTimeFallback"
 type = "boolean"
+versions = "<42"
 label = "UPnP Zero Lease Fallback"
 description = "Fall back to zero lease time if specific lease fails"
 default = true
@@ -1045,6 +1106,7 @@ name = "upnp_force"
 restart_required = true
 file_key = "UPnPForce"
 type = "boolean"
+versions = "<42"
 label = "Force UPnP"
 description = "Force UPnP even if the router doesn't support it well"
 default = true
@@ -1065,6 +1127,7 @@ name = "use_tcp_for_map_downloads"
 restart_required = true
 file_key = "UseTCPForMapDownloads"
 type = "boolean"
+versions = "<42"
 label = "TCP Map Downloads"
 description = "Use TCP instead of UDP for map data downloads"
 default = false
@@ -1075,6 +1138,7 @@ name = "physics_delay"
 restart_required = true
 file_key = "PhysicsDelay"
 type = "number"
+versions = "<42"
 label = "Physics Delay"
 description = "Physics simulation delay in milliseconds"
 default = 500
@@ -1091,8 +1155,8 @@ label = "Fast Forward Multiplier"
 description = "Speed multiplier when fast-forwarding time"
 default = 40.0
 min = 1.0
-max = 200.0
-step = 5.0
+max = 100.0
+step = 0.1
 group = "world"
 
 [[settings.fields]]
@@ -1115,6 +1179,7 @@ name = "coop_server_launch_timeout"
 restart_required = true
 file_key = "CoopServerLaunchTimeout"
 type = "number"
+versions = "<42"
 label = "Co-op Launch Timeout"
 description = "Timeout in seconds for co-op server launch"
 default = 20
@@ -1127,6 +1192,7 @@ name = "coop_master_ping_timeout"
 restart_required = true
 file_key = "CoopMasterPingTimeout"
 type = "number"
+versions = "<42"
 label = "Co-op Ping Timeout"
 description = "Timeout in seconds for co-op master ping"
 default = 60
@@ -1141,6 +1207,7 @@ name = "voice_complexity"
 restart_required = true
 file_key = "VoiceComplexity"
 type = "number"
+versions = "<42"
 label = "Voice Complexity"
 description = "Opus voice codec complexity (1-10, higher = better quality)"
 default = 5
@@ -1153,6 +1220,7 @@ name = "voice_period"
 restart_required = true
 file_key = "VoicePeriod"
 type = "number"
+versions = "<42"
 label = "Voice Period"
 description = "Voice frame period in milliseconds"
 default = 20
@@ -1165,6 +1233,7 @@ name = "voice_sample_rate"
 restart_required = true
 file_key = "VoiceSampleRate"
 type = "number"
+versions = "<42"
 label = "Voice Sample Rate"
 description = "Voice sample rate in Hz"
 default = 24000
@@ -1177,6 +1246,7 @@ name = "voice_buffering"
 restart_required = true
 file_key = "VoiceBuffering"
 type = "number"
+versions = "<42"
 label = "Voice Buffering"
 description = "Voice buffering in milliseconds"
 default = 8000
@@ -1193,8 +1263,8 @@ label = "Voice Min Distance"
 description = "Minimum distance for voice attenuation"
 default = 10.0
 min = 0.0
-max = 100.0
-step = 1.0
+max = 100000.0
+step = 0.1
 group = "communication"
 
 [[settings.fields]]
@@ -1204,10 +1274,10 @@ file_key = "VoiceMaxDistance"
 type = "number"
 label = "Voice Max Distance"
 description = "Maximum distance for hearing voice chat"
-default = 300.0
-min = 10.0
-max = 1000.0
-step = 10.0
+default = 100.0
+min = 0.0
+max = 100000.0
+step = 0.1
 group = "communication"
 
 [[settings.fields]]
@@ -1247,6 +1317,7 @@ name = "discord_channel"
 restart_required = true
 file_key = "DiscordChannel"
 type = "text"
+versions = "<42"
 label = "Discord Channel"
 description = "Discord channel name for server messages"
 default = ""
@@ -1257,6 +1328,7 @@ name = "discord_channel_id"
 restart_required = true
 file_key = "DiscordChannelID"
 type = "text"
+versions = "<42"
 label = "Discord Channel ID"
 description = "Discord channel ID for server messages"
 default = ""
@@ -1343,6 +1415,7 @@ name = "zombie_update_max_high_priority"
 restart_required = true
 file_key = "ZombieUpdateMaxHighPriority"
 type = "number"
+versions = "<42"
 label = "Zombie Max High Priority Updates"
 description = "Maximum number of high-priority zombie updates per tick"
 default = 50
@@ -1355,6 +1428,7 @@ name = "zombie_update_delta"
 restart_required = true
 file_key = "ZombieUpdateDelta"
 type = "number"
+versions = "<42"
 label = "Zombie Update Delta"
 description = "Time delta between zombie updates"
 default = 0.5
@@ -1368,6 +1442,7 @@ name = "zombie_update_radius_low_priority"
 restart_required = true
 file_key = "ZombieUpdateRadiusLowPriority"
 type = "number"
+versions = "<42"
 label = "Zombie Low Priority Radius"
 description = "Radius for low-priority zombie updates"
 default = 45.0
@@ -1381,6 +1456,7 @@ name = "zombie_update_radius_high_priority"
 restart_required = true
 file_key = "ZombieUpdateRadiusHighPriority"
 type = "number"
+versions = "<42"
 label = "Zombie High Priority Radius"
 description = "Radius for high-priority zombie updates"
 default = 10.0
@@ -1404,270 +1480,1679 @@ name = "save_transaction_id"
 restart_required = true
 file_key = "SaveTransactionID"
 type = "boolean"
+versions = "<42"
 label = "Save Transaction ID"
 description = "Save transaction ID for debugging"
 default = false
 group = "advanced"
 
+[[settings.fields]]
+name = "pvp_log_tool_chat"
+restart_required = true
+file_key = "PVPLogToolChat"
+versions = ">=42"
+type = "boolean"
+label = "Log PvP in chat"
+default = true
+group = "pvp"
+
+[[settings.fields]]
+name = "pvp_log_tool_file"
+restart_required = true
+file_key = "PVPLogToolFile"
+versions = ">=42"
+type = "boolean"
+label = "Log PvP to file"
+default = true
+group = "pvp"
+
+[[settings.fields]]
+name = "username_disguises"
+restart_required = true
+file_key = "UsernameDisguises"
+versions = ">=42"
+type = "boolean"
+label = "Username disguises"
+default = false
+group = "player"
+
+[[settings.fields]]
+name = "hide_disguised_user_name"
+restart_required = true
+file_key = "HideDisguisedUserName"
+versions = ">=42"
+type = "boolean"
+label = "Hide disguised names"
+default = false
+group = "player"
+
+[[settings.fields]]
+name = "switch_zombies_ownership_each_update"
+restart_required = true
+file_key = "SwitchZombiesOwnershipEachUpdate"
+versions = ">=42"
+type = "boolean"
+label = "Transfer zombie control each update"
+default = false
+group = "mob"
+
+[[settings.fields]]
+name = "safety_disconnect_delay"
+restart_required = true
+file_key = "SafetyDisconnectDelay"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Safety disconnect delay (s)"
+default = 60
+min = 0
+max = 60
+step = 1
+group = "pvp"
+
+[[settings.fields]]
+name = "spawn_items"
+restart_required = true
+file_key = "SpawnItems"
+versions = ">=42"
+type = "text"
+label = "Starting items"
+default = ""
+group = "item"
+
+[[settings.fields]]
+name = "reset_id"
+restart_required = true
+file_key = "ResetID"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "World reset ID (may reset characters)"
+min = 0
+max = 2147483647
+step = 1
+group = "advanced"
+
+[[settings.fields]]
+name = "safehouse_prevents_loot_respawn"
+restart_required = true
+file_key = "SafehousePreventsLootRespawn"
+versions = ">=42"
+type = "boolean"
+label = "Prevent safehouse loot respawn"
+default = true
+group = "building"
+
+[[settings.fields]]
+name = "announce_animal_death"
+restart_required = true
+file_key = "AnnounceAnimalDeath"
+versions = ">=42"
+type = "boolean"
+label = "Announce animal deaths"
+default = false
+group = "mob"
+
+[[settings.fields]]
+name = "safehouse_allow_non_residential"
+restart_required = true
+file_key = "SafehouseAllowNonResidential"
+versions = ">=42"
+type = "boolean"
+label = "Allow non-residential safehouses"
+default = false
+group = "building"
+
+[[settings.fields]]
+name = "safehouse_disable_disguises"
+restart_required = true
+file_key = "SafehouseDisableDisguises"
+versions = ">=42"
+type = "boolean"
+label = "Disable disguises in safehouses"
+default = true
+group = "building"
+
+[[settings.fields]]
+name = "max_safezone_size"
+restart_required = true
+file_key = "MaxSafezoneSize"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Maximum safe zone size"
+default = 20000
+min = 0
+max = 2147483647
+step = 1
+group = "building"
+
+[[settings.fields]]
+name = "sledgehammer_only_in_safehouse"
+restart_required = true
+file_key = "SledgehammerOnlyInSafehouse"
+versions = ">=42"
+type = "boolean"
+label = "Restrict sledgehammers to safehouses"
+default = false
+group = "building"
+
+[[settings.fields]]
+name = "war"
+restart_required = true
+file_key = "War"
+versions = ">=42"
+type = "boolean"
+label = "Enable war"
+default = false
+group = "pvp"
+
+[[settings.fields]]
+name = "war_start_delay"
+restart_required = true
+file_key = "WarStartDelay"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "War start delay (s)"
+default = 600
+min = 60
+max = 2147483647
+step = 1
+group = "pvp"
+
+[[settings.fields]]
+name = "war_duration"
+restart_required = true
+file_key = "WarDuration"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "War duration (s)"
+default = 3600
+min = 60
+max = 2147483647
+step = 1
+group = "pvp"
+
+[[settings.fields]]
+name = "war_safehouse_hit_points"
+restart_required = true
+file_key = "WarSafehouseHitPoints"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Safehouse health during war"
+default = 3
+min = 0
+max = 2147483647
+step = 1
+group = "pvp"
+
+[[settings.fields]]
+name = "server_player_id"
+restart_required = true
+file_key = "ServerPlayerID"
+versions = ">=42"
+type = "text"
+label = "Server player ID (may reset characters)"
+group = "advanced"
+
+[[settings.fields]]
+name = "discord_chat_channel"
+restart_required = true
+file_key = "DiscordChatChannel"
+versions = ">=42"
+type = "text"
+label = "Discord chat channel"
+default = ""
+group = "integration"
+
+[[settings.fields]]
+name = "discord_log_channel"
+restart_required = true
+file_key = "DiscordLogChannel"
+versions = ">=42"
+type = "text"
+label = "Discord log channel"
+default = ""
+group = "integration"
+
+[[settings.fields]]
+name = "discord_command_channel"
+restart_required = true
+file_key = "DiscordCommandChannel"
+versions = ">=42"
+type = "text"
+label = "Discord command channel"
+default = ""
+group = "integration"
+
+[[settings.fields]]
+name = "webhook_address"
+restart_required = true
+file_key = "WebhookAddress"
+versions = ">=42"
+type = "password"
+label = "Slack webhook URL"
+default = ""
+group = "integration"
+
+[[settings.fields]]
+name = "allow_coop"
+restart_required = true
+file_key = "AllowCoop"
+versions = ">=42"
+type = "boolean"
+label = "Allow co-op"
+default = true
+group = "player"
+
+[[settings.fields]]
+name = "knocked_down_allowed"
+restart_required = true
+file_key = "KnockedDownAllowed"
+versions = ">=42"
+type = "boolean"
+label = "Allow knockdowns"
+default = false
+group = "player"
+
+[[settings.fields]]
+name = "sneak_mode_hide_from_other_players"
+restart_required = true
+file_key = "SneakModeHideFromOtherPlayers"
+versions = ">=42"
+type = "boolean"
+label = "Hide sneaking players"
+default = true
+group = "player"
+
+[[settings.fields]]
+name = "ultra_speed_doesnot_affect_to_animals"
+restart_required = true
+file_key = "UltraSpeedDoesnotAffectToAnimals"
+versions = ">=42"
+type = "boolean"
+label = "Exclude animals from fast-forward"
+default = false
+group = "mob"
+
+[[settings.fields]]
+name = "login_queue_enabled"
+restart_required = true
+file_key = "LoginQueueEnabled"
+versions = ">=42"
+type = "boolean"
+label = "Enable login queue"
+default = false
+group = "network"
+
+[[settings.fields]]
+name = "login_queue_connect_timeout"
+restart_required = true
+file_key = "LoginQueueConnectTimeout"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Login queue timeout (s)"
+default = 60
+min = 20
+max = 1200
+step = 1
+group = "network"
+
+[[settings.fields]]
+name = "disable_safehouse_when_owner_connected"
+restart_required = true
+file_key = "DisableSafehouseWhenOwnerConnected"
+versions = ">=42"
+type = "boolean"
+label = "Suspend safehouse protection while owner is online"
+default = false
+group = "building"
+
+[[settings.fields]]
+name = "client_action_logs"
+restart_required = true
+file_key = "ClientActionLogs"
+versions = ">=42"
+type = "text"
+label = "Client actions to log"
+default = "ISEnterVehicle;ISExitVehicle;ISTakeEngineParts;"
+group = "advanced"
+
+[[settings.fields]]
+name = "perk_logs"
+restart_required = true
+file_key = "PerkLogs"
+versions = ">=42"
+type = "boolean"
+label = "Log skills"
+default = true
+group = "advanced"
+
+[[settings.fields]]
+name = "map_remote_player_visibility"
+restart_required = true
+file_key = "MapRemotePlayerVisibility"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Map visibility of other players"
+default = 1
+min = 1
+max = 4
+step = 1
+group = "player"
+
+[[settings.fields]]
+name = "backups_count"
+restart_required = true
+file_key = "BackupsCount"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Backups to retain"
+default = 5
+min = 1
+max = 300
+step = 1
+group = "advanced"
+
+[[settings.fields]]
+name = "backups_on_start"
+restart_required = true
+file_key = "BackupsOnStart"
+versions = ">=42"
+type = "boolean"
+label = "Back up on startup"
+default = true
+group = "advanced"
+
+[[settings.fields]]
+name = "backups_on_version_change"
+restart_required = true
+file_key = "BackupsOnVersionChange"
+versions = ">=42"
+type = "boolean"
+label = "Back up on version change"
+default = true
+group = "advanced"
+
+[[settings.fields]]
+name = "backups_period"
+restart_required = true
+file_key = "BackupsPeriod"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Backup interval (min)"
+default = 0
+min = 0
+max = 1500
+step = 1
+group = "advanced"
+
+[[settings.fields]]
+name = "disable_vehicle_towing"
+restart_required = true
+file_key = "DisableVehicleTowing"
+versions = ">=42"
+type = "boolean"
+label = "Disable vehicle towing"
+default = false
+group = "world"
+
+[[settings.fields]]
+name = "disable_trailer_towing"
+restart_required = true
+file_key = "DisableTrailerTowing"
+versions = ">=42"
+type = "boolean"
+label = "Disable trailer towing"
+default = false
+group = "world"
+
+[[settings.fields]]
+name = "disable_burnt_towing"
+restart_required = true
+file_key = "DisableBurntTowing"
+versions = ">=42"
+type = "boolean"
+label = "Disable towing burnt vehicles"
+default = false
+group = "world"
+
+[[settings.fields]]
+name = "bad_word_list_file"
+restart_required = true
+file_key = "BadWordListFile"
+versions = ">=42"
+type = "text"
+format = "path"
+label = "Blocked words file"
+default = ""
+group = "communication"
+
+[[settings.fields]]
+name = "good_word_list_file"
+restart_required = true
+file_key = "GoodWordListFile"
+versions = ">=42"
+type = "text"
+format = "path"
+label = "Allowed words file"
+default = ""
+group = "communication"
+
+[[settings.fields]]
+name = "bad_word_policy"
+restart_required = true
+file_key = "BadWordPolicy"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Blocked word action"
+default = 3
+min = 1
+max = 3
+step = 1
+group = "communication"
+
+[[settings.fields]]
+name = "bad_word_replacement"
+restart_required = true
+file_key = "BadWordReplacement"
+versions = ">=42"
+type = "text"
+label = "Blocked word replacement"
+default = "[HIDDEN]"
+group = "communication"
+
+[[settings.fields]]
+name = "multiplayer_statistics_period"
+restart_required = true
+file_key = "MultiplayerStatisticsPeriod"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Statistics interval (s)"
+default = 1
+min = 0
+max = 10
+step = 1
+group = "advanced"
+
+[[settings.fields]]
+name = "disable_scoreboard"
+restart_required = true
+file_key = "DisableScoreboard"
+versions = ">=42"
+type = "boolean"
+label = "Disable scoreboard"
+default = false
+group = "player"
+
+[[settings.fields]]
+name = "hide_admins_in_player_list"
+restart_required = true
+file_key = "HideAdminsInPlayerList"
+versions = ">=42"
+type = "boolean"
+label = "Hide admins from player list"
+default = false
+group = "admin"
+
+[[settings.fields]]
+name = "max_packets_per_second"
+restart_required = true
+file_key = "MaxPacketsPerSecond"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Maximum packets per second"
+default = 300
+min = 100
+max = 1000
+step = 1
+group = "network"
+
+[[settings.fields]]
+name = "show_coordinates"
+restart_required = true
+file_key = "ShowCoordinates"
+versions = ">=42"
+type = "boolean"
+label = "Show coordinates"
+default = false
+group = "world"
+
+[[settings.fields]]
+name = "seed"
+restart_required = true
+file_key = "Seed"
+versions = ">=42"
+type = "text"
+label = "New world seed"
+default = ""
+group = "world"
+
+[[settings.fields]]
+name = "use_physics_hit_reaction"
+restart_required = true
+file_key = "UsePhysicsHitReaction"
+versions = ">=42"
+type = "boolean"
+label = "Physics-based hit reactions"
+default = false
+group = "player"
+
+[[settings.fields]]
+name = "chat_message_character_limit"
+restart_required = true
+file_key = "ChatMessageCharacterLimit"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Chat character limit"
+default = 200
+min = 64
+max = 1024
+step = 1
+group = "communication"
+
+[[settings.fields]]
+name = "chat_message_slow_mode_time"
+restart_required = true
+file_key = "ChatMessageSlowModeTime"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Chat cooldown (s)"
+default = 3
+min = 1
+max = 30
+step = 1
+group = "communication"
+
+[[settings.fields]]
+name = "anti_cheat_checksum"
+restart_required = true
+file_key = "AntiCheatChecksum"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (Checksum)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_hit"
+restart_required = true
+file_key = "AntiCheatHit"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (Hit)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_no_clip"
+restart_required = true
+file_key = "AntiCheatNoClip"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (NoClip)"
+default = 4
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_packet_exception"
+restart_required = true
+file_key = "AntiCheatPacketException"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (PacketException)"
+default = 4
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_packet_rate"
+restart_required = true
+file_key = "AntiCheatPacketRate"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (PacketRate)"
+default = 3
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_permission"
+restart_required = true
+file_key = "AntiCheatPermission"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (Permission)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_player"
+restart_required = true
+file_key = "AntiCheatPlayer"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (Player)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_safehouse"
+restart_required = true
+file_key = "AntiCheatSafeHouse"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (SafeHouse)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_safety"
+restart_required = true
+file_key = "AntiCheatSafety"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (Safety)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_speed"
+restart_required = true
+file_key = "AntiCheatSpeed"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (Speed)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
+[[settings.fields]]
+name = "anti_cheat_xp"
+restart_required = true
+file_key = "AntiCheatXP"
+versions = ">=42"
+type = "number"
+format = "integer"
+label = "Anti-cheat (XP)"
+default = 2
+min = 1
+max = 4
+step = 1
+group = "admin"
+
 # ═══════════════════════════════════════════════════════════
 #                       COMMANDS
 # ═══════════════════════════════════════════════════════════
 
+[patterns]
+command_log = '''(?:LOG[ \t]*:[ \t]+General[ \t]+[^>\r\n]*>[ \t]*)?'''
+
 [commands]
+# 콘솔에 다시 찍힌 명령과 실제 서버의 반환 줄을 구별한다. RCON 답에는 로그 앞부분이 없다.
+failure_patterns = [
+    '''(?im)^{command_log}(?:This user can't be kicked|No connection for player .+|Item .+ doesn't exist|Unknown vehicle script ".+"|ERROR: I can not spawn the vehicle\. Invalid position\. Try to change position|invalid outfit .+|Cannot find (?:player with username|connection for player) .+|Player .+ (?:not a member of safehouse .+|is already a member of safehouse)|An Observer can only teleport himself|Specify a player to create the horde near to|Need player to teleport to, ex /teleport user1 user2)\.?[ \t]*\r?$''',
+    '(?im)^ERROR:[ \t]+General[ \t]+[^>\r\n]*>[ \t]*GameServer\.main> Exception thrown[ \t]*\r?\n(?:[^\r\n]*\r?\n){0,8}[ \t]*zombie\.commands\.serverCommands\.\w+Command\.(?:Command|process)\([^\r\n]+\)[ \t]*\r?$',
+    '(?im)^{command_log}Set log level\. Use /log [^\r\n]*"log severity"[ \t]*\r?$',
+    "(?im)^{command_log}Access Level '[^'\\r\\n]*' unknown, list of access level: [^\\r\\n]+\\r?$",
+    '(?im)^{command_log}A user with this name already exists\.?\s*$',
+    "(?im)^{command_log}(?:User .+ (?:not found|doesn't exist|does not exist|is not online|is not in the whitelist)|Can't find player .+|(?:No such user|No connection for user)\\b.*|Player .+ not found)\\.?\\s*$",
+    "(?im)^{command_log}(?:Unknown command\\b.*|Unknown Lua file.*|Invalid (?:intensity value|duration value|location(?: [-0-9,]+)?|z)|Wrong arguments!|Pass a username(?: or coordinate)?|Not in a room|Z coordinate must be 0 for now)\\.?\\s*$",
+    "(?im)^{command_log}(?:Cannot spawn over 100 items at a time|Zombie spawn commands are capped at 500 maximum zombies per command|DebugLog save failed|Subsystem error:.*|(?:Command|Option|Item|Vehicle|Role|Safehouse) .+ (?:not found|does not exist|is invalid))\\.?\\s*$",
+]
+redact_patterns = [
+    '(?i)(?:\* (?:DiscordToken|WebhookAddress|RCONPassword|AdminPassword|Password)=|Option : (?:DiscordToken|WebhookAddress|RCONPassword|AdminPassword|Password) is now : )(?P<secret>[^\r\n]+)$',
+    '(?i)\bYour new password is (?P<secret>[^\r\n]+)$',
+    "(?i)\\b(?:adduser|setpassword)\\s+(?:\"[^\"\\r\\n]+\"|\\S+)\\s+(?P<secret>.+)$",
+    "(?i)\\bchangeoption\\s+\\w+\\s+(?P<secret>.+)$",
+]
 
 [[commands.fields]]
 name = "servermsg"
-risk = "safe"
 label = "Announce"
-description = "Broadcast a message to all connected players"
+risk = "caution"
+remote = true
 method = "console"
 console_template = "servermsg \"{message}\""
+reply_pattern = "(?im)^{command_log}Message sent\\.[ \\t]*\\r?$"
+description = "Broadcast a message to all connected players"
 inputs = [
-    { name = "message", type = "text", label = "Message", required = true, placeholder = "Enter message to broadcast" }
+    { name = "message", type = "text", required = true, syntax = "rest", label = "Message", placeholder = "Enter message to broadcast" }
 ]
 
 [[commands.fields]]
 name = "players"
-risk = "safe"
 label = "Player List"
-description = "View list of connected players"
+risk = "safe"
+remote = false
 method = "console"
 console_template = "players"
+reply_pattern = "(?im)^{command_log}Players connected \\((?P<count>[0-9]+)\\):[ \\t]*\\r?$"
+description = "View list of connected players"
 inputs = []
-# 디스코드·챗봇의 접속자 목록은 데몬 `players`([status] players)가 한다
-remote = false
 
 [[commands.fields]]
 name = "save"
-risk = "safe"
 label = "Save World"
-description = "Save the current game world"
+risk = "safe"
+remote = true
 method = "console"
 console_template = "save"
+reply_pattern = "(?im)^{command_log}Saving finish[ \\t]*\\r?$"
+description = "Save the current game world"
 inputs = []
 
 [[commands.fields]]
-name = "kick"
-risk = "danger"
-label = "Kick Player"
-description = "Kick a player from the server"
-# 콘솔 템플릿으로 두지 않는다: 빈 이유가 `-r ""`로 나가면 서버가 명령을 거절한다. lifecycle.command()가 이유가 있을 때만 -r을 붙인다
-method = "module"
-inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" },
-    { name = "reason", type = "text", label = "Reason", required = false, placeholder = "Optional kick reason" }
-]
-
-[[commands.fields]]
-name = "banuser"
-risk = "danger"
-label = "Ban Player"
-description = "Ban a player from the server"
-method = "module"
-inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" },
-    { name = "reason", type = "text", label = "Reason", required = false, placeholder = "Optional ban reason" }
-]
-
-[[commands.fields]]
-name = "unbanuser"
-risk = "danger"
-label = "Unban Player"
-description = "Unban a previously banned player"
-method = "console"
-console_template = "unbanuser \"{player}\""
-inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" }
-]
-
-[[commands.fields]]
-name = "adduser"
-risk = "danger"
-label = "Add User"
-description = "Add a new user to the whitelist"
-method = "console"
-console_template = "adduser \"{username}\" \"{password}\""
-inputs = [
-    { name = "username", type = "text", label = "Username", required = true, placeholder = "Account username" },
-    { name = "password", type = "password", label = "Password", required = true, placeholder = "Account password" }
-]
-
-[[commands.fields]]
-name = "setaccesslevel"
-risk = "danger"
-label = "Set Access Level"
-description = "Set a player's access level"
-method = "console"
-console_template = "setaccesslevel \"{player}\" \"{level}\""
-inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" },
-    { name = "level", type = "select", label = "Access Level", required = true, options = ["admin", "moderator", "overseer", "gm", "observer", "none"] }
-]
-
-[[commands.fields]]
-name = "teleport"
-risk = "caution"
-label = "Teleport"
-description = "Teleport a player to another player"
-method = "console"
-console_template = "teleport \"{player}\" \"{target}\""
-inputs = [
-    { name = "player", type = "text", label = "Player", required = true, placeholder = "Player to teleport" },
-    { name = "target", type = "text", label = "Target", required = true, placeholder = "Destination player" }
-]
-
-[[commands.fields]]
-name = "teleportto"
-risk = "caution"
-label = "Teleport To Coords"
-description = "Teleport to specific coordinates"
-method = "console"
-console_template = "teleportto {coords}"
-inputs = [
-    { name = "coords", type = "text", label = "Coordinates", required = true, placeholder = "x,y,z (e.g. 10000,11000,0)" }
-]
-
-[[commands.fields]]
-name = "createhorde"
-risk = "danger"
-label = "Create Horde"
-description = "Spawn a zombie horde near a player"
-method = "console"
-console_template = "createhorde {count} \"{player}\""
-inputs = [
-    { name = "count", type = "number", label = "Zombie Count", required = true, default = 50, min = 1, max = 500 },
-    { name = "player", type = "text", label = "Player", required = true, placeholder = "Target player" }
-]
-
-[[commands.fields]]
-name = "godmod"
-risk = "caution"
-label = "God Mode"
-description = "Make a player invincible"
-method = "console"
-console_template = "godmod \"{player}\" -{value}"
-inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" },
-    { name = "value", type = "select", label = "Enabled", required = true, options = ["true", "false"] }
-]
-
-[[commands.fields]]
-name = "invisible"
-risk = "caution"
-label = "Invisible"
-description = "Make a player invisible to zombies"
-method = "console"
-console_template = "invisible \"{player}\" -{value}"
-inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" },
-    { name = "value", type = "select", label = "Enabled", required = true, options = ["true", "false"] }
-]
-
-[[commands.fields]]
-name = "startrain"
+name = "help"
+label = "Command help"
 risk = "safe"
-label = "Start Rain"
-description = "Start raining on the server"
+remote = false
 method = "console"
-console_template = "startrain"
-inputs = []
-
-[[commands.fields]]
-name = "stoprain"
-risk = "safe"
-label = "Stop Rain"
-description = "Stop raining on the server"
-method = "console"
-console_template = "stoprain"
-inputs = []
-
-[[commands.fields]]
-name = "chopper"
-risk = "caution"
-label = "Helicopter Event"
-description = "Trigger a helicopter event on a random player"
-method = "console"
-console_template = "chopper"
-inputs = []
-
-[[commands.fields]]
-name = "gunshot"
-risk = "caution"
-label = "Gunshot Sound"
-description = "Place a gunshot sound on a random player"
-method = "console"
-console_template = "gunshot"
-inputs = []
-
-[[commands.fields]]
-name = "additem"
-risk = "caution"
-label = "Give Item"
-description = "Give an item to a player"
-method = "console"
-console_template = "additem \"{player}\" \"{item}\" {count}"
+console_template = "help {topic}"
+reply_pattern = '(?im)^{command_log}(?:List of server commands[ \t]*:[ \t]*(?:\r?\n\* [\w-]+[ \t]*:[^\r\n]*)*|(?:Adds|Ban|Block|Broadcast|Change|Control|Get|Give|Kick|Makes?|Release|Reload|Removes?|Set|Spawn|Starts|Teleport|Unban|Use)\b[^>\r\n]*/[\w-]+[^\r\n]*|List all connected players|Sound a building alarm [^\r\n]+|Indicates whether a mod [^\r\n]+|Place a (?:helicopter event|gunshot sound) on a random player|Help|Save (?:and quit the server|the current world)|Reload server options [^\r\n]+|Show the list of current server options and values\.|Stop (?:raining|weather) on the server)[ \t]*\r?$'
+description = "Usage help [<topic>]"
 inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" },
-    { name = "item", type = "text", label = "Item ID", required = true, placeholder = "e.g. Base.Axe" },
-    { name = "count", type = "number", label = "Count", required = false, default = 1, min = 1, max = 1000 }
+    { name = "topic", type = "text", required = false, pattern = "[A-Za-z0-9_]+", label = "Topic" }
 ]
 
 [[commands.fields]]
-name = "addxp"
-risk = "caution"
-label = "Give XP"
-description = "Give experience to a player"
+name = "stats"
+label = "Server statistics"
+risk = "safe"
+remote = false
 method = "console"
-console_template = "addxp \"{player}\" {perk}={amount}"
+console_template = "stats {topic} {detail}"
+reply_pattern = '(?im)^{command_log}(?:(?P<version>[0-9]+(?:\.[0-9]+){2,3}) [a-f0-9]{8,40}|game, performance, pool, connection, network,|[a-z][-a-z]*: -?[0-9]+(?:\.[0-9]+)?(?:\r?\n[a-z][-a-z]*: -?[0-9]+(?:\.[0-9]+)?)*)[ \t]*\r?$'
+description = "Usage stats version / stats list / stats game all"
 inputs = [
-    { name = "player", type = "text", label = "Player Name", required = true, placeholder = "Player username" },
-    { name = "perk", type = "text", label = "Perk Name", required = true, placeholder = "e.g. Woodwork, Cooking" },
-    { name = "amount", type = "number", label = "XP Amount", required = true, default = 100, min = 1, max = 100000 }
+    { name = "topic", type = "text", required = true, pattern = "[a-zA-Z0-9_.-]+", label = "Topic" },
+    { name = "detail", type = "text", required = false, syntax = "quoted", label = "Detail" }
 ]
 
 [[commands.fields]]
 name = "showoptions"
-risk = "safe"
 label = "Show Options"
-description = "Display current server option values"
+risk = "safe"
+remote = false
 method = "console"
 console_template = "showoptions"
+reply_pattern = '(?im)^{command_log}List of Server Options:[ \t]*(?:\r?\n\* [a-z0-9_]+=[^\r\n]*)*[ \t]*\r?$'
+description = "Display current server option values"
 inputs = []
 
 [[commands.fields]]
-name = "reloadoptions"
-risk = "danger"
-label = "Reload Options"
-description = "Reload server options from INI file"
+name = "list"
+label = "List animals"
+risk = "safe"
+remote = false
 method = "console"
-console_template = "reloadoptions"
+console_template = "list {category}"
+reply_pattern = '(?im)^{command_log}Server animals list:[ \t]*\r?$'
+description = "Usage list animals"
+inputs = [
+    { name = "category", type = "select", required = true, options = ["animals"], label = "Category" }
+]
+
+[[commands.fields]]
+name = "checkModsNeedUpdate"
+label = "Check mod updates"
+risk = "safe"
+remote = false
+method = "console"
+console_template = "checkModsNeedUpdate"
+disabled_when = { field = "no_steam", equals = true }
+description = "Usage checkModsNeedUpdate"
 inputs = []
+
+[[commands.fields]]
+name = "clear"
+label = "Clear console"
+risk = "safe"
+remote = false
+method = "console"
+console_template = "clear"
+reply_pattern = "(?im)^{command_log}Console cleared[ \\t]*\\r?$"
+description = "Usage clear"
+inputs = []
+
+[[commands.fields]]
+name = "kick"
+label = "Kick Player"
+risk = "danger"
+remote = true
+console_heads = ["kick"]
+method = "module"
+description = "Kick a player from the server"
+reply_pattern = '''(?im)^{command_log}User .+ kicked\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" },
+    { name = "reason", type = "text", required = false, label = "Reason", placeholder = "Optional kick reason" }
+]
+
+[[commands.fields]]
+name = "banuser"
+label = "Ban Player"
+risk = "danger"
+remote = true
+console_heads = ["banuser"]
+method = "module"
+reply_pattern = '(?im)^{command_log}System banned user [^\r\n]+[ \t]*\r?$'
+description = "Ban a player from the server"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" },
+    { name = "reason", type = "text", required = false, syntax = "quoted", label = "Reason", placeholder = "Optional ban reason" },
+    { name = "ip", type = "boolean", required = false, label = "Ban IP too" }
+]
+
+[[commands.fields]]
+name = "unbanuser"
+label = "Unban Player"
+risk = "danger"
+remote = true
+method = "console"
+console_template = "unbanuser {player}"
+reply_pattern = '(?im)^{command_log}System unbanned user [^\r\n]+[ \t]*\r?$'
+description = "Unban a previously banned player"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" }
+]
+
+[[commands.fields]]
+name = "banip"
+label = "Ban IP address"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "banip {address}"
+reply_pattern = '(?im)^{command_log}System banned IP [0-9a-f.:]+[ \t]*\r?$'
+description = "Usage banip <address>"
+inputs = [
+    { name = "address", type = "text", required = true, pattern = "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}", label = "IPv4 address" }
+]
+
+[[commands.fields]]
+name = "unbanip"
+label = "Unban IP address"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "unbanip {address}"
+reply_pattern = '(?im)^{command_log}System unbanned IP [0-9a-f.:]+[ \t]*\r?$'
+description = "Usage unbanip <address>"
+inputs = [
+    { name = "address", type = "text", required = true, pattern = "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}", label = "IPv4 address" }
+]
+
+[[commands.fields]]
+name = "banid"
+label = "Ban Steam ID"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "banid {steam_id}"
+disabled_when = { field = "no_steam", equals = true }
+description = "Usage banid <steam_id>"
+inputs = [
+    { name = "steam_id", type = "text", required = true, pattern = "[0-9]{17}", label = "Steam ID (17 digits)" }
+]
+
+[[commands.fields]]
+name = "unbanid"
+label = "Unban Steam ID"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "unbanid {steam_id}"
+disabled_when = { field = "no_steam", equals = true }
+description = "Usage unbanid <steam_id>"
+inputs = [
+    { name = "steam_id", type = "text", required = true, pattern = "[0-9]{17}", label = "Steam ID (17 digits)" }
+]
+
+[[commands.fields]]
+name = "addsteamid"
+label = "Allow Steam ID"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "addsteamid {steam_id}"
+disabled_when = { field = "no_steam", equals = true }
+description = "Usage addsteamid <steam_id>"
+inputs = [
+    { name = "steam_id", type = "text", required = true, pattern = "[0-9]{17}", label = "Steam ID (17 digits)" }
+]
+
+[[commands.fields]]
+name = "removesteamid"
+label = "Remove Steam ID from allowlist"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "removesteamid {steam_id}"
+disabled_when = { field = "no_steam", equals = true }
+description = "Usage removesteamid <steam_id>"
+inputs = [
+    { name = "steam_id", type = "text", required = true, pattern = "[0-9]{17}", label = "Steam ID (17 digits)" }
+]
+
+[[commands.fields]]
+name = "voiceban"
+label = "Set voice chat ban"
+risk = "danger"
+remote = true
+method = "console"
+console_template = "voiceban {player} {value}"
+description = "Usage voiceban <player> [-true/-false]"
+reply_pattern = '''(?im)^{command_log}User .+ voice is (?:un)?banned\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" },
+    { name = "value", type = "select", required = false, options = ["-true", "-false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "adduser"
+reply_pattern = '(?im)^{command_log}User .+ created with password\.?\s*$'
+label = "Add User"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "adduser {username} {password}"
+sensitive = true
+description = "Create a user with an optional password"
+inputs = [
+    { name = "username", type = "text", required = true, syntax = "quoted", label = "Username", placeholder = "Account username" },
+    { name = "password", type = "password", required = false, syntax = "quoted", label = "Password", placeholder = "Account password" }
+]
+
+[[commands.fields]]
+name = "setpassword"
+reply_pattern = '(?im)^{command_log}Your new password is [^\r\n]+\.?\s*$'
+label = "Change account password"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "setpassword {username} {password}"
+sensitive = true
+description = "Usage setpassword <username> <password>"
+inputs = [
+    { name = "username", type = "text", required = true, syntax = "quoted", label = "Username" },
+    { name = "password", type = "password", required = true, syntax = "quoted", label = "Password" }
+]
+
+[[commands.fields]]
+name = "removeuserfromwhitelist"
+reply_pattern = '(?im)^{command_log}User .+ removed from white list\.?\s*$'
+label = "Remove player from allowlist"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "removeuserfromwhitelist {player}"
+description = "Usage removeuserfromwhitelist <player>"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "grantadmin"
+label = "Grant administrator role"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "grantadmin {player}"
+reply_pattern = '(?im)^{command_log}User [^\r\n]+ is now admin\.?\r?$'
+description = "Usage grantadmin <player>"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "removeadmin"
+label = "Revoke administrator role"
+risk = "danger"
+remote = false
+method = "module"
+console_heads = ["setaccesslevel", "removeadmin"]
+reply_pattern = '(?im)^{command_log}User [^\r\n]+ is now user\.?\r?$'
+description = "Usage removeadmin <player>"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "debugplayer"
+label = "Toggle player debug mode"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "debugplayer {player}"
+description = "Usage debugplayer <player>"
+reply_pattern = '''(?im)^{command_log}debug (?:on|off)[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "setaccesslevel"
+label = "Set Access Level"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "setaccesslevel {player} {level}"
+reply_pattern = '(?im)^{command_log}User [^\r\n]+ is now [a-z0-9_]+\.?\r?$'
+description = "Assign a server role to a player (user resets the role)"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" },
+    { name = "level", type = "text", required = true, syntax = "quoted", pattern = "[A-Za-z0-9_]+", placeholder = "user", label = "Access Level" }
+]
+
+[[commands.fields]]
+name = "teleport"
+label = "Teleport"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "teleport {player} {target}"
+description = "Teleport a player to another player"
+reply_pattern = '''(?im)^{command_log}teleported (?:to .+ please wait two seconds to show the map around you\.|.+ to .+)[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player", placeholder = "Player to teleport" },
+    { name = "target", type = "text", required = true, syntax = "quoted", label = "Target", placeholder = "Destination player" }
+]
+
+[[commands.fields]]
+name = "teleportplayer"
+label = "Teleport player to player"
+risk = "caution"
+remote = true
+method = "console"
+versions = ">=42"
+console_template = "teleportplayer {player} {target}"
+description = "Usage teleportplayer <player> <target>"
+reply_pattern = '''(?im)^{command_log}teleported .+ to .+[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" },
+    { name = "target", type = "text", required = true, syntax = "quoted", label = "Target" }
+]
+
+[[commands.fields]]
+name = "teleportto"
+label = "Teleport To Coords"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "teleportto {player} {coords}"
+description = "Teleport the selected player to coordinates (x,y,z)"
+reply_pattern = '''(?im)^{command_log}(?:[^<\r\n]+ )?teleported to [-\d.,]+ please wait two seconds to show the map around you\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" },
+    { name = "coords", type = "text", required = true, pattern = "-?[0-9]+(?:\\.[0-9]+)?,-?[0-9]+(?:\\.[0-9]+)?,-?[0-9]+(?:\\.[0-9]+)?", placeholder = "10000,11000,0", label = "Coordinates" }
+]
+
+[[commands.fields]]
+name = "godmod"
+label = "God Mode"
+risk = "caution"
+remote = true
+console_heads = ["godmod", "godmodplayer"]
+method = "module"
+description = "Make a player invincible"
+reply_pattern = '''(?im)^{command_log}User .+ is (?:now|no longer) invincible\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" },
+    { name = "value", type = "select", required = true, options = ["true", "false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "godmod-self"
+label = "My invincibility"
+risk = "caution"
+remote = false
+method = "in_game"
+description = "Usage godmod [-true/-false]"
+inputs = [
+    { name = "value", type = "select", required = false, options = ["-true", "-false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "godmodplayer"
+label = "Player invincibility"
+risk = "caution"
+remote = true
+method = "console"
+versions = ">=42"
+console_template = "godmodplayer {player} {value}"
+description = "Usage godmodplayer <player> [-true/-false]"
+reply_pattern = '''(?im)^{command_log}User .+ is (?:now|no longer) invincible\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" },
+    { name = "value", type = "select", required = false, options = ["-true", "-false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "invisible"
+label = "Invisible"
+risk = "caution"
+remote = true
+console_heads = ["invisible", "invisibleplayer"]
+method = "module"
+description = "Make a player invisible to zombies"
+reply_pattern = '''(?im)^{command_log}User .+ is (?:now|no longer) invisible\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" },
+    { name = "value", type = "select", required = true, options = ["true", "false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "invisible-self"
+label = "My invisibility"
+risk = "caution"
+remote = false
+method = "in_game"
+description = "Usage invisible [-true/-false]"
+inputs = [
+    { name = "value", type = "select", required = false, options = ["-true", "-false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "invisibleplayer"
+label = "Player invisibility"
+risk = "caution"
+remote = true
+method = "console"
+versions = ">=42"
+console_template = "invisibleplayer {player} {value}"
+description = "Usage invisibleplayer <player> [-true/-false]"
+reply_pattern = '''(?im)^{command_log}User .+ is (?:now|no longer) invisible\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" },
+    { name = "value", type = "select", required = false, options = ["-true", "-false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "noclip"
+label = "My no-clip mode"
+risk = "caution"
+remote = false
+method = "in_game"
+description = "Usage noclip [-true/-false]"
+inputs = [
+    { name = "value", type = "select", required = false, options = ["-true", "-false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "noclipplayer"
+label = "Player no-clip mode"
+risk = "caution"
+remote = true
+method = "console"
+versions = ">=42"
+console_template = "noclipplayer {player} {value}"
+description = "Usage noclipplayer <player> [-true/-false]"
+reply_pattern = '''(?im)^{command_log}User .+ (?:won't|will) collide\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" },
+    { name = "value", type = "select", required = false, options = ["-true", "-false"], label = "Enabled" }
+]
+
+[[commands.fields]]
+name = "additem"
+label = "Give Item"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "additem {player} {item} {count}"
+description = "Give an item to a player"
+reply_pattern = '''(?im)^{command_log}Item .+ Added in .+'s inventory\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" },
+    { name = "item", type = "text", required = true, pattern = "[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9_.-]*", label = "Item ID", placeholder = "e.g. Base.Axe" },
+    { name = "count", type = "integer", required = false, min = 1, max = 100, label = "Count" }
+]
+
+[[commands.fields]]
+name = "addkey"
+label = "Give key"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "addkey {player} {key_id} {key_name}"
+description = "Usage addkey <player> <key_id> [<key_name>]"
+reply_pattern = '''(?im)^{command_log}Key .+ Added in .+'s inventory\.[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" },
+    { name = "key_id", type = "integer", required = true, min = 0, max = 2147483647, label = "Key ID" },
+    { name = "key_name", type = "text", required = false, syntax = "quoted", label = "Key name" }
+]
+
+[[commands.fields]]
+name = "addxp"
+label = "Give XP"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "addxp {player} {perk}={amount} {multiplier}"
+description = "Give experience to a player"
+reply_pattern = '''(?im)^{command_log}Added .+ xp's to .+[ \t]*\r?$'''
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name", placeholder = "Player username" },
+    { name = "perk", type = "text", required = true, pattern = "[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9_.-]*", label = "Perk Name", placeholder = "e.g. Woodwork, Cooking" },
+    { name = "amount", type = "number", required = true, min = 0, label = "XP Amount" },
+    { name = "multiplier", type = "select", required = false, options = ["-true", "-false"], label = "Apply XP multiplier" }
+]
+
+[[commands.fields]]
+name = "addvehicle"
+label = "Spawn vehicle"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "addvehicle {vehicle} {location}"
+description = "Usage addvehicle <vehicle> <location>"
+reply_pattern = '''(?im)^{command_log}Vehicle spawned[ \t]*\r?$'''
+inputs = [
+    { name = "vehicle", type = "text", required = true, pattern = "[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9_.-]*", label = "Vehicle ID" },
+    { name = "location", type = "text", required = true, syntax = "quoted", label = "Player or coordinates (x,y,0)" }
+]
+
+[[commands.fields]]
+name = "removeitem"
+label = "Remove my items"
+risk = "danger"
+remote = false
+method = "in_game"
+description = "Usage removeitem <item> <count>"
+inputs = [
+    { name = "item", type = "text", required = true, pattern = "[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9_.-]*", label = "Item ID" },
+    { name = "count", type = "integer", required = true, min = 0, max = 2147483647, label = "Zombie Count" }
+]
+
+[[commands.fields]]
+name = "addtosafehouse"
+label = "Add player to safehouse"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "addtosafehouse {safehouse} {player}"
+description = "Usage addtosafehouse <safehouse> <player>"
+reply_pattern = '''(?im)^{command_log}Player .+ invited to safehouse .+[ \t]*\r?$'''
+inputs = [
+    { name = "safehouse", type = "text", required = true, syntax = "quoted", label = "Safehouse title" },
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "kickfromsafehouse"
+label = "Remove player from safehouse"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "kickfromsafehouse {safehouse} {player}"
+description = "Usage kickfromsafehouse <safehouse> <player>"
+reply_pattern = '''(?im)^{command_log}Player .+ kicked from a safehouse .+[ \t]*\r?$'''
+inputs = [
+    { name = "safehouse", type = "text", required = true, syntax = "quoted", label = "Safehouse title" },
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "releasesafehouse"
+label = "Release safehouse"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "releasesafehouse {safehouse}"
+description = "Usage releasesafehouse <safehouse>"
+reply_pattern = '''(?im)^{command_log}Safehouse .+ released[ \t]*\r?$'''
+inputs = [
+    { name = "safehouse", type = "text", required = true, syntax = "quoted", label = "Safehouse title" }
+]
+
+[[commands.fields]]
+name = "removemapsymbolsforuser"
+label = "Remove player map symbols"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "removemapsymbolsforuser {player}"
+reply_pattern = '(?im)^{command_log}removed [0-9]+ symbols?[ \t]*\r?$'
+description = "Usage removemapsymbolsforuser <player>"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "chopper"
+label = "Helicopter Event"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "chopper {action}"
+reply_pattern = "(?im)^{command_log}Chopper (?:launched|activated|deactivated)[ \\t]*\\r?$"
+description = "Trigger a helicopter event on a random player"
+inputs = [
+    { name = "action", type = "select", required = false, options = ["start", "stop"], label = "Action" }
+]
+
+[[commands.fields]]
+name = "gunshot"
+label = "Gunshot Sound"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "gunshot"
+reply_pattern = '(?im)^{command_log}Gunshot fired[ \t]*\r?$'
+description = "Place a gunshot sound on a random player"
+inputs = []
+
+[[commands.fields]]
+name = "alarm"
+label = "Trigger room alarm"
+risk = "caution"
+remote = false
+method = "in_game"
+description = "Usage alarm"
+inputs = []
+
+[[commands.fields]]
+name = "startrain"
+label = "Start Rain"
+risk = "safe"
+remote = true
+method = "console"
+console_template = "startrain {intensity}"
+reply_pattern = "(?im)^{command_log}Rain started[ \\t]*\\r?$"
+description = "Start raining on the server"
+inputs = [
+    { name = "intensity", type = "integer", required = false, min = 1, max = 100, label = "Intensity (%)" }
+]
+
+[[commands.fields]]
+name = "stoprain"
+label = "Stop Rain"
+risk = "safe"
+remote = true
+method = "console"
+console_template = "stoprain"
+reply_pattern = "(?im)^{command_log}Rain stopped[ \\t]*\\r?$"
+description = "Stop raining on the server"
+inputs = []
+
+[[commands.fields]]
+name = "startstorm"
+label = "Start storm"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "startstorm {duration}"
+reply_pattern = "(?im)^{command_log}Thunderstorm started[ \\t]*\\r?$"
+description = "Usage startstorm [<duration>]"
+inputs = [
+    { name = "duration", type = "integer", required = false, min = 1, max = 2147483647, label = "Duration (game hours)" }
+]
+
+[[commands.fields]]
+name = "stopweather"
+label = "Stop weather event"
+risk = "safe"
+remote = true
+method = "console"
+console_template = "stopweather"
+reply_pattern = "(?im)^{command_log}Weather stopped[ \\t]*\\r?$"
+description = "Usage stopweather"
+inputs = []
+
+[[commands.fields]]
+name = "lightning"
+label = "Trigger lightning near player"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "lightning {player}"
+reply_pattern = "(?im)^{command_log}Lightning triggered[ \\t]*\\r?$"
+description = "Usage lightning <player>"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "thunder"
+label = "Trigger thunder near player"
+risk = "caution"
+remote = true
+method = "console"
+console_template = "thunder {player}"
+reply_pattern = "(?im)^{command_log}Thunder triggered[ \\t]*\\r?$"
+description = "Usage thunder <player>"
+inputs = [
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player Name" }
+]
+
+[[commands.fields]]
+name = "setTimeSpeed"
+label = "Set game speed"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "setTimeSpeed {speed}"
+reply_pattern = '(?im)^{command_log}Multiplier was set on the following value: [0-9]+(?:\.[0-9]+)?[ \t]*\r?$'
+description = "Usage setTimeSpeed <speed>"
+inputs = [
+    { name = "speed", type = "integer", required = true, min = 1, max = 2147483647, label = "Time multiplier" }
+]
+
+[[commands.fields]]
+name = "createhorde"
+label = "Create Horde"
+risk = "danger"
+remote = true
+method = "console"
+console_template = "createhorde {count} {player}"
+description = "Spawn a zombie horde near a player"
+reply_pattern = '''(?im)^{command_log}Horde spawned\.[ \t]*\r?$'''
+inputs = [
+    { name = "count", type = "integer", required = true, min = 1, max = 500, label = "Zombie Count" },
+    { name = "player", type = "text", required = true, syntax = "quoted", label = "Player", placeholder = "Target player" }
+]
+
+[[commands.fields]]
+name = "createhorde2"
+label = "Spawn horde at coordinates"
+risk = "danger"
+remote = false
+console_heads = ["createhorde2"]
+method = "module"
+reply_pattern = "(?im)^{command_log}Horde spawned\\.[ \\t]*\\r?$"
+description = "Usage createhorde2 -x X -y Y -z Z -radius R -count N …"
+inputs = [
+    { name = "x", type = "integer", required = true, min = -2147483648, max = 2147483647, label = "X coordinate" },
+    { name = "y", type = "integer", required = true, min = -2147483648, max = 2147483647, label = "Y coordinate" },
+    { name = "z", type = "integer", required = true, min = -32, max = 32, label = "Z coordinate" },
+    { name = "radius", type = "integer", required = true, min = 0, max = 2147483647, label = "Radius in tiles" },
+    { name = "count", type = "integer", required = true, min = 1, max = 500, label = "Zombie Count" },
+    { name = "outfit", type = "text", required = false, syntax = "quoted", label = "Outfit" },
+    { name = "crawler", type = "boolean", required = false, label = "Crawling" },
+    { name = "isFallOnFront", type = "boolean", required = false, label = "Fall face down" },
+    { name = "isFakeDead", type = "boolean", required = false, label = "Feign death" },
+    { name = "knockedDown", type = "boolean", required = false, label = "Knocked down" },
+    { name = "isInvulnerable", type = "boolean", required = false, label = "Invulnerable" },
+    { name = "isSitting", type = "boolean", required = false, label = "Sitting" },
+    { name = "isRecordingAnims", type = "boolean", required = false, label = "Record animations" },
+    { name = "isRagdolling", type = "boolean", required = false, label = "Enable ragdoll" },
+    { name = "onFire", type = "boolean", required = false, label = "On fire" },
+    { name = "isUseless", type = "boolean", required = false, label = "Inactive" },
+    { name = "health", type = "number", required = false, min = 0, label = "Health" },
+    { name = "heightOffset", type = "number", required = false, label = "Height offset" }
+]
+
+[[commands.fields]]
+name = "removezombies"
+label = "Remove zombies around coordinates"
+risk = "danger"
+remote = false
+console_heads = ["removezombies"]
+method = "module"
+reply_pattern = "(?im)^{command_log}Zombies removed\\.[ \\t]*\\r?$"
+description = "Usage removezombies -x X -y Y -z Z -radius R …"
+inputs = [
+    { name = "x", type = "integer", required = true, min = -2147483648, max = 2147483647, label = "X coordinate" },
+    { name = "y", type = "integer", required = true, min = -2147483648, max = 2147483647, label = "Y coordinate" },
+    { name = "z", type = "integer", required = true, min = -32, max = 32, label = "Z coordinate" },
+    { name = "radius", type = "integer", required = true, min = 0, max = 2147483647, label = "Radius in tiles" },
+    { name = "reanimated", type = "boolean", required = false, label = "Target reanimated players" },
+    { name = "remove", type = "boolean", required = false, label = "Remove directly" }
+]
+
+[[commands.fields]]
+name = "remove"
+label = "Remove all of a kind"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "remove {category}"
+reply_pattern = "(?im)^{command_log}(?:Zombies|Animals|Corpses|Vehicles) removed[ \\t]*\\r?$"
+description = "Usage remove animals/zombies/corpses/vehicles"
+inputs = [
+    { name = "category", type = "select", required = true, options = ["animals", "zombies", "corpses", "vehicles"], label = "Category" }
+]
+
+[[commands.fields]]
+name = "worldgen"
+label = "Control world generation"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "worldgen {action} {mode}"
+reply_pattern = '(?im)^{command_log}Generating map: [0-9]+/[0-9]+ using [0-9]+ threads?[ \t]*\r?$'
+description = "Usage worldgen start [slow] / recheck / stop / status"
+inputs = [
+    { name = "action", type = "select", required = true, options = ["start", "recheck", "stop", "status"], label = "Action" },
+    { name = "mode", type = "select", required = false, options = ["slow"], label = "Mode" }
+]
 
 [[commands.fields]]
 name = "changeoption"
-risk = "danger"
 label = "Change Option"
-description = "Change a server option at runtime"
-method = "console"
-console_template = "changeoption {option} \"{value}\""
+risk = "danger"
+remote = false
+console_heads = ["changeoption"]
+method = "module"
+sensitive = true
+reply_pattern = "(?im)^{command_log}Option : \\w+ is now : .+[ \\t]*\\r?$"
+description = "Change a public, non-sensitive server option"
 inputs = [
-    { name = "option", type = "text", label = "Option Name", required = true, placeholder = "e.g. MaxPlayers" },
-    { name = "value", type = "text", label = "New Value", required = true, placeholder = "New value" }
+    { name = "option", type = "text", required = true, pattern = "[a-zA-Z0-9_]+", label = "Option Name", placeholder = "e.g. MaxPlayers" },
+    { name = "value", type = "text", required = true, syntax = "quoted", label = "New Value", placeholder = "New value" }
+]
+
+[[commands.fields]]
+name = "reloadoptions"
+label = "Reload Options"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "reloadoptions"
+reply_pattern = '(?im)^{command_log}Options reloaded[ \t]*\r?$'
+description = "Reload server options from INI file"
+inputs = []
+
+[[commands.fields]]
+name = "reloadlua"
+label = "Reload Lua file"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "reloadlua {script}"
+reply_pattern = '(?im)^{command_log}Lua file reloaded[ \t]*\r?$'
+description = "Usage reloadlua <script>"
+inputs = [
+    { name = "script", type = "text", required = true, pattern = "[^\"\\s]+", label = "Lua file" }
+]
+
+[[commands.fields]]
+name = "reloadalllua"
+label = "Reload all Lua files"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "reloadalllua"
+reply_pattern = '(?im)^{command_log}Lua files reloaded[ \t]*\r?$'
+description = "Usage reloadalllua"
+inputs = []
+
+[[commands.fields]]
+name = "log"
+visible_when = { field = "debug_mode", equals = true }
+label = "Set log level"
+risk = "danger"
+remote = false
+method = "console"
+console_template = "log {category} {severity}"
+reply_pattern = '(?im)^{command_log}(?:Debug type "[\w.-]+" log level is set to "\w+"|All debug type log levels are set to "\w+"|DebugLog save succeeded|All packet types logging is (?:enabled|disabled)|Packet type "[\w.-]+" logging is "(?:enabled|disabled)")[ \t]*\r?$'
+description = "Usage log General Warning / log save all"
+inputs = [
+    { name = "category", type = "text", required = true, syntax = "quoted", label = "Category" },
+    { name = "severity", type = "text", required = true, syntax = "quoted", label = "Log level" }
 ]
 
 [[commands.fields]]
 name = "quit"
-risk = "danger"
-remote = false  # 게임에 직접 끄라고 보낸다. 디스코드에서는 사바쨩 [정지]를 쓴다
 label = "Stop"
-description = "Save and gracefully shut down the server"
+risk = "danger"
+remote = false
 method = "console"
 console_template = "quit"
+reply_pattern = '(?im)^{command_log}Quit[ \t]*\r?$'
+description = "Save and gracefully shut down the server"
 inputs = []
-
-# ═══════════════════════════════════════════════════════════
-#                       ERRORS
-# ═══════════════════════════════════════════════════════════
 
 [errors]
 server_not_running = "Server is not running. Please start the server first"
@@ -1684,10 +3169,16 @@ servermsg = { description = "Broadcast a message" }
 save = { description = "Save the game world" }
 players = { description = "List connected players" }
 quit = { description = "Shutdown the server" }
-kick = { description = "Kick a player" }
+kick = { aliases = ["kickuser"], description = "Kick a player" }
 banuser = { description = "Ban a player" }
 unbanuser = { description = "Unban a player" }
-adduser = { description = "Add a user" }
+setTimeSpeed = { aliases = ["sts"], description = "Set game speed" }
+teleportto = { aliases = ["tpto"], description = "Teleport To Coords" }
+teleportplayer = { aliases = ["tpp"], description = "Teleport player to player" }
+teleport = { aliases = ["tp"], description = "Teleport" }
+reloadalllua = { aliases = ["reloadluaall"], description = "Reload all Lua files" }
+godmodplayer = { aliases = ["godmodeplayer"], description = "Player invincibility" }
+godmod-self = { aliases = ["godmode"], description = "My invincibility" }
 
 # ═══════════════════════════════════════════════════════════
 #                   SYNTAX HIGHLIGHTING
@@ -1753,7 +3244,7 @@ priority = 60
 
 [[syntax_highlight.rules]]
 name = "server_started"
-pattern = '(?P<hl>SERVER STARTED|Server Started|Server is (?:now )?listening)'
+pattern = '(?P<hl>SERVER STARTED|Server Started|[Ss]erver is (?:now )?listening)'
 color = "success"
 bold = true
 priority = 75
@@ -1843,7 +3334,7 @@ priority = 50
 # 세이브 완료
 [[syntax_highlight.rules]]
 name = "save_complete"
-pattern = '(?P<hl>(?:World|Save|Map) saved(?: successfully)?)'
+pattern = '^LOG\s*:\s+General\s+[^>]*>\s*(?P<hl>Saving finish)\s*$'
 color = "success"
 priority = 50
 
@@ -1941,5 +3432,5 @@ patterns = [
 code = "SAVE_STATUS"
 severity = "info"
 patterns = [
-    'Save (complete|failed|error)',
+    'Saving finish|Save (failed|error)',
 ]

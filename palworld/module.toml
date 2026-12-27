@@ -12,8 +12,8 @@ log_pattern = '(?P<level>Info|Warning|Error|Fatal|Debug)'
 
 [module.dependencies]
 # -0이 있어야 0.1.13-beta.N·rc.N 데몬도 받는다
-saba-core = ">=0.1.14-rc.2"
-ext-steamcmd = ">=0.1.11"  # install_for_module이 install_path·executable_path를 붙인다
+saba-core = ">=0.1.14-rc.3"
+ext-steamcmd = ">=0.1.12"  # 설치한 브랜치와 빌드를 검증한다
 ext-ue4-ini = ">=0.1.12"  # parse·write_option_settings가 섹션을 받는다
 
 [permissions]
@@ -48,6 +48,7 @@ stop_timeout = 60  # REST 저장·종료 뒤 끝나기를 기다리는 시간(�
 announce_command = "announce"
 # 조작 가능한 사람만 접속(saba-chan 0.1.13): 명단에 없는 닉네임이 들어오면 데몬이 이 명령으로 내보낸다 (첫 입력 닉네임, 둘째 입력 이유)
 kick_command = "kick"
+kick_id_prefix = "id:"
 
 [backup]
 # 세이브는 hook(backup_paths)이 월드 폴더에서 게임 자체 자동 백업(backup/)을 빼고 고른다
@@ -55,6 +56,8 @@ kick_command = "kick"
 paths = ["Pal/Saved/Config", "Mods/PalModSettings.ini"]
 hook = true
 save_command = "save"
+# v1.1.1.106792에서 REST 저장을 마친 뒤 나오는 줄. 접근 로그만으로는 완료로 보지 않는다.
+save_done_pattern = '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] SaveApiDiag phase=save_completed save_run_id=\d+ success=true duration_ms=\d+ request_ids=\d+(?:,\d+)*\s*$'
 # 게임 자동 백업(bIsUseBackupSaveData, backup/world/<시각>/)을 사바쨩 백업 목록에 보이고 보관·복원한다 (lifecycle backup_snapshots)
 snapshots = true
 
@@ -72,6 +75,7 @@ line_start = '\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\]'
 # 돌아가는 CPU (saba-chan 0.1.12 architectures). x86_64만 있는 이유: 전용 서버 실행 파일이
 # x86_64(PalServer-Win64-Shipping-Cmd)이고, 설치에 쓰는 SteamCMD도 32비트 x86. 에뮬레이션은 하지 않는다
 architectures = ["x86_64"]
+ready_patterns = ['^Running Palworld dedicated server on .*']
 # 디스코드 → 게임 채팅 (saba-chan 0.1.12 chat_send). 콘솔 입력이 없어 REST 공지(/v1/api/announce)로 이름·본문을 알린다.
 chat_send = "send_chat"
 # 게임 채팅 줄 (saba-chan 0.1.12 게임 채팅 전달, name·message 그룹). 콘솔 실측(v1.0.5.102999): `[날짜 시각] [CHAT] <이름> 본문`.
@@ -81,8 +85,8 @@ chat_patterns = ['^(?:\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] REST acces
 # 접속·퇴장 (콘솔 실측): `[LOG] 이름 joined the server. (User id: …, Player id: …)`, `[LOG] 이름 left the server. (User id: …)`.
 # 그 앞의 `이름 IP connected the server.`는 접속 중이라 세지 않는다. 데몬이 이 두 줄로 접속자를 센다.
 # chat_patterns처럼 줄바꿈 없이 붙어 오는 REST 접근 로그 하나를 앞에 허용한다 (공지·명령 직후의 접속·퇴장을 놓치지 않게)
-player_join_patterns = ['^(?:\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] REST accessed endpoint [^\[\]<>]*)?\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] (?P<name>.{1,32}?) joined the server\. \(User id: [^)]*\)\s*$']
-player_leave_patterns = ['^(?:\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] REST accessed endpoint [^\[\]<>]*)?\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] (?P<name>.{1,32}?) left the server\. \(User id: [^)]*\)\s*$']
+player_join_patterns = ['^(?:\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] REST accessed endpoint [^\[\]<>]*)?\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] (?P<name>.{1,32}?) joined the server\. \(User id: (?P<id>[^,\s)]+)(?:, Player id: [^)]*)?\)\s*$']
+player_leave_patterns = ['^(?:\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] REST accessed endpoint [^\[\]<>]*)?\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] (?P<name>.{1,32}?) left the server\. \(User id: (?P<id>[^,\s)]+)(?:, Player id: [^)]*)?\)\s*$']
 
 [install]
 method = "steamcmd"
@@ -98,6 +102,8 @@ requires_extensions = ["steamcmd", "ue4-ini"]
 players = "player_count"
 
 [detection]
+# /stop이 성공해도 서버가 코드 1로 끝난다.
+graceful_exit_patterns = ['^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] REST accessed endpoint /v1/api/(?:stop|shutdown) OK\s*$']
 # dir_signatures: 디렉토리 내 파일 존재 여부로 게임 서버를 식별하는 패턴
 # 배열의 각 항목은 AND 조건 (모두 존재해야 매칭)
 dir_signatures = ["PalServer.exe|PalServer.sh"]
@@ -127,6 +133,17 @@ description = "REST API port (default 8212)"
 default = 8212
 min = 1
 max = 65535
+group = "saba-chan"
+
+[[settings.fields]]
+name = "enable_gamedata_api"
+versions = ">=1.0"
+restart_required = true
+type = "boolean"
+label = "World snapshot API"
+description = "Enable the game-data API after restart. Snapshots include player locations, IDs and IP addresses."
+default = false
+arg = "-enable-gamedata-api"
 group = "saba-chan"
 
 [[settings.fields]]
@@ -278,8 +295,8 @@ restart_required = true
 file_key = "CrossplayPlatforms"
 type = "text"
 label = "Crossplay Platforms"
-description = "Allowed crossplay platforms, e.g. (Steam,Xbox,PS5,Mac)"
-default = "(Steam,Xbox,PS5,Mac)"
+description = "Allowed crossplay platforms, e.g. (Steam,Xbox,PS5,Mac,Epic)"
+default = "(Steam,Xbox,PS5,Mac,Epic)"
 group = "network"
 
 [[settings.fields]]
@@ -1477,7 +1494,22 @@ default = 180
 min = 0
 max = 1440
 
+[[settings.fields]]
+name = "max_production_reservation_num"
+versions = ">=1.1"
+restart_required = true
+file_key = "MaxProductionReservationNum"
+type = "number"
+label = "Production queue limit"
+description = "Maximum quantity that can be queued for production"
+default = 9999
+min = 100
+max = 9999
+step = 1
+group = "world"
+
 [commands]
+redact_patterns = ['(?i)(?:^|[ \t>])/?AdminPassword[ \t]+(?P<secret>[^\r\n]+)']
 
 [[commands.fields]]
 name = "announce"
@@ -1488,7 +1520,7 @@ method = "rest"
 http_method = "POST"
 endpoint_template = "/v1/api/announce"
 inputs = [
-    { name = "message", type = "text", label = "Announcement Message", required = true, placeholder = "Enter announcement message" }
+    { name = "message", type = "text", syntax = "rest", label = "Announcement Message", required = true, placeholder = "Enter announcement message" }
 ]
 
 [[commands.fields]]
@@ -1503,7 +1535,7 @@ inputs = []
 
 [[commands.fields]]
 name = "players"
-risk = "safe"
+risk = "caution"
 label = "Player List"
 description = "List currently connected players"
 method = "rest"
@@ -1525,12 +1557,26 @@ inputs = []
 
 [[commands.fields]]
 name = "settings"
-risk = "safe"
+risk = "caution"
+remote = false
 label = "View Settings"
 description = "View current server settings"
 method = "rest"
 http_method = "GET"
 endpoint_template = "/v1/api/settings"
+inputs = []
+
+[[commands.fields]]
+name = "game-data"
+versions = ">=1.0"
+risk = "danger"
+remote = false
+visible_when = { field = "enable_gamedata_api", equals = true }
+label = "World snapshot"
+description = "View actors in the world, including player locations, IDs and IP addresses."
+method = "rest"
+http_method = "GET"
+endpoint_template = "/v1/api/game-data"
 inputs = []
 
 [[commands.fields]]
@@ -1553,9 +1599,20 @@ method = "rest"
 http_method = "POST"
 endpoint_template = "/v1/api/shutdown"
 inputs = [
-    { name = "waittime", type = "number", label = "Shutdown Delay (seconds)", required = true, default = 30, min = 0, max = 600 },
-    { name = "message", type = "text", label = "Shutdown Message", required = false, placeholder = "Server shutdown announcement" }
+    { name = "waittime", type = "integer", label = "Shutdown Delay (seconds)", required = true, default = 30, min = 0, max = 600 },
+    { name = "message", type = "text", syntax = "rest", label = "Shutdown Message", required = false, placeholder = "Server shutdown announcement" }
 ]
+
+[[commands.fields]]
+name = "force-stop"
+risk = "danger"
+remote = false
+label = "Force stop"
+description = "Stop the game server immediately. Unsaved changes may be lost."
+method = "rest"
+http_method = "POST"
+endpoint_template = "/v1/api/stop"
+inputs = []
 
 [[commands.fields]]
 name = "kick"
@@ -1564,8 +1621,8 @@ label = "Kick Player"
 description = "Kick a player from the server"
 method = "module"
 inputs = [
-    { name = "userid", type = "text", label = "Player (Nickname or SteamID)", required = true, placeholder = "Player nickname or steam_xxxxxxxxx" },
-    { name = "message", type = "text", label = "Kick Message", required = false, placeholder = "Optional: kick message" }
+    { name = "userid", type = "text", syntax = "quoted", label = "Player name or user ID", required = true, placeholder = "Exact online name or id:<userId>" },
+    { name = "message", type = "text", syntax = "rest", label = "Kick Message", required = false, placeholder = "Optional: kick message" }
 ]
 
 [[commands.fields]]
@@ -1575,8 +1632,8 @@ label = "Ban Player"
 description = "Permanently ban a player"
 method = "module"
 inputs = [
-    { name = "userid", type = "text", label = "Player (Nickname or SteamID)", required = true, placeholder = "Player nickname or steam_xxxxxxxxx" },
-    { name = "message", type = "text", label = "Ban Message", required = false, placeholder = "Optional: ban message" }
+    { name = "userid", type = "text", syntax = "quoted", label = "Player name or user ID", required = true, placeholder = "Exact online name or id:<userId>" },
+    { name = "message", type = "text", syntax = "rest", label = "Ban Message", required = false, placeholder = "Optional: ban message" }
 ]
 
 [[commands.fields]]
@@ -1586,8 +1643,56 @@ label = "Unban Player"
 description = "Unban a banned player"
 method = "module"
 inputs = [
-    { name = "userid", type = "text", label = "Player (Nickname or SteamID)", required = true, placeholder = "Player nickname or steam_xxxxxxxxx" }
+    { name = "userid", type = "text", syntax = "quoted", label = "Player name or user ID", required = true, placeholder = "Exact online name or id:<userId>" }
 ]
+
+# 게임 클라이언트에서 직접 입력한다. 이 동작을 대신할 공식 REST API는 없다.
+[[commands.fields]]
+name = "AdminPassword"
+method = "in_game"
+risk = "danger"
+remote = false
+sensitive = true
+label = "Sign in as administrator"
+description = "Enter /AdminPassword in the game to obtain administrator privileges."
+inputs = [{ name = "password", type = "password", label = "Administrator password", required = true }]
+
+[[commands.fields]]
+name = "TeleportToPlayer"
+method = "in_game"
+risk = "caution"
+remote = false
+label = "Teleport to a player"
+description = "Use /TeleportToPlayer in the game to move to another player."
+inputs = [{ name = "steamid", type = "text", label = "Steam ID", required = true }]
+
+[[commands.fields]]
+name = "TeleportToMe"
+method = "in_game"
+risk = "danger"
+remote = false
+label = "Bring a player to me"
+description = "Use /TeleportToMe in the game to move another player to your location."
+inputs = [{ name = "steamid", type = "text", label = "Steam ID", required = true }]
+
+[[commands.fields]]
+name = "ToggleSpectate"
+method = "in_game"
+risk = "caution"
+remote = false
+label = "Spectator mode"
+description = "Use /ToggleSpectate in the game to switch spectator mode on or off."
+inputs = []
+
+[[commands.fields]]
+name = "DestroyPlayerBuilding"
+versions = ">=1.1"
+method = "in_game"
+risk = "danger"
+remote = false
+label = "Destroy a player's buildings"
+description = "Using /DestroyPlayerBuilding in the game destroys every building belonging to the selected player."
+inputs = [{ name = "userid", type = "text", label = "Player UID or user ID", required = true }]
 
 [errors]
 server_not_running = "Server is not running. Please start the server first"
@@ -1602,14 +1707,20 @@ module_aliases = ["pw"]
 start = { description = "Start the server" }
 stop = { description = "Stop the server" }
 status = { description = "Check server status" }
-announce = { description = "Send a broadcast announcement" }
-save = { description = "Save the game world" }
-info = { description = "View server information" }
-players = { description = "List connected players" }
-shutdown = { description = "Shutdown the server" }
-kick = { description = "Kick a player" }
-ban = { description = "Ban a player" }
-unban = { description = "Unban a player" }
+announce = { aliases = ["/Broadcast", "Broadcast"], description = "Send a broadcast announcement" }
+save = { aliases = ["/Save"], description = "Save the game world" }
+info = { aliases = ["/Info"], description = "View server information" }
+players = { aliases = ["/ShowPlayers", "ShowPlayers"], description = "List connected players" }
+shutdown = { aliases = ["/Shutdown"], description = "Shutdown the server" }
+force-stop = { aliases = ["/DoExit", "DoExit"] }
+kick = { aliases = ["/KickPlayer", "KickPlayer"], description = "Kick a player" }
+ban = { aliases = ["/BanPlayer", "BanPlayer"], description = "Ban a player" }
+unban = { aliases = ["/UnBanPlayer", "UnBanPlayer"], description = "Unban a player" }
+AdminPassword = { aliases = ["/AdminPassword"] }
+TeleportToPlayer = { aliases = ["/TeleportToPlayer"] }
+TeleportToMe = { aliases = ["/TeleportToMe"] }
+ToggleSpectate = { aliases = ["/ToggleSpectate"] }
+DestroyPlayerBuilding = { aliases = ["/DestroyPlayerBuilding"] }
 
 # ─── Console Syntax Highlighting ─────────────────────────
 # 의사 콘솔(console = "pty") 실측 v1.0.5.102999 (2026-10-26·10-30): 시작 문구 몇 줄 뒤로는
@@ -1664,6 +1775,12 @@ name = "player_connecting"
 pattern = '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] (?P<hl>.{1,32}?) \S+ connected the server\. \(User id: '
 color = "player"
 priority = 75
+
+[[syntax_highlight.rules]]
+name = "rest_stop"
+pattern = '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[LOG\] REST accessed endpoint /v1/api/(?:stop|shutdown) (?P<hl>OK)\s*$'
+color = "warn"
+priority = 60
 
 [[syntax_highlight.rules]]
 name = "rest_endpoint"

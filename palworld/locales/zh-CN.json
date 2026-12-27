@@ -4,6 +4,7 @@
     "description": "幻兽帕鲁服务器管理模块"
   },
   "settings": {
+    "enable_gamedata_api": { "label": "世界状态 API", "description": "重启后允许查询世界状态。响应包含玩家位置、ID 和 IP 地址。" },
     "managed_start": { "label": "托管启动（控制台）", "description": "由 saba-runner 接管服务器控制台，让你在 saba-chan 中查看控制台输出。关闭后，服务器会在单独窗口中作为独立进程运行，无法使用 saba-chan 控制台和从中读取的游戏聊天。命令通过 REST 发送，关闭后仍可使用。" },
     "port": { "label": "服务器端口", "description": "游戏服务器端口" },
     "rest_host": { "label": "REST API 主机", "description": "REST API 主机（默认 127.0.0.1）" },
@@ -55,7 +56,8 @@
     "allow_client_mod": { "label": "允许客户端模组", "description": "允许启用了客户端模组的玩家加入" },
     "ban_list_url": { "label": "封禁列表 URL", "description": "应用于此服务器的共享封禁列表 URL" },
     "show_player_list": { "label": "公开玩家列表", "description": "通过 REST API 公开在线玩家列表" },
-    "crossplay_platforms": { "label": "跨平台游玩平台", "description": "允许跨平台游玩的平台，例如 (Steam,Xbox,PS5,Mac)" },
+    "max_production_reservation_num": { "label": "生产预约上限", "description": "可加入生产队列的最大数量" },
+    "crossplay_platforms": { "label": "跨平台游玩平台", "description": "允许跨平台游玩的平台，例如 (Steam,Xbox,PS5,Mac,Epic)" },
     "chat_post_limit_per_minute": { "label": "聊天频率限制", "description": "每位玩家每分钟可发送的最大聊天消息数" },
     "is_show_join_left_message": { "label": "显示加入/离开消息", "description": "在聊天中通知玩家加入/离开" },
     "enable_voice_chat": { "label": "语音聊天", "description": "启用游戏内近距离语音聊天" },
@@ -135,6 +137,8 @@
     "info": { "label": "信息", "description": "查看服务器信息", "output": { "version": "版本", "servername": "服务器名称", "description": "描述", "worldguid": "世界 GUID" } },
     "players": { "label": "玩家列表", "description": "列出当前连接的玩家", "output": { "players": "玩家", "name": "名称", "accountName": "账号名", "playerId": "玩家 ID", "userId": "用户 ID", "ip": "IP", "ping": "延迟", "location_x": "X", "location_y": "Y", "level": "等级", "building_count": "建筑数" } },
     "save": { "label": "保存世界", "description": "保存游戏世界" },
+    "game-data": { "label": "世界状态", "description": "查看世界中的角色与据点，包括玩家位置、ID 和 IP 地址。", "output": { "Time": "快照时间", "FPS": "FPS", "AverageFPS": "平均帧率", "InGameTime": "游戏时间", "InGameDays": "游戏天数", "ActorData": "角色和据点" } },
+    "force-stop": { "label": "强制停止", "description": "立即停止游戏服务器。未保存的更改可能会丢失。" },
     "shutdown": {
       "label": "停止",
       "description": "关闭服务器（可选延迟）",
@@ -143,18 +147,23 @@
     "kick": {
       "label": "踢出玩家",
       "description": "将玩家踢出服务器",
-      "inputs": { "userid": { "label": "玩家（昵称或 SteamID）", "placeholder": "玩家昵称或 steam_xxxxxxxxx" }, "message": { "label": "踢出消息", "placeholder": "可选：踢出消息" } }
+      "inputs": { "userid": { "label": "玩家名或用户 ID", "placeholder": "在线玩家的完整名称或 id:用户ID" }, "message": { "label": "踢出消息", "placeholder": "可选：踢出消息" } }
     },
     "ban": {
       "label": "封禁玩家",
       "description": "永久封禁玩家",
-      "inputs": { "userid": { "label": "玩家（昵称或 SteamID）", "placeholder": "玩家昵称或 steam_xxxxxxxxx" }, "message": { "label": "封禁消息", "placeholder": "可选：封禁消息" } }
+      "inputs": { "userid": { "label": "玩家名或用户 ID", "placeholder": "在线玩家的完整名称或 id:用户ID" }, "message": { "label": "封禁消息", "placeholder": "可选：封禁消息" } }
     },
     "unban": {
       "label": "解除封禁",
       "description": "解除已封禁玩家",
-      "inputs": { "userid": { "label": "玩家（昵称或 SteamID）", "placeholder": "玩家昵称或 steam_xxxxxxxxx" } }
+      "inputs": { "userid": { "label": "玩家名或用户 ID", "placeholder": "在线玩家的完整名称或 id:用户ID" } }
     },
+    "AdminPassword": { "label": "管理员登录", "description": "在游戏中使用 /AdminPassword 获取管理员权限。", "inputs": { "password": { "label": "管理员密码" } } },
+    "TeleportToPlayer": { "label": "传送到玩家身边", "description": "在游戏中使用 /TeleportToPlayer 前往其他玩家的位置。", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "TeleportToMe": { "label": "将玩家传送到身边", "description": "在游戏中使用 /TeleportToMe 将其他玩家传送到你的位置。", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "ToggleSpectate": { "label": "旁观模式", "description": "在游戏中使用 /ToggleSpectate 开启或关闭旁观模式。" },
+    "DestroyPlayerBuilding": { "label": "拆除玩家的建筑", "description": "在游戏中执行 /DestroyPlayerBuilding 会拆除指定玩家的所有建筑。", "inputs": { "userid": { "label": "玩家 UID 或用户 ID" } } },
     "metrics": { "label": "指标", "description": "查看服务器FPS、玩家数量和运行时间", "output": { "serverfps": "服务器 FPS", "currentplayernum": "在线玩家", "maxplayernum": "最大玩家数", "serverframetime": "帧时间（毫秒）", "uptime": "运行时间（秒）", "days": "游戏内天数", "basecampnum": "据点数" } },
     "settings": { "label": "查看设置", "description": "查看当前服务器设置" }
   },
@@ -162,7 +171,7 @@
     "backup_paths_failed": "读取要备份的存档文件夹失败:{{error}}",
     "server_not_running": "服务器未运行。请先启动服务器。",
     "auth_failed": "认证失败。请检查 REST API 用户名和密码。",
-    "player_not_found": "未找到玩家。请检查昵称或 SteamID。",
+    "player_not_found": "无法在在线列表中确定该玩家。请输入用户 ID。",
     "internal_server_error": "服务器内部错误",
     "daemon_error": "守护进程错误：{{error}}",
     "player_list_failed": "获取玩家列表失败：{{error}}",
@@ -173,12 +182,11 @@
     "settings_invalid_value": "设置值包含换行或不允许的字符,未保存",
     "settings_unreadable": "读取 PalWorldSettings.ini 的 OptionSettings 行失败(如缺少右括号)。未覆盖该文件。请修正文件后重试。",
     "rest_policy_write_failed": "保存 REST API 设置到 PalWorldSettings.ini 失败,未启动服务器。请检查文件权限,以及是否有其他程序正在写入该文件。",
-    "settings_not_found": "未找到设置文件。请先启动一次服务器以生成。",
     "no_instance_id": "未指定实例 ID",
     "command_failed": "执行命令失败：{{error}}",
     "userid_required": "需要玩家 ID(userid)",
     "unknown_command": "未知命令:{{command}}",
-    "player_ambiguous": "有多个玩家匹配“{{player}}”:{{names}}。请输入更准确的名称。",
+    "player_ambiguous": "有多名玩家与“{{player}}”匹配。请输入用户 ID。",
     "detect": {
       "port_in_use": "端口已被占用",
       "out_of_memory": "内存不足",

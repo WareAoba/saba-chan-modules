@@ -799,6 +799,15 @@ def test_java_download_failure_is_reported_in_the_user_language(tmp_path, monkey
     assert result == {"success": False, "message": "Java 다운로드 실패: boom"}
 
 
+def test_format_command_leaves_console_delivery_to_the_daemon():
+    from minecraft import lifecycle
+    cfg = {"command": "weather", "prepare_only": True, "server_version": "26.4.1",
+           "args": {"type": "rain", "duration": 5}}
+    assert lifecycle.command(cfg) == {"success": True, "line": "weather rain 5s"}
+    cfg.update(command="gamerule", args={"rule": "keepInventory", "value": "true"})
+    assert lifecycle.command(cfg) == {"success": True, "line": "gamerule keep_inventory true"}
+
+
 def test_player_count_reads_server_list_ping():
     from minecraft import lifecycle
     ping = {"players": {"online": 3, "max": 20, "sample": []}, "version": {"name": "1.21"}}
@@ -2563,7 +2572,8 @@ def test_gamerule_names_follow_the_server_version():
 
     line, result = run("keepInventory", "26.3")
     assert line == "gamerule keep_inventory true"
-    assert result == {"success": True, "message": reply["data"]["response"]}
+    assert result["success"] and result["response"] == reply["data"]["response"]
+    assert reply["data"]["response"] not in result.get("message", "")
     assert run("doDaylightCycle", "1.21.11")[0] == "gamerule advance_time true"
     assert run("doInsomnia", "25w46a")[0] == "gamerule spawn_phantoms true"
     assert run("keep_inventory", "1.21.1")[0] == "gamerule keepInventory true"
@@ -2572,6 +2582,109 @@ def test_gamerule_names_follow_the_server_version():
     # 버전을 모르면 친 그대로, 값이 비면 지금 값을 묻는다
     assert run("keepInventory", None)[0] == "gamerule keepInventory true"
     assert run("keepInventory", "26.3", value="")[0] == "gamerule keep_inventory"
+    assert run("minecraft:allow_entering_nether_using_portals", "1.21.9")[0] == "gamerule allowEnteringNetherUsingPortals true"
+    assert run("commandBlocksEnabled", "1.21.11")[0] == "gamerule command_blocks_work true"
+    assert run("spawnMonsters", "26.4.1")[0] == "gamerule spawn_monsters true"
+    assert run("pvp", "1.21.9", value=False)[0] == "gamerule pvp false"
+    assert run("randomTickSpeed", "26.4.1", value=0)[0] == "gamerule random_tick_speed 0"
+
+
+@pytest.mark.parametrize("version,duration,expected", [
+    ("1.19.3", 60, "60"), ("23w03a", 60, "60s"), ("1.19.4", 60, "60s"),
+    ("1.21.9", "60s", "60s"), ("26.4.1", "60", "60s"), ("26.4.1", "1200t", "1200t"),
+    ("26.4.1", "0.5d", "0.5d"), ("1.18.2", "60s", "60"), ("26.4.1", "", ""),
+])
+def test_weather_seconds_follow_the_game_version(version, duration, expected):
+    import daemon_rcon
+    from minecraft import lifecycle
+    reply = {"success": True, "data": {"response": "[12:00:00 INFO]: <Alex> other\nSet the weather to rain"}}
+    with mock.patch.object(daemon_rcon, "daemon_stdin_command", return_value=reply) as send:
+        result = lifecycle.command({"command": "weather", "args": {"type": "rain", "duration": duration},
+                                    "instance_id": "x", "server_version": version})
+    assert result["success"] and send.call_args.args[1] == ("weather rain " + expected).rstrip()
+    assert result["response"] == reply["data"]["response"] and "Alex" not in result.get("message", "")
+
+
+@pytest.mark.parametrize("version,duration", [
+    ("1.18.2", "1.5"), ("1.18.2", "21t"), ("26.4.1", "0"), ("26.4.1", "1000001s"),
+    ("26.4.1", "nan"), ("26.4.1", "1ss"), ("26.4.1", "1e4"), ("26.4.1", "-1"),
+])
+def test_invalid_weather_is_not_sent(version, duration):
+    import daemon_rcon
+    from minecraft import lifecycle
+    with mock.patch.object(daemon_rcon, "daemon_stdin_command") as send:
+        result = lifecycle.command({"command": "weather", "args": {"type": "rain", "duration": duration},
+                                    "instance_id": "x", "server_version": version})
+    assert not result["success"] and result["error_code"] == "invalid_argument"
+    send.assert_not_called()
+
+
+def test_versioned_properties_are_filtered_on_creation_and_import_without_changing_legacy_values(tmp_path):
+    from minecraft import lifecycle
+    config = {"working_dir": str(tmp_path), "server_version": "26.4.1",
+              "settings": {"motd": "hello", "pvp": True, "enable_command_block": False, "spawn_animals": False}}
+    path = tmp_path / "server.properties"
+    assert lifecycle.configure(config)["updated_keys"] == ["motd"]
+    assert not {"pvp", "enable-command-block", "spawn-animals", "spawn-npcs", "allow-nether", "spawn-monsters"}.intersection(
+        lifecycle.ServerPropertiesManager(tmp_path).read())
+    path.write_text("pvp=false\nspawn-animals=true\nmotd=before\n", encoding="utf-8")
+    assert lifecycle.configure(config)["success"]
+    assert path.read_text(encoding="utf-8") == "pvp=false\nspawn-animals=true\nmotd=hello\n"
+    assert lifecycle.read_properties(config)["properties"] == {"motd": "hello"}
+    assert lifecycle.read_properties({**config, "server_version": "1.21.8"})["properties"]["pvp"] is False
+    assert lifecycle.configure({**config, "server_version": "1.21.1"})["success"]
+    assert "pvp=true" in path.read_text(encoding="utf-8")
+
+
+def test_new_connection_status_and_spam_settings_round_trip_only_on_supported_releases(tmp_path):
+    from minecraft import lifecycle
+    spam = {"chat_spam_threshold_seconds": 0, "command_spam_threshold_seconds": 15}
+    connection = {"allowed_connection_ids": "alpha,beta", "enable_legacy_status": False,
+                  "status_contact_details": "운영 문의", "key_rotation_period_seconds": 75}
+    for version, expected in (("26.1", {}), ("26.2", spam), ("26.4.1", {**spam, **connection})):
+        folder = tmp_path / version
+        folder.mkdir()
+        config = {"working_dir": str(folder), "server_version": version, "settings": {**spam, **connection}}
+        assert lifecycle.configure(config)["success"]
+        written = lifecycle.ServerPropertiesManager(folder).read()
+        actual = {key: written.get(key.replace("_", "-")) for key in config["settings"] if key.replace("_", "-") in written}
+        assert actual == {k: str(v).lower() if isinstance(v, bool) else str(v) for k, v in expected.items()}
+        read = lifecycle.read_properties(config)["properties"]
+        assert {k: read[k] for k in config["settings"] if k in read} == expected
+
+
+def test_install_and_reset_do_not_reintroduce_retired_settings(tmp_path):
+    from minecraft import lifecycle
+    result = _install_vanilla(tmp_path, version="26.4.1", settings={"port": 25321, "pvp": True},
+                              initial_settings={"spawn-monsters": "false", "spawn_animals": False})
+    assert result["success"]
+    config = {"working_dir": str(tmp_path), "server_version": "26.4.1", "port": 25321}
+    mgr = lifecycle.ServerPropertiesManager(tmp_path)
+    for phase in ("install", "reset"):
+        if phase == "reset":
+            assert lifecycle.reset_properties(config)["success"]
+        values = mgr.read()
+        assert values["server-port"] == "25321"
+        assert not {"spawn-monsters", "pvp", "spawn-animals"}.intersection(values), phase
+
+
+def test_no_command_path_is_not_a_successful_weather_change():
+    import daemon_rcon
+    from minecraft import lifecycle
+    reply = {"success": False, "error_code": "no_command_path"}
+    with mock.patch.object(daemon_rcon, "daemon_stdin_command", return_value=reply):
+        result = lifecycle.command({"command": "weather", "args": {"type": "clear"}, "server_version": "26.4.1"})
+    assert not result["success"] and result["error_code"] == "no_command_path"
+
+
+def test_command_units_use_the_server_jar_when_the_installed_version_is_missing(tmp_path):
+    import daemon_rcon
+    from minecraft import lifecycle
+    _jar_with_version(tmp_path / "server.jar", "1.19.3")
+    with mock.patch.object(daemon_rcon, "daemon_stdin_command", return_value={"success": True}) as send:
+        lifecycle.command({"command": "weather", "args": {"type": "clear", "duration": 60},
+                           "working_dir": str(tmp_path), "server_executable": "server.jar"})
+    assert send.call_args.args[1] == "weather clear 60"
 
 
 def test_an_unreadable_properties_file_is_an_error_not_empty_settings(tmp_path, monkeypatch):

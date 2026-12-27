@@ -116,7 +116,8 @@ def _default_properties(config=None):
     1.21.9 서버가 만든 키 목록의 기준 파일일 뿐이다 (test_module_toml)"""
     # 전체 초기화로 파일이 사라져도 인스턴스에 배정한 포트와 백업할 월드 이름은 유지한다.
     instance = {key: value for key in ("port", "level_name") if (value := config_value(config, key))}
-    return {**setting_defaults_to_file(MODULE_DIR), **settings_to_file(MODULE_DIR, instance),
+    version = (config or {}).get("server_version")
+    return {**setting_defaults_to_file(MODULE_DIR, version=version), **settings_to_file(MODULE_DIR, instance),
             **remote_access_values(MODULE_DIR, config)}
 
 

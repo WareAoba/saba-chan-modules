@@ -4,6 +4,7 @@
     "description": "パルワールドサーバー管理モジュール"
   },
   "settings": {
+    "enable_gamedata_api": { "label": "ワールド情報 API", "description": "再起動後にワールド情報を取得できるようにします。応答にはプレイヤーの位置、ID、IP アドレスが含まれます。" },
     "managed_start": { "label": "管理型起動（コンソール）", "description": "saba-runnerがサーバーのコンソールをつかみ、サバちゃんの中でコンソール出力を見られるように起動します。オフにすると、サーバーは別ウィンドウの別プロセスとして動き、サバちゃんのコンソールとコンソールから読むゲームチャットは使えません。コマンドはRESTで送るので、オフでも使えます。" },
     "port": { "label": "サーバーポート", "description": "ゲームサーバーポート" },
     "rest_host": { "label": "REST APIホスト", "description": "REST APIホスト（デフォルト127.0.0.1）" },
@@ -55,7 +56,8 @@
     "allow_client_mod": { "label": "クライアントMODを許可", "description": "クライアント側MODを有効にしたプレイヤーの参加を許可" },
     "ban_list_url": { "label": "BANリストURL", "description": "このサーバーに適用する共有BANリストのURL" },
     "show_player_list": { "label": "プレイヤー一覧を公開", "description": "接続中のプレイヤー一覧をREST APIで公開" },
-    "crossplay_platforms": { "label": "クロスプレイ対象", "description": "許可するクロスプレイのプラットフォーム（例: (Steam,Xbox,PS5,Mac)）" },
+    "max_production_reservation_num": { "label": "生産予約の上限", "description": "一度に予約できる生産数の上限" },
+    "crossplay_platforms": { "label": "クロスプレイ対象", "description": "許可するクロスプレイのプラットフォーム（例: (Steam,Xbox,PS5,Mac,Epic)）" },
     "chat_post_limit_per_minute": { "label": "チャット送信制限", "description": "プレイヤーが1分間に送信できるチャットの最大数" },
     "is_show_join_left_message": { "label": "参加/退出メッセージ表示", "description": "プレイヤーの参加・退出をチャットで通知" },
     "enable_voice_chat": { "label": "ボイスチャット", "description": "ゲーム内の近接ボイスチャットを有効化" },
@@ -135,6 +137,8 @@
     "info": { "label": "情報", "description": "サーバー情報を表示", "output": { "version": "バージョン", "servername": "サーバー名", "description": "説明", "worldguid": "ワールドGUID" } },
     "players": { "label": "プレイヤー一覧", "description": "接続中のプレイヤー一覧", "output": { "players": "プレイヤー", "name": "名前", "accountName": "アカウント名", "playerId": "プレイヤーID", "userId": "ユーザーID", "ip": "IP", "ping": "Ping", "location_x": "X", "location_y": "Y", "level": "レベル", "building_count": "建築物数" } },
     "save": { "label": "ワールド保存", "description": "ゲームワールドを保存" },
+    "game-data": { "label": "ワールド情報", "description": "ワールド内のキャラクターと拠点を表示します。プレイヤーの位置、ID、IP アドレスが含まれます。", "output": { "Time": "取得日時", "FPS": "FPS", "AverageFPS": "平均 FPS", "InGameTime": "ゲーム内時刻", "InGameDays": "ゲーム内日数", "ActorData": "キャラクターと拠点" } },
+    "force-stop": { "label": "強制終了", "description": "ゲームサーバーを直ちに終了します。未保存の変更が失われる場合があります。" },
     "shutdown": {
       "label": "停止",
       "description": "サーバーをシャットダウン（遅延設定可能）",
@@ -143,18 +147,23 @@
     "kick": {
       "label": "プレイヤーをキック",
       "description": "プレイヤーをサーバーから退出させる",
-      "inputs": { "userid": { "label": "プレイヤー（ニックネームまたはSteamID）", "placeholder": "プレイヤーのニックネームまたはsteam_xxxxxxxxx" }, "message": { "label": "キックメッセージ", "placeholder": "任意：キックメッセージ" } }
+      "inputs": { "userid": { "label": "プレイヤー名またはユーザー ID", "placeholder": "接続中の名前または id:ユーザーID" }, "message": { "label": "キックメッセージ", "placeholder": "任意：キックメッセージ" } }
     },
     "ban": {
       "label": "プレイヤーBAN",
       "description": "プレイヤーを永久BAN",
-      "inputs": { "userid": { "label": "プレイヤー（ニックネームまたはSteamID）", "placeholder": "プレイヤーのニックネームまたはsteam_xxxxxxxxx" }, "message": { "label": "BANメッセージ", "placeholder": "任意：BANメッセージ" } }
+      "inputs": { "userid": { "label": "プレイヤー名またはユーザー ID", "placeholder": "接続中の名前または id:ユーザーID" }, "message": { "label": "BANメッセージ", "placeholder": "任意：BANメッセージ" } }
     },
     "unban": {
       "label": "BAN解除",
       "description": "BANされたプレイヤーを解除",
-      "inputs": { "userid": { "label": "プレイヤー（ニックネームまたはSteamID）", "placeholder": "プレイヤーのニックネームまたはsteam_xxxxxxxxx" } }
+      "inputs": { "userid": { "label": "プレイヤー名またはユーザー ID", "placeholder": "接続中の名前または id:ユーザーID" } }
     },
+    "AdminPassword": { "label": "管理者としてログイン", "description": "ゲーム内で /AdminPassword を使って管理者権限を取得します。", "inputs": { "password": { "label": "管理者パスワード" } } },
+    "TeleportToPlayer": { "label": "プレイヤーの場所へ移動", "description": "ゲーム内で /TeleportToPlayer を使ってほかのプレイヤーの場所へ移動します。", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "TeleportToMe": { "label": "プレイヤーを呼び寄せる", "description": "ゲーム内で /TeleportToMe を使ってほかのプレイヤーを自分の場所に移動させます。", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "ToggleSpectate": { "label": "観戦モード", "description": "ゲーム内で /ToggleSpectate を使って観戦モードを切り替えます。" },
+    "DestroyPlayerBuilding": { "label": "プレイヤーの建築物を解体", "description": "ゲーム内で /DestroyPlayerBuilding を実行すると、指定したプレイヤーの建築物がすべて解体されます。", "inputs": { "userid": { "label": "プレイヤー UID またはユーザー ID" } } },
     "metrics": { "label": "指標", "description": "サーバーFPS、プレイヤー数、稼働時間を表示", "output": { "serverfps": "サーバーFPS", "currentplayernum": "接続中のプレイヤー", "maxplayernum": "最大プレイヤー数", "serverframetime": "フレーム時間（ms）", "uptime": "稼働時間（秒）", "days": "ゲーム内日数", "basecampnum": "拠点数" } },
     "settings": { "label": "設定を表示", "description": "現在のサーバー設定を表示" }
   },
@@ -162,7 +171,7 @@
     "backup_paths_failed": "バックアップ対象のセーブフォルダー読み込み失敗: {{error}}",
     "server_not_running": "サーバーが起動していません。先にサーバーを起動してください。",
     "auth_failed": "認証失敗。REST API のユーザー名とパスワードを確認してください。",
-    "player_not_found": "プレイヤーが見つかりません。ニックネームまたは SteamID を確認してください。",
+    "player_not_found": "接続中のプレイヤーを特定できません。ユーザー ID を入力してください。",
     "internal_server_error": "サーバー内部エラー",
     "daemon_error": "デーモンエラー: {{error}}",
     "player_list_failed": "プレイヤーリストの取得に失敗しました: {{error}}",
@@ -173,12 +182,11 @@
     "settings_invalid_value": "設定値に改行または使用できない文字があるため、保存していません",
     "settings_unreadable": "PalWorldSettings.ini の OptionSettings 行の読み込み失敗(閉じ括弧の欠落など)。ファイルは上書きしていません。ファイルを修正してから再試行してください。",
     "rest_policy_write_failed": "PalWorldSettings.ini への REST API 設定の保存に失敗したため、サーバーを起動していません。ファイルの権限と、他のプログラムがファイルを使用していないかを確認してください。",
-    "settings_not_found": "設定ファイルなし。サーバーを一度起動して生成してください。",
     "no_instance_id": "インスタンス ID なし",
     "command_failed": "コマンドの実行に失敗しました: {{error}}",
     "userid_required": "プレイヤー ID(userid)が必要です",
     "unknown_command": "不明なコマンド: {{command}}",
-    "player_ambiguous": "'{{player}}' に一致するプレイヤーが複数います: {{names}}。より正確に入力してください。",
+    "player_ambiguous": "「{{player}}」に一致するプレイヤーが複数います。ユーザー ID を入力してください。",
     "detect": {
       "port_in_use": "ポートは既に使用中",
       "out_of_memory": "メモリ不足",

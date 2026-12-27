@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "Aide",
+      "done": "La console affiche les commandes disponibles.",
       "description": "Liste les commandes du serveur"
     },
     "playing": {
       "label": "Liste des joueurs",
+      "done": "{{summary}}",
       "description": "Liste les joueurs connectés"
     },
     "clear": {
       "label": "Effacer la console",
       "description": "Efface la console du serveur"
     },
+    "fps": {
+      "label": "FPS du serveur",
+      "description": "Affiche ou masque la fréquence d’images du serveur dans la console."
+    },
     "save": {
       "label": "Sauvegarder le monde",
       "description": "Sauvegarde le monde"
     },
     "say": {
+      "done": "Annoncer · Confirmation du serveur",
       "label": "Annoncer",
       "description": "Envoie un message à tous",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "Version",
+      "done": "Version {{value}}",
       "description": "Affiche la version"
     },
     "time": {
       "label": "Heure du jeu",
+      "done": "Heure du jeu {{value}}",
       "description": "Affiche l'heure du jeu"
     },
     "port": {
       "label": "Port",
+      "done": "Port {{value}}",
       "description": "Affiche le port"
     },
     "maxplayers": {
       "label": "Joueurs max.",
+      "done": "Joueurs max. {{value}}",
       "description": "Affiche la limite"
     },
     "motd": {
       "label": "Message du jour",
-      "description": "Affiche le message du jour"
+      "done": "Message du jour {{value}}",
+      "description": "Affiche le message du jour ou le modifie jusqu’au prochain redémarrage.",
+      "inputs": {
+        "message": {
+          "label": "Nouveau message"
+        }
+      }
     },
     "password": {
-      "label": "Afficher le mot de passe",
-      "description": "Affiche le mot de passe dans la console"
+      "done": "Mot de passe du serveur · Confirmation du serveur",
+      "label": "Mot de passe du serveur",
+      "description": "Consulte le mot de passe ou le modifie jusqu’au prochain redémarrage. La réponse de la console reste masquée.",
+      "inputs": {
+        "password": {
+          "label": "Nouveau mot de passe"
+        }
+      }
     },
     "dawn": {
       "label": "Aube",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "Stabiliser les liquides",
+      "done": "Le serveur a commencé à stabiliser l’eau.",
       "description": "Stabilise toute l'eau"
     },
     "kick": {
+      "done": "Expulser un joueur · Confirmation du serveur",
       "label": "Expulser un joueur",
       "description": "Expulse un joueur",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "Bannir un joueur · Confirmation du serveur",
       "label": "Bannir un joueur",
       "description": "Bannit un joueur (liste de bannissement)",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "Afficher la graine",
+      "done": "Afficher la graine {{value}}",
       "description": "Affiche la graine actuelle du monde"
     }
   },

@@ -356,9 +356,12 @@ class ServerInstaller:
             mgr = ServerPropertiesManager(install_path)
             # 설정 이름은 server.properties 키로, 그 밖의 키(이미 파일 키인 것)는 그대로
             keys = setting_file_keys(MODULE_DIR)
+            version = result.get("version")
+            # 초기값은 설정 이름과 파일 키를 모두 받는다. 사라진 키는 어느 표기로도 새로 쓰지 않는다.
+            retired = set(keys.values()) - set(setting_file_keys(MODULE_DIR, version=version).values())
             try:
-                props = {**{k: v for k, v in initial_settings.items() if k not in keys},
-                         **settings_to_file(MODULE_DIR, initial_settings)}
+                props = {**{k: v for k, v in initial_settings.items() if k not in keys and k not in retired},
+                         **settings_to_file(MODULE_DIR, initial_settings, version=version)}
             except ValueError:
                 # 줄바꿈이 든 값: 서버 파일은 깔렸으니 설치는 성공으로 두고 설정만 적용하지 않았다고 알린다
                 props = None
@@ -369,7 +372,7 @@ class ServerInstaller:
                 props.update(remote_access_values(MODULE_DIR))
 
                 try:
-                    updated = mgr.update(props)
+                    updated = mgr.update(props, {"server_version": version})
                 except InvalidPropertyCharacter as e:
                     return {**e.response(), "error_code": "settings_write_failed"}
                 if not updated:

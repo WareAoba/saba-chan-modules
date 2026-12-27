@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "Ajuda",
+      "done": "O console mostra os comandos disponíveis.",
       "description": "Lista os comandos do servidor"
     },
     "playing": {
       "label": "Lista de jogadores",
+      "done": "{{summary}}",
       "description": "Lista os jogadores conectados"
     },
     "clear": {
       "label": "Limpar console",
       "description": "Limpa o console do servidor"
     },
+    "fps": {
+      "label": "FPS do servidor",
+      "description": "Mostra ou oculta a taxa de quadros do servidor no console."
+    },
     "save": {
       "label": "Salvar mundo",
       "description": "Salva o mundo"
     },
     "say": {
+      "done": "Anunciar · Confirmado pelo servidor",
       "label": "Anunciar",
       "description": "Envia uma mensagem a todos",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "Versão",
+      "done": "Versão {{value}}",
       "description": "Mostra a versão"
     },
     "time": {
       "label": "Hora do jogo",
+      "done": "Hora do jogo {{value}}",
       "description": "Mostra a hora do jogo"
     },
     "port": {
       "label": "Porta",
+      "done": "Porta {{value}}",
       "description": "Mostra a porta"
     },
     "maxplayers": {
       "label": "Máx. de jogadores",
+      "done": "Máx. de jogadores {{value}}",
       "description": "Mostra o limite"
     },
     "motd": {
       "label": "Mensagem do dia",
-      "description": "Mostra a mensagem do dia"
+      "done": "Mensagem do dia {{value}}",
+      "description": "Consulta a mensagem do dia ou a altera até a próxima reinicialização.",
+      "inputs": {
+        "message": {
+          "label": "Nova mensagem"
+        }
+      }
     },
     "password": {
-      "label": "Mostrar senha",
-      "description": "Mostra a senha no console"
+      "done": "Senha do servidor · Confirmado pelo servidor",
+      "label": "Senha do servidor",
+      "description": "Consulta a senha ou a altera até a próxima reinicialização. A resposta do console fica oculta.",
+      "inputs": {
+        "password": {
+          "label": "Nova senha"
+        }
+      }
     },
     "dawn": {
       "label": "Amanhecer",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "Assentar líquidos",
+      "done": "O servidor começou a estabilizar a água.",
       "description": "Assenta toda a água"
     },
     "kick": {
+      "done": "Expulsar jogador · Confirmado pelo servidor",
       "label": "Expulsar jogador",
       "description": "Expulsa um jogador",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "Banir jogador · Confirmado pelo servidor",
       "label": "Banir jogador",
       "description": "Bane um jogador (lista de banimentos)",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "Mostrar semente",
+      "done": "Mostrar semente {{value}}",
       "description": "Exibe a semente atual do mundo"
     }
   },

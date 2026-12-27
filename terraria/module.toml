@@ -12,7 +12,7 @@ author = "WareAoba"
 
 # safe_join·PathOutside·atomic_write
 [module.dependencies]
-saba-core = ">=0.1.14-rc.2"
+saba-core = ">=0.1.14-rc.3"
 ext-xna = ">=0.1.6"
 
 [permissions]
@@ -97,10 +97,13 @@ chat_patterns = ['^(?::\s*)?<(?P<name>[^<>]{1,20})> (?P<message>.*)$']
 [status]
 # 접속자: 목록을 물을 때만 콘솔 `playing`으로 읽는다(1분 갱신마다 콘솔에 찍히지 않게)
 players = "player_count"
+players_command = "playing"
+player_name_pattern = '(?m)^(?::[ \t]*)?(?P<name>[^<*\r\n][^\r\n]{0,19}) \([^()\r\n]+\)\r?$'
 
 [backup]
 hook = true
-save_command = "save"
+# 1.4.6.2의 콘솔 save는 월드 검사와 백업 시작까지만 알린다.
+offline_only = true
 
 # ═══════════════════════════════════════════════════════════
 #                       SETTINGS
@@ -565,7 +568,26 @@ group = "admin"
 # ═══════════════════════════════════════════════════════════
 #                       COMMANDS (콘솔, 위키 명령 목록 그대로)
 # ═══════════════════════════════════════════════════════════
+[patterns]
+endpoint = '''(?:\d{1,3}(?:\.\d{1,3}){3}|\[[\da-fA-F:.%]+\]):\d+'''
+peer = '''(?:{endpoint}|\*{3})'''
+
 [commands]
+# 전용 서버 1.4.6.2의 CLI 리소스 12개 언어. 플레이어 채팅과 명령 반향은 결과로 쓰지 않는다.
+failure_patterns = [
+    '(?m)^(?::[ \t]*)?(?P<reason>This world was generated in an older version that did not support seeds\.|Diese Welt wurde in einer älteren Version erstellt, die keine Seeds unterstützt\.|Questo mondo è stato generato in una versione precedente che non supportava i semi\.|Ce monde a été généré dans une ancienne version qui ne prenait pas en charge les graines\.|Este mundo ha sido generado en una versión antigua y no es compatible con las semillas\.|Этот мир сгенерирован в старой версии игры, которая не поддерживает сиды\.|此世界是在不支持种子的较旧版本中生成的。|Este mundo foi gerado em uma versão mais antiga, que não oferecia suporte a seeds\.|Ten świat został wygenerowany w starszej wersji gry, która nie obsługiwała ziaren\.|このワールドは古いバージョンで生成されており、シード値に対応していません。|이 세계는 시드 기능을 지원하지 않는 구버전에서 생성되었습니다\.|這個世界是以較舊的版本生成，不支援種子。)[ \t]*\r?$',
+    '(?m)^(?::[ \t]*)?(?P<reason>Invalid command\.|Ungültiger Befehl\.|Comando non valido\.|Commande non valide\.|Comando no válido\.|Неверная команда\.|无效命令。|Comando inválido\.|Nieprawidłowe polecenie\.|無効なコマンドです。|잘못된 명령어\.|命令無效。)[ \t]*\r?$',
+    '(?m)^(?::[ \t]*)?(?P<reason>(?:Usage|Verwendung|Uso|Использование|用法|Zastosowanie|使用|활용)[  ]*[:：][^<\r\n]*<[^<>\r\n]+>[^\r\n]*)\r?$',
+]
+unchanged_patterns = [
+    '''(?m)^(?::[ \t]*)?(?:Water is already settling|Das Wasser setzt sich bereits ab\.|L'acqua si sta già calmando|L'eau est déjà en cours de formation|El agua ya está asentada\.|Положение воды уже финализировано|水已全部沉降平静|A água já está parando|Woda jest poziomowana|水はすでに設置されています。|물이 이미 정착 중임|水已靜止)[ \t]*\r?$''',
+]
+# Linux 의사 콘솔은 입력 반향의 첫 글자를 생략하기도 한다. 조회·변경 답에도 비밀번호가 실린다.
+redact_patterns = [
+    # 추방·차단 응답은 상대 주소를 가린 뒤에도 나머지 문장으로 구분한다.
+    '^(?::[ \t]*)?(?:Se ha iniciado |Игрок |Gracz )?(?P<secret>{endpoint})',
+    '(?i)(?:^|[ \t:])/?(?:p?asswor[dt]|m?ot de passe|contraseña|п?ароль|密码|senha|hasło|パスワード|암?호|密?碼)(?:[  ]*[:：][ \t]*|[ \t]+)(?P<secret>[^\r\n]+)',
+]
 
 [[commands.fields]]
 name = "help"
@@ -574,15 +596,17 @@ label = "Help"
 description = "List the server commands"
 method = "console"
 console_template = "help"
+reply_pattern = '(?m)^(?::[ \t]*)?(?P<summary>Available commands:|Verfügbare Befehle:|Comandi disponibili:|Commandes disponibles :|Comandos disponibles:|Доступные команды:|可用命令：|Comandos disponíveis:|Dostępne polecenia:|利用可能なコマンド：|가능한 명령어:)[ \t]*(?:\r?\n(?:\r?\n)?(?:[\w \x27-]+(?: <\w+>)?\t+[^\r\n]+|[\w \x27-]+ \*{3}|(?:[\w \x27-]+ )?<(?:player|words|pass)>[^\r\n]+|(?:나가기-저장안함|verlassen-nichtspeichern|esci senza salvare|en train de jouer|quitter-sanssauvegarder|выйти-без-сохранения)[^\r\n]+))*\r?$'
 inputs = []
 
 [[commands.fields]]
 name = "playing"
-risk = "safe"
+risk = "caution"
 label = "Player List"
 description = "List the connected players"
 method = "console"
 console_template = "playing"
+reply_pattern = '(?m)^(?::[ \t]*)?(?P<summary>(?P<empty>No players connected\.|Keine Spieler verbunden\.|Nessun giocatore connesso\.|Aucun joueur connecté\.|No hay jugadores conectados\.|Нет подключенных игроков\.|无玩家连接。|Nenhum jogador conectado\.|Nie przyłączyli się żadni gracze\.|接続中のプレイヤーはいません。|접속 중인 플레이어가 없음\.|沒有玩家連線。)|1 player connected\.|[0-9]+ players connected\.|[0-9]+ Spieler verbunden\.|1 giocatore connesso\.|[0-9]+ giocatori connessi\.|1 joueur connecté\.|[0-9]+ joueurs connectés\.|1 jugador conectado\.|[0-9]+ jugadores conectados\.|Подключён 1 игрок\.|Подключено игроков: [0-9]+\.|[0-9]+个玩家已连接。|1 jogador conectado\.|[0-9]+ jogadores conectados\.|Przyłączył się 1 gracz\.|Przyłączyła się następująca liczba graczy: [0-9]+\.|[0-9]+人のプレイヤーが接続中です。|플레이어 [0-9]+명 접속 중\.|已與 [0-9]+ 名玩家連線。)[ \t]*\r?$'
 inputs = []
 # 디스코드·챗봇의 접속자 목록은 데몬 `players`([status] players)가 한다
 remote = false
@@ -596,6 +620,16 @@ method = "console"
 console_template = "clear"
 inputs = []
 remote = false
+
+[[commands.fields]]
+name = "fps"
+risk = "caution"
+remote = false
+label = "Server FPS"
+description = "Toggle the server frame rate display in the console."
+method = "console"
+console_template = "fps"
+inputs = []
 
 [[commands.fields]]
 name = "save"
@@ -613,7 +647,8 @@ label = "Announce"
 description = "Send a message to all players"
 method = "console"
 console_template = "say {message}"
-inputs = [{ name = "message", type = "text", label = "Message", required = true }]
+reply_pattern = '''(?m)^(?::[ \t]*)?<(?:Server|服务器|Servidor|サーバー)> [^\r\n]+[ \t]*\r?$'''
+inputs = [{ name = "message", type = "text", syntax = "rest", label = "Message", required = true }]
 
 [[commands.fields]]
 name = "version"
@@ -622,6 +657,7 @@ label = "Version"
 description = "Print the server version"
 method = "console"
 console_template = "version"
+reply_pattern = '(?m)^(?::[ \t]*)?(?:Terraria Server |Terraria-Server |Server di Terraria |Serveur de Terraria |Servidor |Сервер Terraria |泰拉瑞亚服务器|Servidor do Terraria |Serwer Terrarii |テラリアサーバー|테라리아 서버 |《泰拉瑞亞》伺服器)(?P<value>v[0-9]+(?:\.[0-9]+)+)(?: de Terraria)?\r?$'
 inputs = []
 
 [[commands.fields]]
@@ -631,6 +667,7 @@ label = "Game Time"
 description = "Show the game time"
 method = "console"
 console_template = "time"
+reply_pattern = '(?m)^(?::[ \t]*)?(?:Time|Zeit|Orario|Heure|Hora|Время|时间|Czas|時間|시간)[  ]*[:：] *(?P<value>[^\r\n]+)\r?$'
 inputs = []
 
 [[commands.fields]]
@@ -640,6 +677,7 @@ label = "Port"
 description = "Print the listening port"
 method = "console"
 console_template = "port"
+reply_pattern = '(?m)^(?::[ \t]*)?(?:Port|Porta|Puerto|Порт|端口|ポート|포트|連接埠)[  ]*[:：] *(?P<value>[0-9]{1,5})\r?$'
 inputs = []
 
 [[commands.fields]]
@@ -649,25 +687,30 @@ label = "Max Players"
 description = "Print the player limit"
 method = "console"
 console_template = "maxplayers"
+reply_pattern = '(?m)^(?::[ \t]*)?(?:Player limit|Spielerlimit|Limite giocatori|Limite de joueurs|Límite de jugadores|Ограничение игроков|玩家数量上限|Limite de jogadores|Limit graczy|プレイヤー制限|플레이어 인원 제한|玩家人數限制)[  ]*[:：] *(?P<value>[0-9]+)\r?$'
 inputs = []
 
 [[commands.fields]]
 name = "motd"
-risk = "safe"
+risk = "caution"
 label = "Message of the Day"
-description = "Show the message of the day"
+description = "Show the current welcome message or set it until the next restart."
 method = "console"
-console_template = "motd"
-inputs = []
+console_template = "motd {message}"
+reply_pattern = '(?m)^(?::[ \t]*)?(?:MOTD|MDT|Messaggio del giorno|Lema del día|Сообщение дня|本日消息|Wiadomość dnia|每日訊息)[  ]*[:：] *(?P<value>[^\r\n]+)\r?$'
+inputs = [{ name = "message", type = "text", syntax = "rest", label = "New message", required = false }]
 
 [[commands.fields]]
 name = "password"
-risk = "safe"
-label = "Show Password"
-description = "Print the server password on the server console"
+risk = "danger"
+sensitive = true
+label = "Server password"
+description = "Query the password or change it until the next restart. The console response is hidden."
 method = "console"
-console_template = "password"
-inputs = []
+console_template = "password {password}"
+# 입력 반향과 도움말은 제외한다. 러너가 값을 숨긴 서버 응답만 확인한다.
+reply_pattern = '(?m)^(?::[ \t]*)?(?:(?:Password|Passwort|Mot de passe |Contraseña|Пароль|Senha|Hasło|암호): \*{3}|(?:密码|パスワード|密碼)：\*{3}|No password \*{3}|Kein Passwort \*{3}|Nessuna password\.|Aucun mot de passe \*{3}|No se determinó una contraseña\.|未设置密码。|Nenhuma senha \*{3}|Nie ustawiono hasła\.|パスワードが設定されていません。|설정된 암호 \*{3}|未設定密碼。)[ \t]*\r?$'
+inputs = [{ name = "password", type = "password", syntax = "rest", label = "New password", required = false }]
 remote = false
 
 [[commands.fields]]
@@ -713,6 +756,7 @@ label = "Settle Liquids"
 description = "Settle all water in the world"
 method = "console"
 console_template = "settle"
+reply_pattern = '''(?m)^(?::[ \t]*)?(?P<summary>Forcing water to settle\.|Wasser wird gezwungen, sich abzusetzen\.|Forza acqua a calmarsi\.|Force la formation de l'eau\.|Obligando al agua a asentarse\.|Принудительно финализирует положение воды\.|迫使水沉降。|Forçando a água a ficar calma\.|Wymuszone ustawienie wody\.|みずを きょうせい的に 設置しています。|물을 강제로 정착시키는 중\.|正在使流水停止。)[ \t]*\r?$'''
 inputs = []
 
 [[commands.fields]]
@@ -722,6 +766,7 @@ label = "Show Seed"
 description = "Print the current world seed"
 method = "console"
 console_template = "seed"
+reply_pattern = '(?m)^(?::[ \t]*)?(?:(?:World Seed|Weltseed|Seme del mondo|Graine du monde|Сид мира|世界种子|Seed do Mundo|Ziarno świata|ワールドのシード値|세계 시드|世界種子)[  ]*[:：] *|Semilla del mundo )(?P<value>[^\r\n]+)\r?$'
 inputs = []
 
 [[commands.fields]]
@@ -731,7 +776,8 @@ label = "Kick Player"
 description = "Kick a player from the server"
 method = "console"
 console_template = "kick {player}"
-inputs = [{ name = "player", type = "text", label = "Player Name", required = true }]
+reply_pattern = '''(?m)^(?::[ \t]*)?(?:{peer} was booted: Kicked from server\.|{peer} wurde gebootet: Vom Server geworfen\.|{peer} è stato espulso: Espulso dal server\.|{peer} a été lancé : Expulsé-e du serveur\.|Se ha iniciado {peer}: Expulsado del servidor\.|Игрок {peer} отключён от сервера: Игрок исключён с сервера\.|{peer}已被踢出：已从服务器踢出。|{peer} foi chutado: Chutado do servidor\.|Gracz {peer} zostaje wyrzucony: Wyrzucono cię z serwera\.|{peer}が起動：サーバーからキックされました|{peer} 부팅: 서버에서 추방당했습니다\.|{peer}已啟動：從伺服器中被剔除。)[ \t]*\r?$'''
+inputs = [{ name = "player", type = "text", syntax = "rest", label = "Player Name", required = true }]
 
 [[commands.fields]]
 name = "ban"
@@ -740,7 +786,8 @@ label = "Ban Player"
 description = "Ban a player (written to the ban list)"
 method = "console"
 console_template = "ban {player}"
-inputs = [{ name = "player", type = "text", label = "Player Name", required = true }]
+reply_pattern = '''(?m)^(?::[ \t]*)?(?:{peer} was booted: Banned from server\.|{peer} wurde gebootet: Vom Server verbannt|{peer} è stato espulso: Sospeso dal server\.|{peer} a été lancé : Banni-e du serveur\.|Se ha iniciado {peer}: Baneado del servidor\.|Игрок {peer} отключён от сервера: Заблокирован на сервере\.|{peer}已被踢出：已从服务器封禁。|{peer} foi chutado: Expulso do servidor\.|Gracz {peer} zostaje wyrzucony: Zakaz gry na serwerze\.|{peer}が起動：サーバーからバンされました。|{peer} 부팅: 서버에서 차단됨\.|{peer}已啟動：已被伺服器封鎖。)[ \t]*\r?$'''
+inputs = [{ name = "player", type = "text", syntax = "rest", label = "Player Name", required = true }]
 
 [[commands.fields]]
 name = "exit-nosave"
@@ -760,6 +807,7 @@ server_not_running = "Server is not running. Please start the server first"
 module_aliases = []
 
 [aliases.commands]
+password = { aliases = ["passwort", "mot de passe", "пароль", "암호", "密碼"] }
 start = { description = "Start the server" }
 stop = { description = "Stop the server" }
 status = { description = "Check server status" }

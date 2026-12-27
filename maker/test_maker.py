@@ -1,6 +1,7 @@
 """모듈 메이커 도구 (new_module, inspect_dist, probe_server, check)"""
 import importlib.util
 import io
+import hashlib
 import json
 import os
 import pathlib
@@ -519,6 +520,75 @@ def test_check_commands_passes_with_a_saved_help_list(repo, tmp_path):
     assert statuses(check.static_gates(folder, repo, help_output=saved))["commands"] == "ok"
 
 
+def test_commands_use_registration_only_for_the_measured_binary(repo, tmp_path):
+    folder = finished_module(repo)
+    server = tmp_path / "install"
+    server.mkdir()
+    binary = server / "engine.bin"
+    binary.write_bytes(b"version A")
+    evidence = {"artifact": "engine.bin", "sha256": [hashlib.sha256(binary.read_bytes()).hexdigest()],
+                "commands": {"say": "chat", "kick": "evict", "save": "write", "quit": "close"}}
+    registry = folder / "tests" / "command-registry.json"
+    registry.parent.mkdir(exist_ok=True)
+    registry.write_text(json.dumps([evidence]), encoding="utf-8")
+    report = probe_report(tmp_path / "probe-report.json", [("help", ["/say <m>", "/save", "/quit"])])
+    assert check.commands_gate(folder, report)["status"] == "fail"
+    details = check.commands_gate(folder, report, server_dir=server)
+    assert details["status"] == "ok" and "kick" in details["detail"]
+    assert not check.trial.compare_help(check.read_manifest(folder / "module.toml"), ["null"],
+                                        folder=folder, server_dir=server)[0]
+    binary.write_bytes(b"version B")
+    assert check.commands_gate(folder, report, server_dir=server)["status"] == "fail"
+    binary.write_bytes(b"version A")
+    # 같은 설치 파일에 서로 다른 두 등록표가 맞으면 첫 표만으로 통과할 수 없다.
+    invalid = {**evidence, "commands": {**evidence["commands"], "missing": "new handler"}}
+    registry.write_text(json.dumps([evidence, invalid]), encoding="utf-8")
+    assert check.commands_gate(folder, report, server_dir=server)["status"] == "fail"
+    for change in ({"artifact": "../install/engine.bin"}, {"commands": {"kick": "one"}},
+                   {"commands": {**evidence["commands"], "ghost": "unknown"}},
+                   {"commands": {**evidence["commands"], "kick": ""}}, {"commands": ["say", "save", "kick", "quit"]}):
+        registry.write_text(json.dumps([{**evidence, **change}]), encoding="utf-8")
+        assert check.commands_gate(folder, report, server_dir=server)["status"] == "fail"
+
+
+def test_translated_help_table_must_match_the_entire_verified_listing(repo, tmp_path):
+    folder = finished_module(repo)
+    server = tmp_path / "server"
+    server.mkdir()
+    binary = server / "app"
+    binary.write_bytes(b"localized")
+    names = ["say", "kick", "save", "quit"]
+    rows = ["명령 목록", "<글> 공지모두에게 알림", "강제 퇴장\t접속 끊기", "저장\t기록", "종료\t닫기"]
+    table = {"commands": names,
+             "sha256": [hashlib.sha256("명령목록\n<글>공지모두에게알림\n강제퇴장접속끊기\n저장기록\n종료닫기".encode()).hexdigest()]}
+    evidence = {"artifact": "app", "sha256": [hashlib.sha256(binary.read_bytes()).hexdigest()],
+                "commands": dict(zip(names, "abcd")), "tables": [table]}
+    registry = folder / "tests" / "command-registry.json"
+    registry.parent.mkdir(exist_ok=True)
+    registry.write_text(json.dumps([evidence]), encoding="utf-8")
+    saved = tmp_path / "help.txt"
+    saved.write_text("\n".join(rows), encoding="utf-8")
+    assert check.commands_gate(folder, saved)["status"] == "fail"
+    measured = check.commands_gate(folder, saved, server_dir=server)
+    assert measured["status"] == "ok" and "도움말 4개" in measured["detail"]
+    for broken in (rows[:-1], rows + ["/unknown"], [*rows[:2], "거절\t접속 끊기", *rows[3:]]):
+        saved.write_text("\n".join(broken), encoding="utf-8")
+        assert check.commands_gate(folder, saved, server_dir=server)["status"] == "fail"
+
+
+def test_commands_reject_bad_probe_reports_and_unlisted_server_commands(repo, tmp_path):
+    folder = finished_module(repo)
+    report = tmp_path / "probe-report.json"
+    lines = ["say <message>", "save", "kick <player>", "quit"]
+    for data in ([], {"sends": [None]}, {"sends": [{"command": "help", "output": lines, "error": "timeout"}]},
+                 {"sends": [{"command": "help", "output": lines + ["/flush"]}]},
+                 {"sends": [{"command": "help", "output": lines, "answered": False}]}):
+        report.write_text(json.dumps(data), encoding="utf-8")
+        assert check.commands_gate(folder, report)["status"] == "fail"
+    report.write_text('{"sends": [\n' + "\n".join(lines), encoding="utf-8")
+    assert check.commands_gate(folder, report)["status"] == "fail"
+
+
 def test_check_commands_is_not_a_pass_without_the_servers_help(repo):
     """help 출력 없이는 잴 수 없다: 건너뛴 관문은 통과가 아니다"""
     folder = finished_module(repo)
@@ -527,6 +597,16 @@ def test_check_commands_is_not_a_pass_without_the_servers_help(repo):
 
     assert result["status"] == "skip"
     assert "--help-output" in result["detail"]
+
+
+def test_saved_help_also_checks_an_empty_catalog_and_remote_console(repo, tmp_path):
+    folder = finished_module(repo)
+    saved = tmp_path / "help.txt"
+    saved.write_text("/unexpected", encoding="utf-8")
+    for protocol in ("stdin", "rcon"):
+        (folder / "module.toml").write_text(f'[protocols]\nsupported = ["{protocol}"]\n', encoding="utf-8")
+        result = check.commands_gate(folder, saved)
+        assert result["status"] == "fail" and "unexpected" in result["detail"]
 
 
 def test_check_commands_passes_a_module_without_a_console(repo):
@@ -553,6 +633,11 @@ def test_check_commands_takes_the_trial_help_result(tmp_path):
     assert with_help("ok", "선언한 콘솔 명령 4개가 help에 있다")[0] == {"placeholders": "ok", "commands": "ok"}
     gaps, detail = with_help("warn", "help에 없는 선언 명령: kick")
     assert gaps["commands"] == "fail" and "kick" in detail
+    saved = [check.gate("commands", "ok", "저장한 결과")]
+    assert statuses(check.with_trial_help(saved, out))["commands"] == "fail"
+    with_help("ok", "전체 일치")
+    failed = [check.gate("commands", "fail", "저장한 결과")]
+    assert check.with_trial_help(failed, out) == failed
     (out / "trial-report.json").unlink()
     assert check.with_trial_help(skipped, out) == skipped
 

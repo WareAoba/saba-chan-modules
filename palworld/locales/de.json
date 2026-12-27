@@ -4,6 +4,7 @@
     "description": "Palworld-Server-Verwaltungsmodul"
   },
   "settings": {
+    "enable_gamedata_api": { "label": "API für den Weltstatus", "description": "Aktiviert nach dem Neustart die Abfrage des Weltstatus. Die Antwort enthält Positionen, IDs und IP-Adressen der Spieler." },
     "managed_start": { "label": "Verwalteter Start (Konsole)", "description": "saba-runner übernimmt die Serverkonsole, damit du ihre Ausgabe in saba-chan siehst. Wenn du das ausschaltest, läuft der Server als eigener Prozess in einem eigenen Fenster, und die saba-chan-Konsole und der daraus gelesene Spielchat funktionieren nicht. Befehle gehen über REST und funktionieren weiter." },
     "port": { "label": "Server-Port", "description": "Spielserver-Port" },
     "rest_host": { "label": "REST-API-Host", "description": "REST-API-Host (Standard 127.0.0.1)" },
@@ -55,7 +56,8 @@
     "allow_client_mod": { "label": "Client-Mods erlauben", "description": "Spielern mit aktivierten clientseitigen Mods den Beitritt erlauben" },
     "ban_list_url": { "label": "Bannlisten-URL", "description": "URL der gemeinsamen Bannliste, die auf diesen Server angewendet wird" },
     "show_player_list": { "label": "Spielerliste anzeigen", "description": "Liste der verbundenen Spieler über die REST-API bereitstellen" },
-    "crossplay_platforms": { "label": "Crossplay-Plattformen", "description": "Erlaubte Crossplay-Plattformen, z. B. (Steam,Xbox,PS5,Mac)" },
+    "max_production_reservation_num": { "label": "Produktionslimit", "description": "Maximale Menge pro Produktionsauftrag" },
+    "crossplay_platforms": { "label": "Crossplay-Plattformen", "description": "Erlaubte Crossplay-Plattformen, z. B. (Steam,Xbox,PS5,Mac,Epic)" },
     "chat_post_limit_per_minute": { "label": "Chat-Limit", "description": "Maximale Anzahl an Chatnachrichten pro Spieler und Minute" },
     "is_show_join_left_message": { "label": "Beitritts-/Austrittsmeldungen", "description": "Beitritt und Verlassen von Spielern im Chat ankündigen" },
     "enable_voice_chat": { "label": "Sprachchat", "description": "Spielinternen Nahbereichs-Sprachchat aktivieren" },
@@ -135,6 +137,8 @@
     "info": { "label": "Informationen", "description": "Serverinformationen anzeigen", "output": { "version": "Version", "servername": "Servername", "description": "Beschreibung", "worldguid": "Welt-GUID" } },
     "players": { "label": "Spielerliste", "description": "Aktuell verbundene Spieler auflisten", "output": { "players": "Spieler", "name": "Name", "accountName": "Kontoname", "playerId": "Spieler-ID", "userId": "Benutzer-ID", "ip": "IP", "ping": "Ping", "location_x": "X", "location_y": "Y", "level": "Stufe", "building_count": "Bauten" } },
     "save": { "label": "Welt speichern", "description": "Die Spielwelt speichern" },
+    "game-data": { "label": "Weltstatus", "description": "Zeigt Charaktere und Basen sowie Positionen, IDs und IP-Adressen der Spieler an.", "output": { "Time": "Zeitpunkt der Abfrage", "FPS": "FPS", "AverageFPS": "Durchschnittliche FPS", "InGameTime": "Spielzeit", "InGameDays": "Spieltage", "ActorData": "Charaktere und Basen" } },
+    "force-stop": { "label": "Sofort beenden", "description": "Beendet den Spielserver sofort. Nicht gespeicherte Änderungen können verloren gehen." },
     "shutdown": {
       "label": "Stoppen",
       "description": "Server herunterfahren (mit optionaler Verzögerung)",
@@ -143,18 +147,23 @@
     "kick": {
       "label": "Spieler kicken",
       "description": "Einen Spieler vom Server kicken",
-      "inputs": { "userid": { "label": "Spieler (Nickname oder SteamID)", "placeholder": "Spieler-Nickname oder steam_xxxxxxxxx" }, "message": { "label": "Kick-Nachricht", "placeholder": "Optional: Kick-Nachricht" } }
+      "inputs": { "userid": { "label": "Spielername oder Benutzer-ID", "placeholder": "Genauer Name eines aktiven Spielers oder id:Benutzer-ID" }, "message": { "label": "Kick-Nachricht", "placeholder": "Optional: Kick-Nachricht" } }
     },
     "ban": {
       "label": "Spieler bannen",
       "description": "Einen Spieler dauerhaft bannen",
-      "inputs": { "userid": { "label": "Spieler (Nickname oder SteamID)", "placeholder": "Spieler-Nickname oder steam_xxxxxxxxx" }, "message": { "label": "Ban-Nachricht", "placeholder": "Optional: Ban-Nachricht" } }
+      "inputs": { "userid": { "label": "Spielername oder Benutzer-ID", "placeholder": "Genauer Name eines aktiven Spielers oder id:Benutzer-ID" }, "message": { "label": "Ban-Nachricht", "placeholder": "Optional: Ban-Nachricht" } }
     },
     "unban": {
       "label": "Spieler entbannen",
       "description": "Einen gebannten Spieler entbannen",
-      "inputs": { "userid": { "label": "Spieler (Nickname oder SteamID)", "placeholder": "Spieler-Nickname oder steam_xxxxxxxxx" } }
+      "inputs": { "userid": { "label": "Spielername oder Benutzer-ID", "placeholder": "Genauer Name eines aktiven Spielers oder id:Benutzer-ID" } }
     },
+    "AdminPassword": { "label": "Als Administrator anmelden", "description": "Mit /AdminPassword erhältst du im Spiel Administratorrechte.", "inputs": { "password": { "label": "Admin-Passwort" } } },
+    "TeleportToPlayer": { "label": "Zu einem Spieler teleportieren", "description": "Mit /TeleportToPlayer gelangst du im Spiel zu einem anderen Spieler.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "TeleportToMe": { "label": "Spieler zu mir holen", "description": "Mit /TeleportToMe holst du im Spiel einen anderen Spieler zu dir.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "ToggleSpectate": { "label": "Zuschauermodus", "description": "Mit /ToggleSpectate schaltest du den Zuschauermodus im Spiel ein oder aus." },
+    "DestroyPlayerBuilding": { "label": "Gebäude eines Spielers zerstören", "description": "Der Befehl /DestroyPlayerBuilding zerstört im Spiel alle Gebäude des gewählten Spielers.", "inputs": { "userid": { "label": "Spieler-UID oder Benutzer-ID" } } },
     "metrics": { "label": "Metriken", "description": "Server-FPS, Spielerzahl und Laufzeit anzeigen", "output": { "serverfps": "Server-FPS", "currentplayernum": "Spieler online", "maxplayernum": "Max. Spieler", "serverframetime": "Framezeit (ms)", "uptime": "Laufzeit (s)", "days": "Spieltage", "basecampnum": "Basislager" } },
     "settings": { "label": "Einstellungen anzeigen", "description": "Aktuelle Servereinstellungen anzeigen" }
   },
@@ -162,7 +171,7 @@
     "backup_paths_failed": "Lesen des Spielstand-Ordners für die Sicherung fehlgeschlagen: {{error}}",
     "server_not_running": "Server läuft nicht. Starte zuerst den Server.",
     "auth_failed": "Authentifizierung fehlgeschlagen. Prüfe Benutzername und Passwort der REST-API.",
-    "player_not_found": "Spieler nicht gefunden. Prüfe Name oder SteamID.",
+    "player_not_found": "Der Spieler ist online nicht eindeutig zu finden. Bitte eine Benutzer-ID eingeben.",
     "internal_server_error": "Interner Serverfehler",
     "daemon_error": "Daemon-Fehler: {{error}}",
     "player_list_failed": "Fehler beim Abrufen der Spielerliste: {{error}}",
@@ -173,12 +182,11 @@
     "settings_invalid_value": "Einstellungswert enthält Zeilenumbruch oder unzulässiges Zeichen, nicht gespeichert",
     "settings_unreadable": "Lesen der OptionSettings-Zeile in PalWorldSettings.ini fehlgeschlagen (z. B. fehlende schließende Klammer). Datei nicht überschrieben. Datei korrigieren und erneut versuchen.",
     "rest_policy_write_failed": "Speichern der REST-API-Einstellungen in PalWorldSettings.ini fehlgeschlagen, Server nicht gestartet. Prüfe die Dateiberechtigungen und ob ein anderes Programm in die Datei schreibt.",
-    "settings_not_found": "Einstellungsdatei nicht gefunden. Starte den Server einmal, um sie zu erzeugen.",
     "no_instance_id": "Keine Instanz-ID angegeben",
     "command_failed": "Befehl konnte nicht ausgeführt werden: {{error}}",
     "userid_required": "Eine Spieler-ID (userid) ist erforderlich",
     "unknown_command": "Unbekannter Befehl: {{command}}",
-    "player_ambiguous": "Mehrere Spieler passen zu '{{player}}': {{names}}. Gib den Namen genauer ein.",
+    "player_ambiguous": "Mehrere Spieler passen zu „{{player}}“. Bitte eine Benutzer-ID eingeben.",
     "detect": {
       "port_in_use": "Port bereits belegt",
       "out_of_memory": "Nicht genügend Arbeitsspeicher",

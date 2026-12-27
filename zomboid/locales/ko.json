@@ -10,8 +10,7 @@
       "players": ["플레이어", "접속자", "유저"],
       "kick": ["킥", "강퇴", "추방"],
       "banuser": ["밴", "차단", "영구밴"],
-      "unbanuser": ["언밴", "차단해제"],
-      "adduser": ["유저추가", "계정추가"]
+      "unbanuser": ["언밴", "차단해제"]
     }
   },
   "module": {
@@ -25,6 +24,7 @@
     "java_gc": { "label": "가비지 컬렉터", "description": "ZGC가 게임 공식 설정입니다. 오래 켤수록 끊기거나 꺼지는 경우, 또는 ZGC가 돌지 않는 윈도우(예: Windows Server 2016)에서는 G1을 골라 주세요.", "options": { "zgc": "ZGC", "g1": "G1" } },
     "server_name": { "label": "서버 프로필 이름", "description": "서버 프로필 이름 (INI 파일 이름 결정)" },
     "admin_password": { "label": "관리자 비밀번호", "description": "기본 관리자 계정 비밀번호 (첫 실행 시 설정)" },
+    "debug_mode": { "label": "서버 디버그 모드", "description": "다시 시작할 때 서버 전체의 디버그 모드를 켭니다. log 명령을 사용하려면 이 설정을 켜세요." },
     "no_steam": { "label": "비스팀 모드", "description": "Steam 없이 서버를 실행합니다 (GoG 플레이어 접속 가능)" },
     "public_name": { "label": "서버 이름", "description": "서버 브라우저에 표시되는 이름" },
     "public_description": { "label": "서버 설명", "description": "브라우저에 표시되는 서버 설명" },
@@ -45,7 +45,7 @@
     "sleep_allowed": { "label": "수면 허용", "description": "플레이어 수면 허용합니다" },
     "sleep_needed": { "label": "수면 필요", "description": "피로 시 수면이 필요합니다" },
     "save_world_every_minutes": { "label": "자동 저장 간격", "description": "세계 자동 저장 간격 (분)" },
-    "ping_limit": { "label": "핑 제한", "description": "핑이 이 값(ms)보다 높은 플레이어를 추방합니다 (100 = 비활성화)" },
+    "ping_limit": { "label": "핑 제한", "description": "허용할 최대 핑(ms)입니다. 0이면 제한하지 않습니다." },
     "hours_for_loot_respawn": { "label": "전리품 리스폰 시간", "description": "전리품 리스폰까지의 게임 내 시간" },
     "max_items_for_loot_respawn": { "label": "전리품 리스폰 기준", "description": "전리품 리스폰 트리거 최대 아이템 수" },
     "no_fire": { "label": "화재 비활성화", "description": "캠프파이어를 제외한 모든 화재를 비활성화합니다" },
@@ -103,7 +103,7 @@
     "kick_fast_players": { "label": "고속 이동 플레이어 추방", "description": "가능한 속도보다 빠르게 움직이는 플레이어를 추방합니다 (오작동할 수 있음)" },
     "steam_port1": { "label": "Steam 포트 1", "description": "첫 번째 Steam 네트워크 포트" },
     "steam_port2": { "label": "Steam 포트 2", "description": "두 번째 Steam 네트워크 포트" },
-    "steam_scoreboard": { "label": "Steam 점수판", "description": "플레이어 목록에 Steam 이름과 아바타를 표시합니다 (true/false/admin)" },
+    "steam_scoreboard": { "label": "Steam 점수판", "description": "플레이어 목록에 Steam 이름과 아바타를 표시합니다." },
     "upnp": { "label": "UPnP", "description": "포트 포워딩을 자동으로 하도록 UPnP를 켭니다" },
     "upnp_lease_time": { "label": "UPnP 임대 시간", "description": "UPnP 포트 매핑 임대 시간 (초)" },
     "upnp_zero_lease_time_fallback": { "label": "UPnP 임대 0 대체", "description": "지정한 임대 시간이 실패하면 임대 시간 0으로 다시 시도합니다" },
@@ -138,17 +138,78 @@
     "zombie_update_radius_low_priority": { "label": "좀비 저우선순위 반경", "description": "저우선순위 좀비 갱신이 적용되는 반경" },
     "zombie_update_radius_high_priority": { "label": "좀비 고우선순위 반경", "description": "고우선순위 좀비 갱신이 적용되는 반경" },
     "ban_kick_global_sound": { "label": "차단·추방 효과음", "description": "플레이어가 차단되거나 추방되면 전체에 효과음을 재생합니다" },
-    "save_transaction_id": { "label": "저장 트랜잭션 ID", "description": "디버깅용으로 저장 트랜잭션 ID를 기록합니다" }
+    "save_transaction_id": { "label": "저장 트랜잭션 ID", "description": "디버깅용으로 저장 트랜잭션 ID를 기록합니다" },
+    "pvp_log_tool_chat": { "label": "PvP 채팅 기록", "description": "INI 키 PVPLogToolChat" },
+    "pvp_log_tool_file": { "label": "PvP 파일 기록", "description": "INI 키 PVPLogToolFile" },
+    "username_disguises": { "label": "사용자 이름 위장", "description": "INI 키 UsernameDisguises" },
+    "hide_disguised_user_name": { "label": "위장 중 이름 숨김", "description": "INI 키 HideDisguisedUserName" },
+    "switch_zombies_ownership_each_update": { "label": "매 갱신 시 좀비 제어권 이전", "description": "INI 키 SwitchZombiesOwnershipEachUpdate" },
+    "safety_disconnect_delay": { "label": "접속 종료 후 보호 지연 (초)", "description": "INI 키 SafetyDisconnectDelay" },
+    "spawn_items": { "label": "시작 아이템", "description": "INI 키 SpawnItems" },
+    "reset_id": { "label": "월드 초기화 ID (변경 시 캐릭터 재생성 가능)", "description": "INI 키 ResetID" },
+    "safehouse_prevents_loot_respawn": { "label": "안전가옥 전리품 재생성 중지", "description": "INI 키 SafehousePreventsLootRespawn" },
+    "announce_animal_death": { "label": "동물 사망 알림", "description": "INI 키 AnnounceAnimalDeath" },
+    "safehouse_allow_non_residential": { "label": "비주거 건물에 안전가옥 허용", "description": "INI 키 SafehouseAllowNonResidential" },
+    "safehouse_disable_disguises": { "label": "안전가옥에서 위장 금지", "description": "INI 키 SafehouseDisableDisguises" },
+    "max_safezone_size": { "label": "안전 구역 최대 크기", "description": "INI 키 MaxSafezoneSize" },
+    "sledgehammer_only_in_safehouse": { "label": "안전가옥에서만 대형 망치 허용", "description": "INI 키 SledgehammerOnlyInSafehouse" },
+    "war": { "label": "전쟁 허용", "description": "INI 키 War" },
+    "war_start_delay": { "label": "전쟁 시작 대기 (초)", "description": "INI 키 WarStartDelay" },
+    "war_duration": { "label": "전쟁 지속 시간 (초)", "description": "INI 키 WarDuration" },
+    "war_safehouse_hit_points": { "label": "전쟁 중 안전가옥 내구도", "description": "INI 키 WarSafehouseHitPoints" },
+    "server_player_id": { "label": "서버 캐릭터 ID (변경 시 캐릭터 재생성 가능)", "description": "INI 키 ServerPlayerID" },
+    "discord_chat_channel": { "label": "Discord 채팅 채널", "description": "INI 키 DiscordChatChannel" },
+    "discord_log_channel": { "label": "Discord 로그 채널", "description": "INI 키 DiscordLogChannel" },
+    "discord_command_channel": { "label": "Discord 명령 채널", "description": "INI 키 DiscordCommandChannel" },
+    "webhook_address": { "label": "Slack 웹훅 URL", "description": "INI 키 WebhookAddress" },
+    "allow_coop": { "label": "협동 플레이 허용", "description": "INI 키 AllowCoop" },
+    "knocked_down_allowed": { "label": "넘어짐 허용", "description": "INI 키 KnockedDownAllowed" },
+    "sneak_mode_hide_from_other_players": { "label": "은신 중 다른 플레이어에게 숨김", "description": "INI 키 SneakModeHideFromOtherPlayers" },
+    "ultra_speed_doesnot_affect_to_animals": { "label": "동물은 시간 가속 제외", "description": "INI 키 UltraSpeedDoesnotAffectToAnimals" },
+    "login_queue_enabled": { "label": "접속 대기열 사용", "description": "INI 키 LoginQueueEnabled" },
+    "login_queue_connect_timeout": { "label": "접속 대기 제한 (초)", "description": "INI 키 LoginQueueConnectTimeout" },
+    "disable_safehouse_when_owner_connected": { "label": "소유자 접속 중 안전가옥 보호 해제", "description": "INI 키 DisableSafehouseWhenOwnerConnected" },
+    "client_action_logs": { "label": "기록할 클라이언트 동작", "description": "INI 키 ClientActionLogs" },
+    "perk_logs": { "label": "기술 기록", "description": "INI 키 PerkLogs" },
+    "map_remote_player_visibility": { "label": "지도에서 다른 플레이어 표시", "description": "INI 키 MapRemotePlayerVisibility" },
+    "backups_count": { "label": "보관할 백업 수", "description": "INI 키 BackupsCount" },
+    "backups_on_start": { "label": "서버 시작 시 백업", "description": "INI 키 BackupsOnStart" },
+    "backups_on_version_change": { "label": "버전 변경 시 백업", "description": "INI 키 BackupsOnVersionChange" },
+    "backups_period": { "label": "백업 간격 (분)", "description": "INI 키 BackupsPeriod" },
+    "disable_vehicle_towing": { "label": "차량 견인 금지", "description": "INI 키 DisableVehicleTowing" },
+    "disable_trailer_towing": { "label": "트레일러 견인 금지", "description": "INI 키 DisableTrailerTowing" },
+    "disable_burnt_towing": { "label": "불탄 차량 견인 금지", "description": "INI 키 DisableBurntTowing" },
+    "bad_word_list_file": { "label": "금칙어 파일", "description": "INI 키 BadWordListFile" },
+    "good_word_list_file": { "label": "금칙어 예외 파일", "description": "INI 키 GoodWordListFile" },
+    "bad_word_policy": { "label": "금칙어 사용 시 조치", "description": "INI 키 BadWordPolicy" },
+    "bad_word_replacement": { "label": "금칙어 대체 문구", "description": "INI 키 BadWordReplacement" },
+    "multiplayer_statistics_period": { "label": "통계 갱신 간격 (초)", "description": "INI 키 MultiplayerStatisticsPeriod" },
+    "disable_scoreboard": { "label": "점수판 끄기", "description": "INI 키 DisableScoreboard" },
+    "hide_admins_in_player_list": { "label": "목록에서 관리자 숨김", "description": "INI 키 HideAdminsInPlayerList" },
+    "max_packets_per_second": { "label": "초당 최대 패킷 수", "description": "INI 키 MaxPacketsPerSecond" },
+    "show_coordinates": { "label": "좌표 표시", "description": "INI 키 ShowCoordinates" },
+    "seed": { "label": "새 월드 시드", "description": "INI 키 Seed" },
+    "use_physics_hit_reaction": { "label": "물리 기반 피격 반응", "description": "INI 키 UsePhysicsHitReaction" },
+    "chat_message_character_limit": { "label": "채팅 최대 글자 수", "description": "INI 키 ChatMessageCharacterLimit" },
+    "chat_message_slow_mode_time": { "label": "채팅 전송 간격 (초)", "description": "INI 키 ChatMessageSlowModeTime" },
+    "anti_cheat_checksum": { "label": "부정행위 방지 (Checksum)", "description": "INI 키 AntiCheatChecksum" },
+    "anti_cheat_hit": { "label": "부정행위 방지 (Hit)", "description": "INI 키 AntiCheatHit" },
+    "anti_cheat_no_clip": { "label": "부정행위 방지 (NoClip)", "description": "INI 키 AntiCheatNoClip" },
+    "anti_cheat_packet_exception": { "label": "부정행위 방지 (PacketException)", "description": "INI 키 AntiCheatPacketException" },
+    "anti_cheat_packet_rate": { "label": "부정행위 방지 (PacketRate)", "description": "INI 키 AntiCheatPacketRate" },
+    "anti_cheat_permission": { "label": "부정행위 방지 (Permission)", "description": "INI 키 AntiCheatPermission" },
+    "anti_cheat_player": { "label": "부정행위 방지 (Player)", "description": "INI 키 AntiCheatPlayer" },
+    "anti_cheat_safehouse": { "label": "부정행위 방지 (SafeHouse)", "description": "INI 키 AntiCheatSafeHouse" },
+    "anti_cheat_safety": { "label": "부정행위 방지 (Safety)", "description": "INI 키 AntiCheatSafety" },
+    "anti_cheat_speed": { "label": "부정행위 방지 (Speed)", "description": "INI 키 AntiCheatSpeed" },
+    "anti_cheat_xp": { "label": "부정행위 방지 (XP)", "description": "INI 키 AntiCheatXP" }
   },
   "commands": {
-    "servermsg": {
-      "label": "공지",
-      "description": "접속 중인 모든 플레이어에게 메시지를 전송합니다",
-      "inputs": { "message": { "label": "메시지", "placeholder": "전송할 메시지를 입력하세요" } }
-    },
-    "players": { "label": "플레이어 목록", "description": "접속 중인 플레이어 목록을 조회합니다" },
-    "save": { "label": "월드 저장", "description": "현재 게임 월드를 저장합니다" },
+    "servermsg": { "label": "공지", "description": "접속 중인 모든 플레이어에게 메시지를 전송합니다", "inputs": { "message": { "label": "메시지", "placeholder": "전송할 메시지를 입력하세요" } }, "done": "서버가 공지를 전송했습니다." },
+    "players": { "label": "플레이어 목록", "description": "접속 중인 플레이어 목록을 조회합니다", "done": "현재 접속자 {{count}}명" },
+    "save": { "label": "월드 저장", "description": "현재 게임 월드를 저장합니다", "done": "월드 저장이 끝났습니다." },
     "kick": {
+      "done": "플레이어 추방 · 서버 응답 확인",
       "label": "플레이어 추방",
       "description": "서버에서 플레이어를 추방합니다",
       "inputs": {
@@ -156,36 +217,25 @@
         "reason": { "label": "사유", "placeholder": "추방 사유 (선택)" }
       }
     },
-    "banuser": {
-      "label": "플레이어 차단",
-      "description": "서버에서 플레이어를 차단합니다",
-      "inputs": {
-        "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" },
-        "reason": { "label": "사유", "placeholder": "차단 사유 (선택)" }
-      }
-    },
+    "banuser": { "label": "플레이어 차단", "description": "서버에서 플레이어를 차단합니다", "done": "플레이어를 차단했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "reason": { "label": "사유", "placeholder": "차단 사유 (선택)" }, "ip": { "label": "IP도 차단" } } },
     "unbanuser": {
       "label": "차단 해제",
       "description": "차단된 플레이어의 차단을 해제합니다",
-      "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } }
+      "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } },
+      "done": "플레이어 차단을 해제했습니다."
     },
     "adduser": {
       "label": "유저 추가",
       "description": "서버에 새 유저를 추가합니다",
+      "done": "계정을 만들었습니다.",
       "inputs": {
         "username": { "label": "유저네임", "placeholder": "계정 유저네임" },
         "password": { "label": "비밀번호", "placeholder": "계정 비밀번호" }
       }
     },
-    "setaccesslevel": {
-      "label": "접근 레벨 설정",
-      "description": "플레이어의 접근 레벨을 설정합니다",
-      "inputs": {
-        "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" },
-        "level": { "label": "접근 레벨" }
-      }
-    },
+    "setaccesslevel": { "label": "접근 레벨 설정", "description": "플레이어의 접근 레벨을 설정합니다", "done": "접근 권한을 변경했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "level": { "label": "서버 역할(user는 일반 사용자)" } } },
     "teleport": {
+      "done": "텔레포트 · 서버 응답 확인",
       "label": "텔레포트",
       "description": "플레이어를 다른 플레이어에게 이동시킵니다",
       "inputs": {
@@ -193,12 +243,9 @@
         "target": { "label": "대상", "placeholder": "목적지 플레이어" }
       }
     },
-    "teleportto": {
-      "label": "좌표 텔레포트",
-      "description": "특정 좌표로 텔레포트합니다",
-      "inputs": { "coords": { "label": "좌표", "placeholder": "x,y,z" } }
-    },
+    "teleportto": { "done": "좌표 텔레포트 · 서버 응답 확인", "label": "좌표 텔레포트", "description": "특정 좌표로 텔레포트합니다", "inputs": { "coords": { "label": "좌표", "placeholder": "x,y,z" }, "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
     "createhorde": {
+      "done": "좀비 무리 생성 · 서버 응답 확인",
       "label": "좀비 무리 생성",
       "description": "플레이어 근처에 좀비 무리를 생성합니다",
       "inputs": {
@@ -207,6 +254,7 @@
       }
     },
     "godmod": {
+      "done": "갓모드 · 서버 응답 확인",
       "label": "갓모드",
       "description": "플레이어를 무적으로 만듭니다",
       "inputs": {
@@ -215,6 +263,7 @@
       }
     },
     "invisible": {
+      "done": "투명화 · 서버 응답 확인",
       "label": "투명화",
       "description": "좀비에게 보이지 않게 합니다",
       "inputs": {
@@ -222,11 +271,12 @@
         "value": { "label": "활성화" }
       }
     },
-    "startrain": { "label": "비 내리기", "description": "서버에 비를 시작합니다" },
-    "stoprain": { "label": "비 그치기", "description": "서버의 비를 그치게 합니다" },
-    "chopper": { "label": "헬리콥터 이벤트", "description": "헬리콥터 이벤트를 발동합니다" },
-    "gunshot": { "label": "총소리", "description": "총소리를 발생시킵니다" },
+    "startrain": { "label": "비 내리기", "description": "서버에 비를 시작합니다", "done": "서버가 작업을 완료했습니다.", "inputs": { "intensity": { "label": "강도(%)" } } },
+    "stoprain": { "label": "비 그치기", "description": "서버의 비를 그치게 합니다", "done": "서버가 작업을 완료했습니다." },
+    "chopper": { "label": "헬리콥터 이벤트", "description": "헬리콥터 이벤트를 발동합니다", "done": "서버가 작업을 완료했습니다.", "inputs": { "action": { "label": "동작" } } },
+    "gunshot": { "label": "총소리", "description": "총소리를 발생시킵니다", "done": "총성을 울렸습니다." },
     "additem": {
+      "done": "아이템 지급 · 서버 응답 확인",
       "label": "아이템 지급",
       "description": "플레이어에게 아이템을 지급합니다",
       "inputs": {
@@ -235,33 +285,122 @@
         "count": { "label": "개수" }
       }
     },
-    "addxp": {
-      "label": "경험치 지급",
-      "description": "플레이어에게 경험치를 지급합니다",
+    "addxp": { "done": "경험치 지급 · 서버 응답 확인", "label": "경험치 지급", "description": "플레이어에게 경험치를 지급합니다", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "perk": { "label": "퍽 이름", "placeholder": "예: Woodwork" }, "amount": { "label": "경험치 양" }, "multiplier": { "label": "경험치 배율 적용" } } },
+    "showoptions": { "label": "옵션 보기", "description": "현재 서버 설정값을 표시합니다", "done": "서버 옵션을 조회했습니다." },
+    "reloadoptions": { "label": "옵션 새로고침", "description": "INI 파일에서 서버 옵션을 다시 불러옵니다", "done": "서버 옵션을 다시 불러왔습니다." },
+    "changeoption": { "label": "옵션 변경", "description": "서버 옵션을 실시간으로 변경합니다", "inputs": { "option": { "label": "옵션 이름", "placeholder": "예: MaxPlayers" }, "value": { "label": "새 값", "placeholder": "새 값" } }, "done": "서버가 작업을 완료했습니다." },
+    "quit": { "label": "정지", "description": "월드를 저장하고 서버를 정지합니다", "done": "서버 종료를 시작했습니다." },
+    "help": { "label": "명령 도움말", "description": "사용법 help [<topic>]", "done": "도움말을 조회했습니다.", "inputs": { "topic": { "label": "조회 항목" } } },
+    "stats": { "label": "서버 통계", "description": "사용법 stats version / stats list / stats game all", "done": "서버 통계를 조회했습니다.", "inputs": { "topic": { "label": "조회 항목" }, "detail": { "label": "세부 항목" } } },
+    "list": { "label": "동물 목록", "description": "사용법 list animals", "done": "동물 목록을 조회했습니다.", "inputs": { "category": { "label": "종류" } } },
+    "checkModsNeedUpdate": { "label": "모드 업데이트 확인", "description": "사용법 checkModsNeedUpdate" },
+    "clear": { "label": "콘솔 지우기", "description": "사용법 clear", "done": "서버가 작업을 완료했습니다." },
+    "banip": { "label": "IP 차단", "description": "사용법 banip <address>", "done": "IP 주소를 차단했습니다.", "inputs": { "address": { "label": "IPv4 주소" } } },
+    "unbanip": { "label": "IP 차단 해제", "description": "사용법 unbanip <address>", "done": "IP 주소 차단을 해제했습니다.", "inputs": { "address": { "label": "IPv4 주소" } } },
+    "banid": { "label": "Steam ID 차단", "description": "사용법 banid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID(17자리)" } } },
+    "unbanid": { "label": "Steam ID 차단 해제", "description": "사용법 unbanid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID(17자리)" } } },
+    "addsteamid": { "label": "Steam ID 접속 허용", "description": "사용법 addsteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID(17자리)" } } },
+    "removesteamid": { "label": "Steam ID 접속 허용 취소", "description": "사용법 removesteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID(17자리)" } } },
+    "voiceban": { "done": "음성 채팅 차단 설정 · 서버 응답 확인", "label": "음성 채팅 차단 설정", "description": "사용법 voiceban <player> [-true/-false]", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "value": { "label": "활성화" } } },
+    "setpassword": { "label": "계정 비밀번호 변경", "description": "사용법 setpassword <username> <password>", "done": "비밀번호를 변경했습니다.", "inputs": { "username": { "label": "유저네임", "placeholder": "계정 유저네임" }, "password": { "label": "비밀번호", "placeholder": "계정 비밀번호" } } },
+    "removeuserfromwhitelist": { "label": "접속 허용 목록에서 제외", "description": "사용법 removeuserfromwhitelist <player>", "done": "접속 허용 목록에서 계정을 제외했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "grantadmin": { "label": "관리자 권한 부여", "description": "사용법 grantadmin <player>", "done": "관리자 권한을 부여했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "removeadmin": { "label": "관리자 권한 회수", "description": "사용법 removeadmin <player>", "done": "관리자 권한을 회수했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "debugplayer": { "done": "플레이어 디버그 모드 전환 · 서버 응답 확인", "label": "플레이어 디버그 모드 전환", "description": "사용법 debugplayer <player>", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "teleportplayer": { "done": "두 플레이어 간 이동 · 서버 응답 확인", "label": "두 플레이어 간 이동", "description": "사용법 teleportplayer <player> <target>", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "target": { "label": "대상", "placeholder": "목적지 플레이어" } } },
+    "godmod-self": { "label": "내 무적 모드", "description": "사용법 godmod [-true/-false]", "inputs": { "value": { "label": "활성화" } } },
+    "godmodplayer": { "done": "플레이어 무적 모드 · 서버 응답 확인", "label": "플레이어 무적 모드", "description": "사용법 godmodplayer <player> [-true/-false]", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "value": { "label": "활성화" } } },
+    "invisible-self": { "label": "내 투명 모드", "description": "사용법 invisible [-true/-false]", "inputs": { "value": { "label": "활성화" } } },
+    "invisibleplayer": { "done": "플레이어 투명 모드 · 서버 응답 확인", "label": "플레이어 투명 모드", "description": "사용법 invisibleplayer <player> [-true/-false]", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "value": { "label": "활성화" } } },
+    "noclip": { "label": "내 충돌 무시 모드", "description": "사용법 noclip [-true/-false]", "inputs": { "value": { "label": "활성화" } } },
+    "noclipplayer": { "done": "플레이어 충돌 무시 모드 · 서버 응답 확인", "label": "플레이어 충돌 무시 모드", "description": "사용법 noclipplayer <player> [-true/-false]", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "value": { "label": "활성화" } } },
+    "addkey": { "done": "열쇠 지급 · 서버 응답 확인", "label": "열쇠 지급", "description": "사용법 addkey <player> <key_id> [<key_name>]", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" }, "key_id": { "label": "열쇠 ID" }, "key_name": { "label": "열쇠 이름" } } },
+    "addvehicle": { "done": "차량 생성 · 서버 응답 확인", "label": "차량 생성", "description": "사용법 addvehicle <vehicle> <location>", "inputs": { "vehicle": { "label": "차량 ID" }, "location": { "label": "플레이어 또는 좌표(x,y,0)" } } },
+    "removeitem": { "label": "내 아이템 제거", "description": "사용법 removeitem <item> <count>", "inputs": { "item": { "label": "아이템 ID", "placeholder": "예: Base.Axe" }, "count": { "label": "좀비 수" } } },
+    "addtosafehouse": { "done": "안전가옥에 플레이어 추가 · 서버 응답 확인", "label": "안전가옥에 플레이어 추가", "description": "사용법 addtosafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "안전가옥 이름" }, "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "kickfromsafehouse": { "done": "안전가옥에서 플레이어 제외 · 서버 응답 확인", "label": "안전가옥에서 플레이어 제외", "description": "사용법 kickfromsafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "안전가옥 이름" }, "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "releasesafehouse": { "done": "안전가옥 해제 · 서버 응답 확인", "label": "안전가옥 해제", "description": "사용법 releasesafehouse <safehouse>", "inputs": { "safehouse": { "label": "안전가옥 이름" } } },
+    "removemapsymbolsforuser": { "label": "플레이어 지도 기호 제거", "description": "사용법 removemapsymbolsforuser <player>", "done": "지도 기호를 정리했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "alarm": { "label": "현재 방의 경보 울리기", "description": "사용법 alarm" },
+    "startstorm": { "label": "폭풍 시작", "description": "사용법 startstorm [<duration>]", "done": "서버가 작업을 완료했습니다.", "inputs": { "duration": { "label": "지속 시간(게임 시간)" } } },
+    "stopweather": { "label": "기상 현상 종료", "description": "사용법 stopweather", "done": "서버가 작업을 완료했습니다." },
+    "lightning": { "label": "플레이어 근처에 번개 치기", "description": "사용법 lightning <player>", "done": "서버가 작업을 완료했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "thunder": { "label": "플레이어 근처에서 천둥 울리기", "description": "사용법 thunder <player>", "done": "서버가 작업을 완료했습니다.", "inputs": { "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" } } },
+    "setTimeSpeed": { "label": "게임 시간 배율 설정", "description": "사용법 setTimeSpeed <speed>", "done": "시간 배율을 설정했습니다.", "inputs": { "speed": { "label": "시간 배율" } } },
+    "createhorde2": {
+      "label": "지정 위치에 좀비 무리 생성",
+      "description": "사용법 createhorde2 -x X -y Y -z Z -radius R -count N …",
+      "done": "서버가 작업을 완료했습니다.",
       "inputs": {
-        "player": { "label": "플레이어 이름", "placeholder": "플레이어 유저네임" },
-        "perk": { "label": "퍽 이름", "placeholder": "예: Woodwork" },
-        "amount": { "label": "경험치 양" }
+        "x": {
+          "label": "X 좌표"
+        },
+        "y": {
+          "label": "Y 좌표"
+        },
+        "z": {
+          "label": "Z 좌표"
+        },
+        "radius": {
+          "label": "반경"
+        },
+        "count": {
+          "label": "좀비 수"
+        },
+        "outfit": {
+          "label": "복장"
+        },
+        "crawler": {
+          "label": "기어 다님"
+        },
+        "isFallOnFront": {
+          "label": "앞으로 넘어짐"
+        },
+        "isFakeDead": {
+          "label": "죽은 척하기"
+        },
+        "knockedDown": {
+          "label": "쓰러짐"
+        },
+        "isInvulnerable": {
+          "label": "무적"
+        },
+        "isSitting": {
+          "label": "앉아 있음"
+        },
+        "isRecordingAnims": {
+          "label": "애니메이션 기록"
+        },
+        "isRagdolling": {
+          "label": "래그돌 활성화"
+        },
+        "onFire": {
+          "label": "불이 붙음"
+        },
+        "isUseless": {
+          "label": "행동 불가"
+        },
+        "health": {
+          "label": "체력"
+        },
+        "heightOffset": {
+          "label": "높이 보정"
+        }
       }
     },
-    "showoptions": { "label": "옵션 보기", "description": "현재 서버 설정값을 표시합니다" },
-    "reloadoptions": { "label": "옵션 새로고침", "description": "INI 파일에서 서버 옵션을 다시 불러옵니다" },
-    "changeoption": {
-      "label": "옵션 변경",
-      "description": "서버 옵션을 실시간으로 변경합니다",
-      "inputs": {
-        "option": { "label": "옵션 이름", "placeholder": "예: MaxPlayers" },
-        "value": { "label": "새 값", "placeholder": "새 값" }
-      }
-    },
-    "quit": { "label": "정지", "description": "월드를 저장하고 서버를 정지합니다" }
+    "removezombies": { "label": "지정 위치의 좀비 제거", "description": "사용법 removezombies -x X -y Y -z Z -radius R …", "done": "서버가 작업을 완료했습니다.", "inputs": { "x": { "label": "X 좌표" }, "y": { "label": "Y 좌표" }, "z": { "label": "Z 좌표" }, "radius": { "label": "반경" }, "reanimated": { "label": "되살아난 플레이어 대상" }, "remove": { "label": "즉시 제거" } } },
+    "remove": { "label": "선택한 종류 전체 제거", "description": "사용법 remove animals/zombies/corpses/vehicles", "done": "서버가 작업을 완료했습니다.", "inputs": { "category": { "label": "종류" } } },
+    "worldgen": { "label": "월드 생성 제어", "description": "사용법 worldgen start [slow] / recheck / stop / status", "done": "지도 생성 상태를 확인했습니다.", "inputs": { "action": { "label": "동작" }, "mode": { "label": "모드" } } },
+    "reloadlua": { "label": "Lua 파일 다시 불러오기", "description": "사용법 reloadlua <script>", "done": "Lua 파일을 다시 불러왔습니다.", "inputs": { "script": { "label": "Lua 파일" } } },
+    "reloadalllua": { "label": "모든 Lua 파일 다시 불러오기", "description": "사용법 reloadalllua", "done": "전체 Lua 파일을 다시 불러왔습니다." },
+    "log": { "label": "로그 수준 설정", "description": "사용법 log General Warning / log save all", "done": "로그 설정을 적용했습니다.", "inputs": { "category": { "label": "종류" }, "severity": { "label": "로그 수준" } } }
   },
   "errors": {
     "players_unavailable": "접속자 목록 읽기 실패",
     "data_home_unavailable": "서버 데이터 폴더 생성·열기 실패. 폴더 위치와 권한을 확인해 주세요.",
     "settings_write_failed": "서버 파일은 설치했지만 선택한 설정 저장 실패: {{error}}",
     "backup_paths_failed": "백업할 세이브 폴더 읽기 실패: {{error}}",
-    "quote_not_allowed": "이름과 사유에 큰따옴표(\") 사용 불가",
+    "quote_not_allowed": "인자 안에 큰따옴표를 넣을 수 없습니다.",
     "admin_password_required": "첫 실행에는 관리자 비밀번호 필요. 비워 두면 서버가 콘솔에서 비밀번호를 기다리며 멈춥니다.",
     "no_server_dir": "서버 설치 디렉토리 없음. 서버 실행 파일 경로를 설정해 주세요.",
     "executable_not_found": "서버 디렉토리에 서버 실행 파일(StartServer64.bat 또는 start-server.sh) 없음",
@@ -296,12 +435,16 @@
       "save_status": "오류가 아닌 안내 메시지입니다. 저장이 실패하면 디스크 공간과 파일 권한을 확인해 주세요.",
       "steamcmd_not_found": "https://developer.valvesoftware.com/wiki/SteamCMD 에서 SteamCMD를 설치하고 PATH에 추가해 주세요."
     },
-    "command_send_failed": "명령 전송 실패: {{error}}"
+    "command_send_failed": "명령 전송 실패: {{error}}",
+    "version_unknown": "시작 로그에서 게임 버전을 확인하지 못했습니다.",
+    "invalid_option": "{{option}} 값의 형식이나 범위가 잘못되었습니다.",
+    "option_not_saved": "파일에 저장된 {{option}} 값이 요청한 값과 다릅니다.",
+    "incompatible_save": "빌드 41 월드를 보존하려면 빌드 42를 별도 서버에 설치하세요.",
+    "install_unverified": "SteamCMD가 요청한 브랜치와 설치된 빌드의 일치를 확인하지 못했습니다."
   },
   "versions": {
     "public": "정식 (기본)",
-    "unstable": "불안정 (unstable)",
-    "legacy41": "옛 빌드 41 (legacy41)"
+    "pre-release": "출시 후보 (pre-release)"
   },
   "messages": {
     "properties_updated": "서버 설정 수정됨",

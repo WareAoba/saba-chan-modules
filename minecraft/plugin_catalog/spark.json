@@ -1,9 +1,15 @@
 {
   "name": "spark",
+  "bundled": {
+    "servers": ["paper", "purpur", "pufferfish"],
+    "since": [1, 21]
+  },
   "match": [
     "spark"
   ],
   "docs": [
+    "https://docs.papermc.io/paper/profiling/",
+    "https://docs.papermc.io/paper/reference/global-configuration/#spark",
     "https://spark.lucko.me/docs/Command-Usage",
     "https://github.com/lucko/spark-docs/blob/master/docs/commands.mdx",
     "https://github.com/lucko/spark"
@@ -69,7 +75,7 @@
       "name": "spark-health",
       "label": "Health report (live)",
       "description": "Generates a health report and opens it in live dashboard mode, updating every 10 seconds.",
-      "risk": "safe",
+      "risk": "caution",
       "console_template": "spark health",
       "inputs": []
     },

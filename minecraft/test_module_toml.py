@@ -8,8 +8,11 @@ import pathlib
 import re
 import tomllib
 
-MANIFEST = tomllib.loads((pathlib.Path(__file__).parent / "module.toml").read_text(encoding="utf-8-sig"))
+from conformance.patterns import command_patterns
+
+MANIFEST = command_patterns(tomllib.loads((pathlib.Path(__file__).parent / "module.toml").read_text(encoding="utf-8-sig")))
 FAILURES = [re.compile(p) for p in MANIFEST["commands"]["failure_patterns"]]
+UNCHANGED = [re.compile(p) for p in MANIFEST["commands"].get("unchanged_patterns", [])]
 
 
 def failure(console):
@@ -41,10 +44,148 @@ def test_the_same_words_in_a_message_are_not_failures():
         assert failure(line) is None, line
 
 
+def test_dedicated_server_denials_match_console_and_rcon_but_not_chat():
+    # 26.4.1 server.jar assets/minecraft/lang/en_us.json
+    for text in (
+        "No player was found", "No entity was found", "That player does not exist",
+        "Incorrect argument for command", "Unknown or incomplete command. See below for error",
+        "Nothing changed. The player is already banned", "Nothing changed. The player is not an operator",
+        "Nothing changed. The player is already an operator", "Nothing changed. The player isn't banned",
+        "Saving is already turned off", "Saving is already turned on",
+        "Unable to save the game (is there enough disk space?)",
+        "Player is already whitelisted", "Player is not whitelisted",
+        "Whitelist is already turned on", "Whitelist is already turned off",
+    ):
+        unchanged = text.startswith(("Nothing changed", "Saving is already", "Player is ", "Whitelist is already"))
+        for prefix in ("", "System chat: ", *HEADS, HEADS[0] + "System chat: "):
+            assert bool(failure(prefix + text)) != unchanged, text
+            assert any(p.search(prefix + text) for p in UNCHANGED) == unchanged, text
+            assert not any(p.search(prefix + "<Alex> " + text) for p in FAILURES + UNCHANGED)
+            assert not any(p.search(prefix + "[Server] " + text) for p in FAILURES + UNCHANGED)
+
+
+def test_dedicated_server_distinguishes_refusals_from_commands_that_changed_nothing():
+    denied = [
+        "Unable to summon entity due to duplicate UUIDs", "Entity Pig has no attribute minecraft:attack_knockback",
+        "A team already exists by that name", "An objective already exists by that name",
+        "There is no feature with type \"minecraft:none\"", "Could not find a structure of type \"minecraft:test\" nearby",
+        "Invalid IP address", "No bossbar exists with the ID 'minecraft:missing'", "Failed to place template",
+        "Target either already has the tag or has too many tags", "No targets accepted items into the specified slots",
+        "World border cannot be smaller than 1 block wide", "You cannot trigger this objective yet",
+        "Too many blocks in the specified area (maximum 32768, but specified 50000)",
+        "Can't schedule for current tick", "Invalid position for summon", "Cannot spectate yourself",
+    ]
+    unchanged = [
+        "No blocks were filled", "No blocks were cloned", "No biome entries were changed",
+        "Target has no effects to remove", "No new recipes were learned", "Pack 'demo' is already enabled!",
+        "Couldn't grant advancement sample to Alex as they already have it",
+    ]
+    for line in denied + unchanged:
+        for head in ("", HEADS[0] + "System chat: "):
+            assert bool(failure(head + line)) == (line in denied), line
+            assert any(p.search(head + line) for p in UNCHANGED) == (line in unchanged), line
+            for source in ("<Alex> ", "[Server] "):
+                assert not any(p.search(head + source + line) for p in FAILURES + UNCHANGED), line
+    for line in ("There are no objectives", "There are no teams", "No longer spectating an entity"):
+        assert not any(p.search(line) for p in FAILURES + UNCHANGED)
+
+
 def test_seed_reply_reads_the_number():
     field = next(f for f in MANIFEST["commands"]["fields"] if f["name"] == "seed")
     m = re.search(field["reply_pattern"], "[12:00:00] [Server thread/INFO]: Seed: [-4172144997902289642]")
     assert m and m.group("seed") == "-4172144997902289642"
+    assert not re.search(field["reply_pattern"], "[12:00:00 INFO]: <Alex> Seed: [1]")
+
+
+def test_help_returns_all_usage_lines_without_adjacent_chat():
+    pattern = re.compile(command("help")["reply_pattern"])
+    for header in ("", HEADS[0] + "System chat: "):
+        usage = [header + text for text in ("/time set (<time>|<timemarker>)", "/time add <time>", "/time pause")]
+        block = "\r\n".join(usage)
+        reply = pattern.search(block + "\r\n" + HEADS[0] + "<Alex> /time query")
+        assert reply.group().splitlines() == usage
+
+
+def test_live_server_responses_are_recognized_without_forwarding_other_chat():
+    # 26.4.1 전용 서버와 Paper·Folia 26.3의 파이프 응답.
+    for name, text in (
+        ("advancement", "Granted the advancement [Minecraft] to Alex"),
+        ("clear", "Found 128 matching item(s) on player Alex"),
+        ("debug", "Started tick profiling"),
+        ("debug", "Stopped tick profiling after 1.35 second(s) and 28 tick(s) (20.72 tick(s) per second)"),
+        ("debug", "Traced 1 command(s) from function 'qa:marker' to output file debug-trace.txt"),
+        ("effect", "Removed every effect from Alex"),
+        ("enchant", "Applied enchantment Unbreaking I to Alex's item"),
+        ("execute", "Test passed. Count: 1"),
+        ("experience", "Alex has 0 experience levels"),
+        ("function", "Function qa:marker returned 17"),
+        ("item", "Replaced 1 slot(s) on Alex with [Stone]"),
+        ("jfr", "JFR profiling started"),
+        ("jfr", r"JFR profiling stopped and dumped to debug\server-2026-12-27-181835.jfr"),
+        ("loot", "Dropped 9 items"),
+        ("particle", "Displaying particle minecraft:flame"),
+        ("perf", "Started a 10-second performance profiling run (use '/perf stop' to stop early)"),
+        ("perf", "Stopped performance profiling after 1.07 second(s) and 22 tick(s) (20.52 tick(s) per second)"),
+        ("playsound", "Played sound minecraft:block.note_block.pling to Alex"),
+        ("posteffect", "Removed all post effects from Alex"),
+        ("vanilla-recipe", "Unlocked 1 recipe(s) for Alex"),
+        ("ride", "Pig started riding Cow"),
+        ("ride", "Pig stopped riding Cow"),
+        ("schedule", "Scheduled function 'qa:marker' in 1200 tick(s) at gametime 1578"),
+        ("schedule", "Removed 1 schedule(s) with ID qa:marker"),
+        ("spawnpoint", "Set spawn point to 0, 64, 0 [0.0, 0.0] in minecraft:overworld for Alex"),
+        ("spectate", "Now spectating Pig"),
+        ("spreadplayers", "Spread 1 entity/entities around 0.5, 0.5 with an average distance of 0.00 block(s) apart"),
+        ("stopsound", "Stopped all sounds"),
+        ("swing", "Made Alex swing an arm"),
+        ("tag", "There are no tags on the 0 entities"),
+        ("title", "Cleared titles for Alex"),
+        ("transfer", "Transferring Alex to 127.0.0.1:25565"),
+        ("trigger", "Triggered [points]"),
+        ("compute", "minecraft:brewing/uses_default returned value 20"),
+        ("fillbiome", "4 biome entry/entries set between 0, 64, 0 and 1, 64, 1"),
+        ("gamerule", "Game rule keep_inventory is currently set to false"),
+        ("locate", "The nearest minecraft:plains is at [128, 66, 176] (249 blocks away)"),
+        ("place", 'Placed "minecraft:oak" at 0, 90, 0'),
+        ("team", "There are no teams"),
+        ("scoreboard", "Probe has 42 [trial]"),
+        ("rotate", "Rotated Pig"),
+        ("setworldspawn", "Set the world spawn point to 0, 64, 0 [0.0, 0.0] in minecraft:overworld"),
+        ("time-query", "Clock minecraft:overworld is at 25188 tick(s)"),
+        ("save-off", "Automatic saving is now disabled"),
+        ("save-flush", "Saved the game"),
+        ("save-on", "Automatic saving is now enabled"),
+    ):
+        pattern = re.compile(command(name)["reply_pattern"])
+        assert pattern.search(HEADS[0] + "System chat: " + text)
+        assert pattern.search(text)
+        assert not pattern.search(HEADS[1] + "<Alex> " + text)
+        assert not pattern.search(HEADS[1] + "[Server] " + text)
+    for text in ("Unknown function 'minecraft:demo'", "That position is not loaded",
+                 "Could not set the block", "Test failed", "Entity Pig has no profile",
+                 "Failed to dump JFR recording: Not currently profiling"):
+        assert failure(text)
+        assert not failure(HEADS[0] + "[Server] " + text)
+
+
+def test_repeating_start_and_mount_leaves_the_previous_state():
+    for text in ("The tick profiler is already started", "The performance profiler is already started",
+                 "Pig is already riding Cow"):
+        assert any(p.search(HEADS[0] + text) for p in UNCHANGED)
+        assert not any(p.search(HEADS[0] + "<Alex> " + text) for p in UNCHANGED)
+    assert failure("Pig couldn't start riding Cow")
+
+
+def test_denials_and_start_messages_are_not_completion():
+    for text in ("Only one player is allowed, but the provided selector allows more than one",
+                 "No matches for selector 'qa:missing' of type 'minecraft:test_instance'",
+                 "Must specify at least one player to transfer", "Pig cannot be spectated",
+                 "Test qa:absent could not be found", "Entity Pig has no loot table"):
+        assert failure(text)
+        assert not failure(HEADS[0] + "<Alex> " + text)
+    for name, text in (("function", "Running function qa:marker"), ("test", "Running 1 test(s)..."),
+                       ("reload", "Reloading!"), ("trigger", "Enabled trigger [points] for Alex")):
+        assert not re.search(command(name).get("reply_pattern", r"$.+"), text)
 
 
 GRACEFUL = [re.compile(p) for p in MANIFEST["detection"]["graceful_exit_patterns"]]
@@ -266,6 +407,10 @@ def test_a_live_backup_waits_for_the_flushed_save():
 def test_folia_rejects_the_backup_save():
     """Folia에는 save-all이 없다: 그 답이 실패 모양에 걸려야 데몬이 저장 없는 백업을 만들지 않는다 (실측 Folia 26.1.2)"""
     assert failure("[22:30:37 INFO]: Unknown or incomplete command. See below for error") is not None
+    for name in ("save-all", MANIFEST["backup"]["save_command"]):
+        assert command(name)["disabled_when"] == {"field": "server_type", "equals": "folia"}
+    for name in ("save-off", "save-on"):
+        assert "disabled_when" not in command(name)
 
 
 def test_advancement_challenge_and_goal_titles_are_highlighted():
@@ -282,6 +427,55 @@ def command(name):
 
 def required_inputs(name):
     return [i["name"] for i in command(name).get("inputs", []) if i.get("required")]
+
+
+def test_dedicated_server_commands_and_redirects():
+    # 26.4.1 전용 서버의 help 출력. 항상 실행 주체를 밝혀야 하는 두 명령도 포함한다.
+    dedicated = set("""
+        advancement attribute ban ban-ip banlist bossbar clear clone compute damage data datapack debug
+        defaultgamemode deop dialog difficulty effect enchant execute experience fetchprofile fill fillbiome
+        forceload function gamemode gamerule give help item jfr kick kill list locate loot me msg op pardon
+        pardon-ip particle perf place playsound posteffect random recipe reload return ride rotate save-all
+        save-off save-on say schedule scoreboard seed setblock setidletimeout setworldspawn spawnpoint
+        spectate spreadplayers stop stopsound stopwatch summon swing tag team teammsg teleport tellraw
+        test tick time title transfer trigger version waypoint weather whitelist worldborder
+    """.split())
+    fields = MANIFEST["commands"]["fields"]
+    roots = {f.get("console_template", f["name"]).split(" run ")[-1].split()[0] for f in fields}
+    redirects = {"tp": "teleport", "tm": "teammsg", "tell": "msg", "w": "msg", "xp": "experience"}
+    assert {redirects.get(name, name) for name in roots} == dedicated
+    for alias, root in redirects.items():
+        assert any({root, alias} <= {f["name"], *MANIFEST["aliases"]["commands"].get(f["name"], {}).get("aliases", [])}
+                   for f in fields), alias
+    assert len(fields) == len({f["name"] for f in fields})
+    for f in fields:
+        assert f["description"] and f["risk"] in {"safe", "caution", "danger"}, f["name"]
+        assert [i["name"] for i in f["inputs"]] != ["args"], f["name"]
+    for path in (pathlib.Path(__file__).parent / "locales").glob("*.json"):
+        localized = json.loads(path.read_text(encoding="utf-8"))["commands"]
+        for f in fields:
+            entry = localized[f["name"]]
+            assert entry["label"] and entry["description"], (path.name, f["name"])
+            for item in f["inputs"]:
+                assert entry["inputs"][item["name"]]["label"], (path.name, f["name"], item["name"])
+
+
+def test_subcommands_amounts_and_permission_boundaries():
+    assert required_inputs("difficulty") == []
+    assert command("list")["inputs"][0]["options"] == ["uuids"]
+    assert command("time")["console_template"] == "time set {value}"
+    assert command("time-add")["console_template"] == "time add {value}"
+    assert command("time-query")["console_template"] == "time query {value}"
+    assert command("weather")["method"] == "module"
+    count = command("give")["inputs"][-1]
+    assert count["type"] == "integer" and count["default"] == 1 and count["min"] == 1
+    assert count.get("max", 128) >= 128
+    for name in ("execute", "return", "function", "schedule", "transfer", "test", "datapack"):
+        assert command(name)["risk"] == "danger" and command(name)["remote"] is False, name
+    for name in ("teammsg", "trigger"):
+        field = command(name)
+        assert field["remote"] is False and field["console_template"].startswith("execute as {player} run " + name)
+        assert "player" in required_inputs(name)
 
 
 def test_console_commands_require_what_the_console_needs():
@@ -319,10 +513,8 @@ def test_the_java_path_setting_declares_the_java_runtime():
     assert fields["java_path"]["runtime"] == "java"
 
 
-def test_settings_removed_from_server_properties_name_their_last_version():
-    """1.21.2가 없앤 설정(spawn-animals, spawn-npcs)과 1.21.9가 게임 규칙으로 옮긴 설정(pvp, allow-nether,
-    spawn-monsters, enable-command-block)은 그 앞 버전까지만 있다고 밝힌다: 데몬이 설치된 버전에 없는 설정을 숨긴다.
-    동봉 기준 파일(1.21.9 이상 서버가 만든 server.properties)에 없는 키는 모두 범위를 가진다"""
+def test_server_properties_follow_release_and_distribution():
+    """동봉한 1.21.9 계열의 키와 Vanilla 26.4.1이 만든 키를 각각 대조한다."""
     fields = {f["name"]: f for f in MANIFEST["settings"]["fields"]}
     ranged = {name: f["versions"] for name, f in fields.items() if "versions" in f}
     assert ranged == {
@@ -332,11 +524,20 @@ def test_settings_removed_from_server_properties_name_their_last_version():
         "allow_nether": "<1.21.9",
         "spawn_monsters": "<1.21.9",
         "enable_command_block": "<1.21.9",
+        "chat_spam_threshold_seconds": ">=26.2",
+        "command_spam_threshold_seconds": ">=26.2",
+        "allowed_connection_ids": ">=26.4",
+        "status_contact_details": ">=26.4",
+        "enable_legacy_status": ">=26.4",
+        "key_rotation_period_seconds": ">=26.4",
     }
     reference = (pathlib.Path(__file__).parent / "server.properties").read_text(encoding="utf-8")
     current_keys = {line.split("=", 1)[0] for line in reference.splitlines() if "=" in line and not line.startswith("#")}
-    gone = {f["file_key"] for f in fields.values() if "file_key" in f and f["file_key"] not in current_keys}
-    assert gone == {fields[name]["file_key"] for name in ranged}
+    fixed = {"enable-rcon", "rcon.password", "rcon.port", "broadcast-rcon-to-ops"}
+    assert {f["file_key"] for f in fields.values() if "file_key" in f and "versions" not in f} == current_keys - fixed
+    kinds = fields["debug"]["visible_when"]
+    assert kinds["field"] == "server_type" and "vanilla" not in kinds["in"]
+    assert {"paper", "folia"}.issubset(kinds["in"])
 
 
 

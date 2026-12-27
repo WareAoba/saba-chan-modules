@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "Hilfe",
+      "done": "Die verfügbaren Befehle stehen in der Konsole.",
       "description": "Serverbefehle auflisten"
     },
     "playing": {
       "label": "Spielerliste",
+      "done": "{{summary}}",
       "description": "Verbundene Spieler auflisten"
     },
     "clear": {
       "label": "Konsole leeren",
       "description": "Serverkonsole leeren"
     },
+    "fps": {
+      "label": "Server-FPS",
+      "description": "Schaltet die Anzeige der Server-Bildrate in der Konsole um."
+    },
     "save": {
       "label": "Welt speichern",
       "description": "Welt speichern"
     },
     "say": {
+      "done": "Ankündigen · Vom Server bestätigt",
       "label": "Ankündigen",
       "description": "Nachricht an alle Spieler",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "Version",
+      "done": "Version {{value}}",
       "description": "Serverversion anzeigen"
     },
     "time": {
       "label": "Spielzeit",
+      "done": "Spielzeit {{value}}",
       "description": "Spielzeit anzeigen"
     },
     "port": {
       "label": "Port",
+      "done": "Port {{value}}",
       "description": "Port anzeigen"
     },
     "maxplayers": {
       "label": "Max. Spieler",
+      "done": "Max. Spieler {{value}}",
       "description": "Spielerlimit anzeigen"
     },
     "motd": {
       "label": "Nachricht des Tages",
-      "description": "Nachricht des Tages anzeigen"
+      "done": "Nachricht des Tages {{value}}",
+      "description": "Zeigt die Nachricht des Tages an oder ändert sie bis zum nächsten Neustart.",
+      "inputs": {
+        "message": {
+          "label": "Neue Nachricht"
+        }
+      }
     },
     "password": {
-      "label": "Passwort anzeigen",
-      "description": "Server-Passwort in der Konsole anzeigen"
+      "done": "Serverpasswort · Vom Server bestätigt",
+      "label": "Serverpasswort",
+      "description": "Fragt das Passwort ab oder ändert es bis zum nächsten Neustart. Die Konsolenantwort bleibt verborgen.",
+      "inputs": {
+        "password": {
+          "label": "Neues Passwort"
+        }
+      }
     },
     "dawn": {
       "label": "Morgengrauen",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "Flüssigkeiten setzen",
+      "done": "Der Server hat mit der Wasserberuhigung begonnen.",
       "description": "Alles Wasser der Welt setzen"
     },
     "kick": {
+      "done": "Spieler kicken · Vom Server bestätigt",
       "label": "Spieler kicken",
       "description": "Spieler vom Server werfen",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "Spieler bannen · Vom Server bestätigt",
       "label": "Spieler bannen",
       "description": "Spieler bannen (in Bannliste)",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "Seed anzeigen",
+      "done": "Seed anzeigen {{value}}",
       "description": "Aktuellen Welt-Seed anzeigen"
     }
   },

@@ -18,6 +18,15 @@ trial = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(trial)
 
 
+def test_saved_server_registrations_have_a_module_entry(module):
+    """설치 파일이 없는 CI에서도 등록된 명령의 누락을 찾는다. 실제 빌드 일치는 실측에서 검사한다."""
+    _, known = trial.command_names(module.manifest)
+    for versions in trial.registration_records(module.dir).values():
+        for registered, _ in versions.values():
+            missing = registered - known
+            assert not missing, f"모듈에 없는 서버 명령  {', '.join(sorted(missing))}"
+
+
 def test_console_verbs_come_from_console_commands_and_the_stop_command():
     manifest = {
         "config": {"stop_command": "stop"},
@@ -32,9 +41,113 @@ def test_console_verbs_come_from_console_commands_and_the_stop_command():
     assert trial.console_verbs(manifest) == ["save-all", "say", "stop"]
 
 
-def test_help_gaps_lists_declared_verbs_the_help_never_mentions():
+def test_help_compares_heads_and_not_description_text():
     lines = ["[12:00:00 INFO]: /say <message>", "[12:00:00 INFO]: save-all [flush]", "stopwatch is not stop"]
-    assert trial.help_gaps(lines, ["say", "save-all", "stop", "kick", "save"]) == ["kick", "save"]
+    assert trial.help_gaps(lines, ["say", "save-all", "stop", "kick", "save"]) == ["stop", "kick", "save"]
+
+
+def test_help_check_includes_prepared_and_legacy_console_commands():
+    manifest = {"commands": {"fields": [
+        {"name": "move", "method": "module", "console_heads": ["Move", "move-other"]},
+        {"name": "move-self", "method": "in_game"},
+        {"name": "old-form", "method": "rcon", "rcon_template": "/show {name}"},
+        {"name": "other", "method": "console", "rcon_template": "SHOW all"},
+        {"name": "old-hook", "method": "dual", "console_heads": ["give"]},
+        {"name": "default-hook", "console_heads": ["remove"]},
+    ]}}
+    verbs = trial.console_verbs(manifest)
+    assert trial.help_gaps(["/move <target>", "show", "give"], verbs) == ["move-other", "remove"]
+    assert verbs == ["give", "move", "move-other", "remove", "show"]
+
+
+def test_help_ignores_examples_chat_prose_and_echoes():
+    lines = [
+        "help", "Available commands:", "Unknown command: restart", "null",
+        "[12:00:10] [Server thread/INFO]: System chat: /open <box>\r\n/close",
+        "[INPUT/INFO] freeze", "<player> /freeze now",
+        "LOG  : General f:0 st:1> * clear : Use /wipe then stop.",
+        "\x1b[32mlook <name>\x1b[0m\tShow a list of users.", "shut-down\tShutdown and save.",
+        "move faster, then quit", "game:rescue [name]",
+    ]
+    assert trial.help_gaps(lines, ["help", "open", "close", "clear", "wipe", "stop", "look", "list",
+                                   "shut-down", "save", "freeze", "restart", "move", "game:rescue"]) == [
+        "help", "wipe", "stop", "list", "save", "freeze", "restart", "move",
+    ]
+
+
+def test_help_both_directions_cover_native_names_aliases_and_in_game_forms():
+    manifest = {
+        "commands": {"fields": [
+            {"name": "move", "method": "console", "console_template": "/go {x}"},
+            {"name": "self", "method": "in_game"},
+            {"name": "inspect", "method": "module", "console_heads": ["scan"]},
+            {"name": "remote", "method": "rest"},
+        ]},
+        "aliases": {"commands": {"move": {"aliases": ["warp"]}}},
+    }
+    lines = ["/go <x>", "warp", "* self : only for players", "scan\tExamine.", "remote", "move", "warp"]
+    ok, detail = trial.compare_help(manifest, lines)
+    assert not ok and "move" in detail and "remote" in detail and "warp" not in detail and "self" not in detail
+    assert trial.compare_help(manifest, lines[:4])[0]
+    assert not trial.compare_help(manifest, lines[1:4])[0]  # 별명이 원래 철자를 증명하지 않는다.
+
+
+def test_single_line_usage_and_repeated_name_only_check_the_command_position():
+    manifest = {"commands": {"fields": [
+        {"name": name, "method": "console", "console_template": name}
+        for name in ["announce", "exit", "list"]
+    ]}}
+    lines = ["Commands: announce <message>, list, exit"]
+    assert trial.compare_help(manifest, lines)[0]
+    assert not trial.compare_help(manifest, ["Commands: announce <message>, list, exit-extra"])[0]
+    assert not trial.compare_help(manifest, ["announce\tSee exit", "list"])[0]
+
+
+def test_help_requires_embedded_command_and_allows_an_alternative_log_category():
+    manifest = {"commands": {"fields": [
+        {"name": "greet", "method": "console", "console_template": "as {name} do greet {text}"},
+    ]}}
+    lines = ["[08:21:13] [Worker/INFO]: Output stream: /as <name>"]
+    ok, detail = trial.compare_help(manifest, lines)
+    assert not ok and "greet" in detail
+    assert trial.compare_help(manifest, lines + ["/greet <text>"])[0]
+    assert not trial.compare_help(manifest, ["/greet <text>"])[0]
+    assert trial.help_verbs(["Commands: move <x,y>, close, open"]) == {"move", "close", "open"}
+
+
+def test_live_help_ignores_input_and_system_messages(tmp_path, monkeypatch):
+    current = Mock()
+    current.manifest = {"protocols": {"supported": ["stdin"]},
+                        "commands": {"fields": [{"name": "ping", "method": "console", "console_template": "ping"}]}}
+    current.args.help_command = "?"
+    current.module_dir = current.server_dir = tmp_path
+    current.daemon.call.return_value = (200, {})
+    current.console_since.side_effect = [[], [{"source": "input", "content": "ping"},
+                                             {"source": "system", "content": "/ping"}]]
+    monkeypatch.setattr(trial.time, "sleep", lambda _: None)
+    trial.Trial.help(current)
+    assert current.report.add.call_args.args[:2] == ("help", "warn")
+
+
+def test_help_ignores_diagnostic_log_records_but_accepts_commands_with_the_same_names():
+    log = ["ERROR: Translation  f:0 st:1 at Locale.get > ERROR: Missing translation",
+           "WARN : Worker f:1 st:2> Missing arguments", "[10:00:01] [Worker/WARN]: /move <item>",
+           "* launch : Start a session"]
+    assert trial.help_verbs(log) == {"launch"}
+    assert trial.help_verbs(["/error <number>", "warn\tNotify."]) == {"error", "warn"}
+
+
+def test_live_help_uses_the_direct_reply_on_rcon_and_never_counts_a_failed_request(tmp_path):
+    current = Mock(instance="local", module_dir=tmp_path, server_dir=tmp_path)
+    current.manifest = {"protocols": {"supported": ["rcon"]},
+                        "commands": {"fields": [{"name": "ping", "method": "rcon", "rcon_template": "ping"}]}}
+    current.args.help_command = "?"
+    for success, status in [(True, "ok"), (False, "warn")]:
+        current.daemon.call.return_value = (200, {"success": success, "data": {"response": "/ping"}})
+        trial.Trial.help(current)
+        assert current.report.add.call_args.args[:2] == ("help", status)
+        current.daemon.call.assert_called_with("POST", "/api/instance/local/rcon", {"command": "?"})
+    current.console_since.assert_not_called()
 
 
 def test_help_gaps_is_case_insensitive():

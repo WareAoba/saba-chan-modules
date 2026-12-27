@@ -346,9 +346,11 @@ def test_plugin_yml_subset_parses_like_yaml():
 
 def server_with_plugins(tmp_path):
     make_jar(str(tmp_path / "plugins" / "LuckPerms-Bukkit-5.4.jar"), {
+        "x.class": b"stub",
         "plugin.yml": "name: LuckPerms\nversion: 5.4.0\nmain: x\ncommands:\n  luckperms:\n    aliases: [lp]\n",
     })
     make_jar(str(tmp_path / "plugins" / "renamed-anything.jar"), {
+        "y.class": b"stub",
         "paper-plugin.yml": "name: CoolPaper\nversion: 1.0\nmain: y\n",
         "plugin.yml": "name: CoolPaper\nversion: 1.0\nmain: y\ncommands:\n  cool:\n    usage: /<command> <on|off>\n",
     })
@@ -411,6 +413,82 @@ def test_instance_commands_join_the_catalog_and_declared_commands(tmp_path):
     assert "old" not in by_name
     catalogs = {c["id"]: c["catalog"] for c in result["components"]}
     assert catalogs["LuckPerms"] == "luckperms" and catalogs["CoolPaper"] is None
+
+
+def test_paper_reports_builtin_spark_once_even_without_a_plugin_jar(tmp_path):
+    config = {"working_dir": str(tmp_path), "server_type": "paper", "server_version": "1.21"}
+    assert not lifecycle.instance_commands({**config, "server_version": "1.20.6"})["commands"]
+    assert not lifecycle.instance_commands({**config, "server_type": "vanilla"})["commands"]
+    # Folia 26.3은 paper-global.yml에서 켜도 내장 프로파일러를 시작하지 않는다.
+    assert not lifecycle.instance_commands({**config, "server_type": "folia", "server_version": "26.3"})["commands"]
+    result = lifecycle.instance_commands(config)
+    assert len(result["commands"]) == 18
+    assert result["components"][0]["status"] == "builtin"
+    (tmp_path / "config").mkdir()
+    settings = tmp_path / "config" / "paper-global.yml"
+    settings.write_text("spark:\n  enabled: false\n", encoding="utf-8")
+    assert not lifecycle.instance_commands(config)["commands"]
+    settings.write_text("spark:\n  enabled: true\n", encoding="utf-8")
+    make_jar(str(tmp_path / "plugins" / "spark.jar"), {
+        "plugin.yml": "name: spark\nmain: test.Spark\n", "test/Spark.class": b"stub"})
+    assert len(lifecycle.instance_commands(config)["commands"]) == 18
+
+
+def test_discovery_uses_the_server_jar_if_instance_metadata_is_missing(tmp_path):
+    bundler(str(tmp_path / "paper-1.21.4.jar"), "paper-1.21.4.jar")
+    result = lifecycle.instance_commands({"working_dir": str(tmp_path)})
+    assert any(c["name"] == "spark-health-show" for c in result["commands"])
+
+
+def test_changing_to_a_non_plugin_server_disables_plugin_commands(tmp_path):
+    result = lifecycle.instance_commands({"working_dir": str(server_with_plugins(tmp_path)),
+                                          "server_type": "vanilla", "server_version": "26.4.1"})
+    assert not result["commands"]
+    assert not any(c["enabled"] for c in result["components"])
+
+
+def test_incompatible_inactive_and_descriptor_only_plugins_have_no_actions(tmp_path):
+    config = {"working_dir": str(tmp_path), "server_type": "folia", "server_version": "1.20.6"}
+    for name in ("Compatible", "Unsupported", "Disabled", "NoCode", "Installed"):
+        metadata = f"name: {name}\nmain: test.Main\ncommands:\n  {name.lower()}: {{}}\n"
+        if name != "Unsupported":
+            metadata += "folia-supported: true\n"
+        make_jar(str(tmp_path / "plugins" / (name + ".jar")),
+                 {"plugin.yml": metadata, **({"test/Main.class": b"stub"} if name != "NoCode" else {})})
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "latest.log").write_text(
+        "[21:10:00 INFO]: [Compatible] Enabling Compatible v1\n"
+        "[21:10:01 INFO]: [Disabled] Enabling Disabled v1\n"
+        "[21:10:02 INFO]: [Disabled] Disabling Disabled v1\n"
+        "[21:10:03 INFO]: <Alex> [Compatible] Disabling Compatible v1\n", encoding="utf-8")
+    result = lifecycle.instance_commands(config)
+    assert {p["id"]: p["status"] for p in result["components"]} == {
+        "Compatible": "enabled", "Unsupported": "incompatible", "Disabled": "disabled",
+        "NoCode": "invalid", "Installed": "unverified"}
+    assert {c["name"] for c in result["commands"]} == {"compatible", "installed"}
+
+
+def test_descriptor_alone_cannot_publish_a_catalog(tmp_path):
+    make_jar(str(tmp_path / "plugins" / "lp.jar"), {"plugin.yml": "name: LuckPerms\nversion: 5\n"})
+    result = lifecycle.instance_commands({"working_dir": str(tmp_path)})
+    assert not result["commands"]
+    assert result["components"][0]["status"] == "invalid"
+
+
+def test_external_reports_and_mass_changes_require_confirmation():
+    commands = {cmd["name"]: cmd for data in plugins.load_catalog().values() for cmd in data["commands"]}
+    assert commands["npc-shopitem-reset_purchases"]["risk"] == "danger"
+    for name in ("worldedit-report", "spark-health"):
+        assert commands[name]["risk"] in ("caution", "danger")
+
+
+def test_catalog_arguments_with_spaces_are_single_values_before_the_next_argument():
+    commands = {cmd["name"]: cmd for data in plugins.load_catalog().values() for cmd in data["commands"]}
+    for cmd in commands.values():
+        for field in cmd["inputs"]:
+            if ((cmd["name"].startswith("lp-") and re.search("quot|space", field.get("placeholder", ""), re.I))
+                    or (cmd["name"] in ("mvnp-link", "mvnp-unlink") and field["name"] in ("from_world", "to_world"))):
+                assert field.get("syntax") == "word", (cmd["name"], field)
 
 
 def test_migration_reports_type_jar_and_plugins(tmp_path):
@@ -671,6 +749,7 @@ def test_player_only_commands_stay_out_of_the_console_list(tmp_path):
     """카탈로그가 플레이어 전용으로 적은 명령은 plugin.yml에 있어도 콘솔 명령으로 내지 않는다.
     EssentialsSpawn의 setspawn은 콘솔에서 쓰면 "플레이어만 쓸 수 있다"로 실패한다 (외부 감사 P2)"""
     make_jar(str(tmp_path / "plugins" / "EssentialsXSpawn.jar"), {
+        "x.class": b"stub",
         "plugin.yml": "name: EssentialsSpawn\nversion: 2.21.0\nmain: x\ncommands:\n"
                       "  setspawn:\n    aliases: [esetspawn]\n  spawn:\n    aliases: [espawn]\n",
     })
@@ -681,6 +760,7 @@ def test_player_only_commands_stay_out_of_the_console_list(tmp_path):
     # 하위 명령이 플레이어 전용이면(CoreProtect "co inspect") 자유 입력 루트 "co {args}"로도 내지 않는다.
     # 콘솔에서 되는 하위 명령은 카탈로그 정의(co-lookup 등)로 남는다 (PR #43 리뷰)
     make_jar(str(tmp_path / "plugins" / "CoreProtect.jar"), {
+        "x.class": b"stub",
         "plugin.yml": "name: CoreProtect\nversion: 23.0\nmain: x\ncommands:\n  co:\n    aliases: [core]\n",
     })
     names = {c["name"] for c in lifecycle.instance_commands({"working_dir": str(tmp_path)})["commands"]}

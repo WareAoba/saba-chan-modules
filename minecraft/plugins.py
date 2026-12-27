@@ -20,6 +20,11 @@ import zipfile
 
 from i18n import I18n
 
+if __package__:
+    from . import server_types
+else:
+    import server_types
+
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOG_DIR = os.path.join(MODULE_DIR, "plugin_catalog")
 
@@ -219,6 +224,8 @@ def _read_descriptor(zf, names):
             if kind == "paper" and "plugin.yml" in names and not commands:
                 commands = parse_yaml(zf.read("plugin.yml").decode("utf-8", "replace")).get("commands")
             return [{"id": str(meta["name"]), "name": str(meta["name"]), "version": _str(meta.get("version")),
+                     "has_main": str(meta.get("main") or "").replace(".", "/") + ".class" in names,
+                     "folia": meta.get("folia-supported") is True,
                      "kind": kind, "commands": commands if isinstance(commands, dict) else {}}]
         if kind in ("fabric", "quilt"):
             try:
@@ -333,6 +340,7 @@ def _declared_command(name, spec):
         "inputs": [{
             "name": "args",
             "type": "text",
+            "syntax": "rest",
             "label": _module_i18n.t("plugins.args_label"),
             "required": False,
             "placeholder": usage.splitlines()[0] if usage else "",
@@ -341,7 +349,73 @@ def _declared_command(name, spec):
     return out
 
 
-def instance_commands(working_dir):
+_PLUGIN_LOG = re.compile(
+    r"^\[\d\d:\d\d:\d\d(?:\] \[[^\]]*/| )(?:INFO|WARN|ERROR)\]: "
+    r"(?:\[(?P<source>[\w.-]+)\] )?(?P<event>Enabling|Disabling|Error occurred while enabling) "
+    r"(?P<name>[\w.-]+)(?: v|\s|$)"
+)
+
+
+def _plugin_states(working_dir):
+    """로그의 시작·끝에서 로드 결과를 찾는다. 정상 종료 때 일괄 해제한 것은 제외한다."""
+    states = {}
+    size = 1024 * 1024
+    try:
+        with open(os.path.join(working_dir, "logs", "latest.log"), "rb") as stream:
+            head = stream.read(size)
+            if stream.seek(0, os.SEEK_END) > size:
+                stream.seek(max(size, stream.tell() - size))
+                head += b"\n" + stream.read(size)
+    except OSError:
+        return states
+    for line in head.decode("utf-8", "replace").splitlines():
+        if re.match(r"^\[\d\d:\d\d:\d\d(?:\] \[[^\]]*/| )INFO\]: Stopping server$", line):
+            break
+        match = _PLUGIN_LOG.match(line)
+        if match and (not match["source"] or match["source"].lower() == match["name"].lower()):
+            states[match["name"].lower()] = "enabled" if match["event"] == "Enabling" else "disabled"
+    return states
+
+
+def _bundled(working_dir, catalog, server_type, version):
+    game = re.match(r"^(\d+)\.(\d+)", str(version or ""))
+    if not game:
+        return
+    for plugin_id, data in catalog.items():
+        info = data.get("bundled")
+        if not info or server_type not in info["servers"] or tuple(map(int, game.groups())) < tuple(info["since"]):
+            continue
+        try:
+            with open(os.path.join(working_dir, "config", "paper-global.yml"), encoding="utf-8-sig") as stream:
+                config = parse_yaml(stream.read()).get(plugin_id)
+        except FileNotFoundError:
+            config = None
+        except (OSError, ValueError):
+            continue
+        enabled = not isinstance(config, dict) or config.get("enabled") is not False
+        yield {"id": plugin_id, "name": data["name"], "kind": "builtin", "version": None,
+               "file": None, "enabled": enabled, "commands": {}}
+
+
+def _status(entry, server_type, states):
+    if not entry["enabled"]:
+        return "disabled"
+    kind = entry["kind"]
+    if kind == "builtin":
+        return "builtin"
+    if kind in ("paper", "bukkit"):
+        if not entry["has_main"]:
+            return "invalid"
+        if server_type and (server_types.family(server_type) != "bukkit"
+                            or server_type == "folia" and not entry["folia"]
+                            or kind == "paper" and server_type in ("spigot", "craftbukkit")):
+            return "incompatible"
+    elif server_type and server_type != kind and not (server_type == "quilt" and kind == "fabric"):
+        return "incompatible"
+    return states.get(entry["id"].lower(), "unverified")
+
+
+def instance_commands(working_dir, server_type=None, version=None):
     """설치된 플러그인·모드가 콘솔에서 받는 명령 전체와 판정한 구성요소 목록"""
     catalog = load_catalog()
     components, commands, seen = [], [], set()
@@ -354,11 +428,16 @@ def instance_commands(working_dir):
         cmd["group"] = plugin
         commands.append(cmd)
 
-    for entry in scan(working_dir):
+    states = _plugin_states(working_dir)
+    entries = scan(working_dir)
+    entries.extend(_bundled(working_dir, catalog, server_type, version))
+    for entry in entries:
         data = catalog.get(entry["id"].lower())
-        components.append({k: entry[k] for k in ("id", "name", "version", "kind", "file", "enabled")}
-                          | {"catalog": data["slug"] if data else None})
-        if not entry["enabled"]:
+        status = _status(entry, server_type, states)
+        enabled = status in ("enabled", "builtin", "unverified")
+        components.append({k: entry[k] for k in ("id", "name", "version", "kind", "file")}
+                          | {"catalog": data["slug"] if data else None, "enabled": enabled, "status": status})
+        if not enabled:
             continue
         # 공식 문서 기준 정의가 먼저, plugin.yml에만 있는 명령은 자유 입력으로
         if data:

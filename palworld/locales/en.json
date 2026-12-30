@@ -4,6 +4,7 @@
     "description": "Palworld server management module"
   },
   "settings": {
+    "enable_gamedata_api": { "label": "World snapshot API", "description": "Enable world snapshots after restart. Responses include player locations, IDs and IP addresses." },
     "managed_start": { "label": "Managed Start (Console)", "description": "saba-runner holds the server console, so you can see its output in saba-chan. If you turn this off, the server runs as a separate process in its own window, and the saba-chan console and game chat read from it do not work. Commands go through REST, so they still work." },
     "port": { "label": "Server Port", "description": "Game server port" },
     "rest_host": { "label": "REST API Host", "description": "REST API host (default 127.0.0.1)" },
@@ -55,7 +56,8 @@
     "allow_client_mod": { "label": "Allow Client Mods", "description": "Allow players to join with client-side mods enabled" },
     "ban_list_url": { "label": "Ban List URL", "description": "URL of the shared ban list applied to this server" },
     "show_player_list": { "label": "Show Player List", "description": "Expose the connected player list via the REST API" },
-    "crossplay_platforms": { "label": "Crossplay Platforms", "description": "Allowed crossplay platforms, e.g. (Steam,Xbox,PS5,Mac)" },
+    "max_production_reservation_num": { "label": "Production queue limit", "description": "Maximum quantity that can be queued for production" },
+    "crossplay_platforms": { "label": "Crossplay Platforms", "description": "Allowed crossplay platforms, e.g. (Steam,Xbox,PS5,Mac,Epic)" },
     "chat_post_limit_per_minute": { "label": "Chat Rate Limit", "description": "Maximum chat messages a player can send per minute" },
     "is_show_join_left_message": { "label": "Show Join/Leave Messages", "description": "Announce player join/leave events in chat" },
     "enable_voice_chat": { "label": "Voice Chat", "description": "Enable in-game proximity voice chat" },
@@ -135,6 +137,8 @@
     "info": { "label": "Info", "description": "View server information", "output": { "version": "Version", "servername": "Server name", "description": "Description", "worldguid": "World GUID" } },
     "players": { "label": "Player List", "description": "List currently connected players", "output": { "players": "Players", "name": "Name", "accountName": "Account name", "playerId": "Player ID", "userId": "User ID", "ip": "IP", "ping": "Ping", "location_x": "X", "location_y": "Y", "level": "Level", "building_count": "Buildings" } },
     "save": { "label": "Save World", "description": "Save the game world" },
+    "game-data": { "label": "World snapshot", "description": "View characters and bases, including player locations, IDs and IP addresses.", "output": { "Time": "Snapshot time", "FPS": "FPS", "AverageFPS": "Average FPS", "InGameTime": "Game time", "InGameDays": "Days in game", "ActorData": "Characters and bases" } },
+    "force-stop": { "label": "Force stop", "description": "Stop the game server immediately. Unsaved changes may be lost." },
     "shutdown": {
       "label": "Stop",
       "description": "Shutdown the server (with optional delay)",
@@ -143,18 +147,23 @@
     "kick": {
       "label": "Kick Player",
       "description": "Kick a player from the server",
-      "inputs": { "userid": { "label": "Player (Nickname or SteamID)", "placeholder": "Player nickname or steam_xxxxxxxxx" }, "message": { "label": "Kick Message", "placeholder": "Optional: kick message" } }
+      "inputs": { "userid": { "label": "Player name or user ID", "placeholder": "Exact online name or id:userID" }, "message": { "label": "Kick Message", "placeholder": "Optional: kick message" } }
     },
     "ban": {
       "label": "Ban Player",
       "description": "Permanently ban a player",
-      "inputs": { "userid": { "label": "Player (Nickname or SteamID)", "placeholder": "Player nickname or steam_xxxxxxxxx" }, "message": { "label": "Ban Message", "placeholder": "Optional: ban message" } }
+      "inputs": { "userid": { "label": "Player name or user ID", "placeholder": "Exact online name or id:userID" }, "message": { "label": "Ban Message", "placeholder": "Optional: ban message" } }
     },
     "unban": {
       "label": "Unban Player",
       "description": "Unban a banned player",
-      "inputs": { "userid": { "label": "Player (Nickname or SteamID)", "placeholder": "Player nickname or steam_xxxxxxxxx" } }
+      "inputs": { "userid": { "label": "Player name or user ID", "placeholder": "Exact online name or id:userID" } }
     },
+    "AdminPassword": { "label": "Sign in as administrator", "description": "Enter /AdminPassword in the game to obtain administrator privileges.", "inputs": { "password": { "label": "Administrator password" } } },
+    "TeleportToPlayer": { "label": "Teleport to a player", "description": "Use /TeleportToPlayer in the game to move to another player.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "TeleportToMe": { "label": "Bring a player to me", "description": "Use /TeleportToMe in the game to move another player to your location.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "ToggleSpectate": { "label": "Spectator mode", "description": "Use /ToggleSpectate in the game to switch spectator mode on or off." },
+    "DestroyPlayerBuilding": { "label": "Destroy a player's buildings", "description": "Using /DestroyPlayerBuilding in the game destroys every building belonging to the selected player.", "inputs": { "userid": { "label": "Player UID or user ID" } } },
     "metrics": { "label": "Metrics", "description": "View server FPS, player count and uptime", "output": { "serverfps": "Server FPS", "currentplayernum": "Players online", "maxplayernum": "Max players", "serverframetime": "Frame time (ms)", "uptime": "Uptime (s)", "days": "In-game days", "basecampnum": "Base camps" } },
     "settings": { "label": "View Settings", "description": "View current server settings" }
   },
@@ -162,7 +171,7 @@
     "backup_paths_failed": "Backup save folder read failed: {{error}}",
     "server_not_running": "Server not running. Start the server first.",
     "auth_failed": "Authentication failed. Check the REST API username and password.",
-    "player_not_found": "Player not found. Check the nickname or SteamID.",
+    "player_not_found": "Could not identify the player in the online list. Enter a user ID.",
     "internal_server_error": "Internal server error",
     "daemon_error": "Daemon error: {{error}}",
     "player_list_failed": "Failed to get player list: {{error}}",
@@ -173,12 +182,11 @@
     "settings_invalid_value": "Setting value has a line break or disallowed character; not saved",
     "settings_unreadable": "OptionSettings line in PalWorldSettings.ini unreadable (e.g. missing closing parenthesis). File not overwritten. Fix the file and try again.",
     "rest_policy_write_failed": "REST API settings could not be saved to PalWorldSettings.ini; server not started. Check file permissions and whether another program is writing to the file.",
-    "settings_not_found": "Settings file not found. Start the server once to generate it.",
     "no_instance_id": "No instance ID",
     "command_failed": "Failed to execute command: {{error}}",
     "userid_required": "Player ID (userid) required",
     "unknown_command": "Unknown command: {{command}}",
-    "player_ambiguous": "Multiple players match '{{player}}': {{names}}. Be more specific.",
+    "player_ambiguous": "Multiple players match “{{player}}”. Enter a user ID.",
     "detect": {
       "port_in_use": "Port already in use",
       "out_of_memory": "Out of memory",

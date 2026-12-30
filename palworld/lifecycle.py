@@ -73,81 +73,36 @@ class PalworldRestClient:
         return self.call("POST", "/unban", {"userid": userid})
 
 
-def _exact_player_id(players, player_input):
-    """name(캐릭터 이름)이나 accountName(Steam 계정 이름)이 정확히 같은 사람의 ID (대소문자 무시)"""
-    player_input_lower = player_input.lower()
-    for player in players:
-        player_name = player.get("name", "")
-        account_name = player.get("accountName", "")
-        if player_name.lower() == player_input_lower or account_name.lower() == player_input_lower:
-            player_userid = player.get("userId") or player.get("playerId") or player.get("steamId")
-            return player_userid
-    return None
+def resolve_player_id(instance_id, player_input):
+    """명시한 사용자 ID는 목록이 없어도 받는다. 닉네임은 접속자 한 명과 정확히 일치해야 한다."""
+    if re.fullmatch(r"steam_[0-9]+|[0-9]{17}", player_input):
+        return True, player_input
+    if player_input.startswith("id:"):
+        userid = player_input[3:]
+        if re.fullmatch(r"[^\s:]+", userid):
+            return True, userid
+        return False, i18n.t("errors.userid_required")
 
-
-def resolve_player_id(instance_id, player_input, allow_partial=True):
-    """
-    플레이어 입력값을 SteamID로 변환합니다.
-    - steam_ 로 시작하면 그대로 반환
-    - 숫자만 있으면 이름이 정확히 같은 사람을 먼저 찾고, 없으면(목록을 못 읽어도) ID로 보고 그대로 반환
-    - 닉네임이면 플레이어 목록에서 검색하여 SteamID로 변환
-    - allow_partial=False 면 이름이 정확히 같은 사람만 찾는다 (내보내기·차단이 엉뚱한 사람에게 가지 않게)
-    
-    Returns:
-        tuple: (success, steamid_or_error_message)
-    """
-    if player_input.startswith("steam_"):
-        return (True, player_input)
-
-    # 숫자만 있는 입력은 닉네임(예: 12345)일 수도 있으니 정확히 같은 이름을 먼저 찾는다
-    if player_input.isdigit():
-        try:
-            matched = _exact_player_id(PalworldRestClient(instance_id).players().get("players", []), player_input)
-        except PathOutside:
-            raise
-        except Exception as e:
-            print(f"[Palworld] Player list unavailable for '{player_input}': {e}", file=sys.stderr)
-            matched = None
-        if matched:
-            return (True, matched)
-        return (True, player_input)
-
-    # 닉네임으로 간주하고 플레이어 목록에서 검색
     try:
-        players = PalworldRestClient(instance_id).players().get("players", [])
-        matched = _exact_player_id(players, player_input)
-        if matched:
-            return (True, matched)
-
-        player_input_lower = player_input.lower()
-        if not allow_partial:
-            return (False, i18n.t("errors.player_not_found"))
-
-        # 부분 일치 검색
-        partial_matches = []
-        for player in players:
-            player_name = player.get("name", "")
-            account_name = player.get("accountName", "")
-            player_userid = player.get("userId") or player.get("playerId") or player.get("steamId")
-                
-            # 부분 일치 (캐릭터 이름 또는 Steam 계정 이름)
-            if player_input_lower in player_name.lower() or player_input_lower in account_name.lower():
-                display_name = f"{account_name} ({player_name})" if account_name else player_name
-                partial_matches.append((display_name, player_userid))
-            
-        if len(partial_matches) == 1:
-            return (True, partial_matches[0][1])
-        elif len(partial_matches) > 1:
-            names = [m[0] for m in partial_matches]
-            return (False, i18n.t("errors.player_ambiguous", player=player_input, names=", ".join(names)))
-            
-        return (False, i18n.t("errors.player_not_found"))
-    
+        players = PalworldRestClient(instance_id).players()["players"]
+        # 이름이 다른 계정의 ID와 같을 수 있다. 캐릭터 ID를 입력해도 REST에는 사용자 ID를 보낸다.
+        matches = [p for p in players if player_input in (p.get("userId"), p.get("playerId"), p.get("steamId"))]
+        if not matches:
+            name = player_input.casefold()
+            matches = [p for p in players if any(
+                value and value.casefold() == name for value in (p.get("name"), p.get("accountName")))]
+        if len(matches) > 1:
+            return False, i18n.t("errors.player_ambiguous", player=player_input)
+        if matches:
+            userid = matches[0].get("userId") or matches[0].get("steamId")
+            if isinstance(userid, str) and userid.strip():
+                return True, userid
+        return False, i18n.t("errors.player_not_found")
     except PathOutside:
         raise
-    except Exception as e:
-        print(f"[Palworld] Error resolving player: {e}", file=sys.stderr)
-        return (False, i18n.t("errors.player_list_failed", error=str(e)))
+    except (RestError, KeyError, TypeError, AttributeError) as e:
+        raise RestError(i18n.t("errors.player_list_failed", error=str(e)),
+                        getattr(e, "error_code", None) or "players_failed") from e
 
 
 def _unreadable_settings():
@@ -173,7 +128,7 @@ def _enforce_rest_policy(working_dir, config=None):
     changed = False
 
     if not props:
-        props = _initial_settings(config)
+        props = _initial_settings({**config, "working_dir": working_dir})
         if not props:
             return {"changed": False, "unreadable": True}
         changed = True
@@ -240,6 +195,9 @@ def get_launch_command(config):
 
     # 인스턴스 포트가 없으면 게임이 PalWorldSettings.ini PublicPort를 쓴다
     args = [f"--port={port}"] if port else []
+    for field in daemon_rcon.setting_fields(MODULE_DIR, version=config.get("server_version")):
+        if field.get("arg") and field["type"] == "boolean" and config_value(config, field["name"]) is True:
+            args.extend(field["arg"].split())
 
     # PalServer.exe는 실제 서버(Shipping-Cmd)를 띄우고 빠지는 런처다. 데몬(saba-runner)이
     # 실제 서버의 PID·종료 코드를 쥐도록 런처가 하는 그대로 실제 서버를 직접 띄운다.
@@ -284,9 +242,19 @@ def player_count(config):
     if client is None:
         return {"success": False, "message": i18n.t("errors.player_list_failed", error="AdminPassword")}
     try:
+        if config.get("players_identity") is True:
+            # 재연결 때만 한 시점의 명단과 수를 함께 전달한다. IP나 계정 세부 정보는 옮기지 않는다.
+            players = []
+            for row in client.players()["players"]:
+                name = row.get("name") or row.get("accountName")
+                userid = row.get("userId") or row.get("steamId")
+                if not (isinstance(name, str) and name.strip() and isinstance(userid, str) and userid.strip()):
+                    return {"success": False, "message": i18n.t("errors.player_not_found")}
+                players.append({"name": name, "id": userid})
+            return {**player_capacity(config), "online": len(players), "players": players}
         metrics = client.metrics()
         result = {"success": True, "online": int(metrics["currentplayernum"]), "max": int(metrics.get("maxplayernum") or 0)}
-    except (RuntimeError, KeyError, TypeError, ValueError) as e:
+    except (RuntimeError, KeyError, TypeError, ValueError, AttributeError) as e:
         return {"success": False, "message": i18n.t("errors.player_list_failed", error=str(e))}
     if result["online"] == 0:
         result["players"] = []
@@ -338,10 +306,32 @@ def get_credentials(config):
     return {"success": True, "rest_password": props.get("AdminPassword", "")}
 
 
-def _default_settings(config=None, template=None):
-    """새 INI는 모듈에 실린 기본값으로 만든다. 조회 때는 서버에 설치된 기본 파일도 읽는다."""
-    defaults = _parse_option_settings(template or os.path.join(MODULE_DIR, "DefaultPalWorldSettings.ini"))
-    if defaults and config:
+def _server_dir(config):
+    if config.get("working_dir"):
+        return config["working_dir"]
+    if config.get("server_executable"):
+        return os.path.dirname(os.path.abspath(config["server_executable"]))
+    return config.get("install_dir")
+
+
+def _default_settings(config):
+    """현재 설치본의 기본 파일이 없을 때만 모듈의 동봉 파일을 쓴다."""
+    filename = "DefaultPalWorldSettings.ini"
+    template = str(safe_join(_server_dir(config), filename))
+    bundled = not os.path.exists(template) and not os.path.exists(f"{template}.saba-bak")
+    if bundled:
+        template = os.path.join(MODULE_DIR, filename)
+    defaults = _parse_option_settings(template)
+    if defaults:
+        if bundled and config.get("server_version"):
+            # 이전 버전으로 새 파일을 만들 때 동봉한 최신판에만 있는 설정을 끼워 넣지 않는다.
+            keys = setting_file_keys(MODULE_DIR)
+            supported = setting_file_keys(MODULE_DIR, version=config["server_version"])
+            for name in keys.keys() - supported.keys():
+                defaults.pop(keys[name], None)
+            if not daemon_rcon.version_matches(">=1.1", config["server_version"]):
+                platforms = _from_ini_list(defaults["CrossplayPlatforms"]).split(",")
+                defaults["CrossplayPlatforms"] = "(" + ",".join(p for p in platforms if p != "Epic") + ")"
         # 새 INI를 데몬이 다시 읽어도 이 인스턴스의 포트가 기본값으로 돌아가지 않게 한다.
         for key, ini_key in (("port", "PublicPort"), ("rest_port", "RESTAPIPort")):
             port = config_value(config, key)
@@ -350,9 +340,9 @@ def _default_settings(config=None, template=None):
     return defaults
 
 
-def _initial_settings(config, template=None):
+def _initial_settings(config):
     """첫 조회와 새 파일 생성은 기존 인스턴스의 접속 설정을 이어받는다. 명시적 초기화에는 쓰지 않는다."""
-    defaults = _default_settings(config, template)
+    defaults = _default_settings(config)
     if defaults:
         try:
             _apply_settings(defaults, {key: config_value(config, key) for key in ("server_password", "admin_password")})
@@ -363,11 +353,7 @@ def _initial_settings(config, template=None):
 
 def _get_settings_ini_path(config):
     """Resolve path to PalWorldSettings.ini from config."""
-    working_dir = config.get("working_dir")
-    if not working_dir:
-        exe = config.get("server_executable")
-        if exe:
-            working_dir = os.path.dirname(os.path.abspath(exe))
+    working_dir = _server_dir(config)
     if not working_dir:
         return None
 
@@ -506,7 +492,7 @@ def validate(config):
 # INI에는 괄호 목록으로 쓴다: DenyTechnologyList=("PALBOX","RepairBench"). 새 목록 키는 여기 한 줄만 추가
 _LIST_KEYS = {
     "DenyTechnologyList": '"',
-    "CrossplayPlatforms": "",  # 플랫폼 이름은 열거형이라 따옴표 없이: (Steam,Xbox,PS5,Mac)
+    "CrossplayPlatforms": "",  # 플랫폼 이름은 열거형이라 따옴표 없이
 }
 
 
@@ -538,10 +524,10 @@ def _from_ini_list(value):
     return ",".join(item.strip().strip('"') for item in text.split(",") if item.strip().strip('"'))
 
 
-def _apply_settings(props, settings):
+def _apply_settings(props, settings, *, version=None):
     """saba-chan 설정 키를 INI 값으로 바꿔 `props`에 넣고, 바꾼 INI 키 목록을 돌려준다.
     module.toml file_key가 없는 키(데몬 내부 필드 등)는 건너뛴다"""
-    keys = setting_file_keys(MODULE_DIR)
+    keys = setting_file_keys(MODULE_DIR, version=version)
     updated_keys = []
     for key, value in (settings or {}).items():
         ini_key = keys.get(key)
@@ -572,7 +558,7 @@ def configure(config):
     if not props:
         return _unreadable_settings()
     try:
-        updated_keys = _apply_settings(props, settings)
+        updated_keys = _apply_settings(props, settings, version=config.get("server_version"))
     except ValueError:
         return {"success": False, "error_code": "settings_invalid_value",
                 "message": i18n.t("errors.settings_invalid_value")}
@@ -593,9 +579,9 @@ def configure(config):
     }
 
 
-def _settings_from_ini(ini_props):
+def _settings_from_ini(ini_props, *, version=None):
     """PalWorldSettings.ini 값 {INI 키: 문자열} → {설정 이름: 값}. 설정 화면에 없는 키는 뺀다"""
-    reverse_map = {v: k for k, v in setting_file_keys(MODULE_DIR).items()}
+    reverse_map = {v: k for k, v in setting_file_keys(MODULE_DIR, version=version).items()}
     types = load_setting_types(MODULE_DIR)
     settings = {}
     for ini_key, raw_value in ini_props.items():
@@ -648,15 +634,11 @@ def read_properties(config):
     if props is None:
         return _unreadable_settings()
     if not exists:
-        working_dir = config.get("working_dir") or os.path.dirname(os.path.abspath(config["server_executable"]))
-        ini_path = str(safe_join(working_dir, "DefaultPalWorldSettings.ini"))
-        if not os.path.isfile(ini_path):
-            return {"success": True, "exists": False, "properties": {}, "message": i18n.t("errors.settings_not_found")}
-
-        props = _initial_settings(config, ini_path)
-        if props is None:
+        props = _initial_settings(config)
+        if not props:
             return _unreadable_settings()
-    result = {"success": True, "exists": exists, "properties": _settings_from_ini(props)}
+    result = {"success": True, "exists": exists,
+              "properties": _settings_from_ini(props, version=config.get("server_version"))}
     if not exists:
         result["message"] = i18n.t("messages.using_defaults")
     return result
@@ -813,11 +795,11 @@ def install_server(config):
             if current is None:
                 return _unreadable_settings()
             if not current:
-                defaults = _initial_settings(config)
+                defaults = _initial_settings({**config, "working_dir": install_dir})
                 if not defaults:
                     return _unreadable_settings()
                 # 만들 때 고른 설정(이름·비밀번호·인원·포트 등)을 처음 값으로
-                _apply_settings(defaults, config.get("settings"))
+                _apply_settings(defaults, config.get("settings"), version=config.get("server_version"))
                 defaults.update(remote_access_values(MODULE_DIR, config))
                 if not _write_option_settings(ini_path, defaults):
                     print("[Palworld] Provisioning: failed to write default INI", file=sys.stderr)
@@ -852,17 +834,15 @@ def command(config):
         if command_lower not in ("kick", "ban", "unban"):
             return {"success": False, "message": i18n.t("errors.unknown_command", command=command_lower)}
 
-        # 닉네임을 SteamID로 바꾼다
         player_input = args.get("userid")
         if player_input:
-            success, result = resolve_player_id(client.instance_id, player_input, allow_partial=command_lower == "unban")
-            if success:
-                args = {**args, "userid": result}
-            elif command_lower != "unban":
-                # unban은 오프라인일 수 있으므로 실패해도 진행
-                return {"success": False, "message": result}
-            else:
-                print(f"[Palworld] Player lookup failed for unban, using original: {player_input}", file=sys.stderr)
+            try:
+                success, result = resolve_player_id(client.instance_id, player_input)
+            except RestError as e:
+                return {"success": False, "error_code": e.error_code, "message": str(e)}
+            if not success:
+                return {"success": False, "error_code": "invalid_argument", "field": "userid", "message": result}
+            args = {**args, "userid": result}
 
         return execute_command_via_rest(client, command_lower, args)
 

@@ -1,14 +1,15 @@
 """PR 전 관문 검사 (모듈 메이커)
 =============================
 
-    python maker/check.py <모듈 폴더> [--help-output <probe-report.json>] [--saba-core <saba-core>] [--shared-libs <saba-chan/modules>] [--base origin/main]
+    python maker/check.py <모듈 폴더> [--help-output <probe-report.json>] [--server-dir <서버 폴더>] [--saba-core <saba-core>] [--shared-libs <saba-chan/modules>] [--base origin/main]
         [--static-only] [--trial [--accept-agreement <id>]... [--extensions <저장소>]] [--out <보고서.md>]
 
 `maker/SKILL.md`의 PR 전 관문 중 기계로 잴 수 있는 것을 한 번에 돌리고 표로 보고한다.
 
 - 정적 관문: 틀 자리표시가 남았는지, 조사 표에 출처 URL이 있는지, 10개 언어 파일과 한국어 번역, 모듈 테스트 등록,
-  버전을 올리지 않았는지(새 모듈은 0.1.0, 있던 모듈은 `--base`와 같은 버전), 선언한 콘솔 명령이 서버 `help` 출력에
-  있는지(`--help-output`: `probe_server.py`의 `probe-report.json` 또는 저장한 텍스트, 주지 않고 `--trial`이면 실측 help 결과)
+  버전을 올리지 않았는지(새 모듈은 0.1.0, 있던 모듈은 `--base`와 같은 버전), 서버 명령과 모듈 양식의 양방향 대조.
+  `--help-output`은 `probe-report.json` 또는 저장한 도움말이다. `--server-dir`은 등록 자료와 대조할 설치 폴더다.
+  `--trial`은 실측한 도움말과 해당 서버의 등록 자료를 대조한다.
 - 도구 관문: 모듈 테스트(`pytest <모듈>`), 적합성 키트(`pytest conformance --module`), saba-core가 이 메이커의 요구
   버전(`SKILL.md` metadata)을 맞추는지(compat), `saba-core module validate`, `saba-core module audit`,
   `--trial`이면 실측(`conformance/trial.py`)
@@ -327,55 +328,63 @@ def help_lines(path, help_command="help"):
     try:
         data = json.loads(text)
     except ValueError:
+        if pathlib.Path(path).suffix.lower() == ".json" or text.lstrip().startswith("{"):
+            return []
         return text.splitlines()
-    return [line for send in data.get("sends", []) if send.get("command", "").strip() == help_command
-            for line in send.get("output", [])]
+    if not isinstance(data, dict) or not isinstance(data.get("sends"), list):
+        return []
+    lines = []
+    for send in data["sends"]:
+        if not isinstance(send, dict) or str(send.get("command", "")).strip() != help_command:
+            continue
+        output = send.get("output")
+        if send.get("error") or send.get("answered", True) is not True:
+            continue
+        if isinstance(output, list) and all(isinstance(line, str) for line in output):
+            lines.extend(output)
+    return lines
 
 
-def commands_gate(folder, help_output=None, help_command="help"):
-    """선언한 콘솔 명령(console_template의 첫 낱말, stop_command)이 서버의 help 출력에 있는지 본다.
-    서버가 모르는 명령은 사용자가 눌러도 Unknown command로 끝난다"""
+def commands_gate(folder, help_output=None, help_command="help", server_dir=None):
+    """서버의 명령과 모듈의 양식을 양방향으로 대조한다."""
     manifest = read_manifest(folder / "module.toml")
     if manifest is None:
         return gate("commands", "fail", "module.toml을 읽지 못했다")
-    if not trial.has_console(manifest):
+    if not trial.help_protocol(manifest):
         return gate("commands", "ok", "콘솔(stdin)이 없는 모듈")
-    verbs = trial.console_verbs(manifest)
-    if not verbs:
+    if not help_output and not trial.console_verbs(manifest):
         return gate("commands", "ok", "콘솔로 보내는 명령이 없다")
     if not help_output:
         return gate("commands", "skip", "서버 help 출력이 없다: probe_server.py --send help --out probe 뒤 "
                     "--help-output probe/probe-report.json (또는 help를 저장한 텍스트 파일)")
     try:
         lines = help_lines(help_output, help_command)
-    except OSError as e:
+    except (OSError, UnicodeError) as e:
         return gate("commands", "fail", f"help 출력을 읽지 못했다: {e}")
     if not any(line.strip() for line in lines):
         return gate("commands", "fail", f"{help_output}에 `{help_command}`의 답이 없다")
-    gaps = trial.help_gaps(lines, verbs)
-    if gaps:
-        return gate("commands", "fail", f"서버 help에 없는 선언 명령: {', '.join(gaps)} (명령 이름이나 console_template 확인)")
-    return gate("commands", "ok", f"선언한 콘솔 명령 {len(verbs)}개가 help에 있다")
+    ok, detail = trial.compare_help(manifest, lines, help_command, folder=folder, server_dir=server_dir)
+    return gate("commands", "ok" if ok else "fail", detail)
 
 
 def with_trial_help(results, trial_out):
-    """help 출력 없이 건너뛴 commands 관문을 --trial의 help 단계(진짜 서버에 help를 보내 같은 규칙으로 대조)로 채운다"""
+    """실측이 있으면 반영한다. 저장한 결과와 실측 중 하나라도 실패하면 통과시키지 않는다."""
     try:
         steps = json.loads((pathlib.Path(trial_out) / "trial-report.json").read_text(encoding="utf-8"))["steps"]
     except (OSError, ValueError, KeyError):
         return results
     step = next((s for s in steps if s.get("name") == "help"), None)
-    if step is None:
+    if step is None or step.get("status") == "skip":
         return results
     measured = gate("commands", "ok" if step["status"] == "ok" else "fail", f"실측 help: {step['detail']}")
-    return [measured if r["gate"] == "commands" and r["status"] == "skip" else r for r in results]
+    return [measured if r["gate"] == "commands" and r["status"] != "fail" else r for r in results]
 
 
-def static_gates(folder, repo=REPO, base=None, help_output=None, help_command="help"):
+def static_gates(folder, repo=REPO, base=None, help_output=None, help_command="help", server_dir=None):
     folder, repo = pathlib.Path(folder).resolve(), pathlib.Path(repo).resolve()
     return [placeholders_gate(folder), research_gate(folder), locales_gate(folder), tests_gate(folder, repo),
             version_gate(folder, repo, base), highlight_gate(folder, repo), installed_version_gate(folder),
-            optional_gate(folder), commands_gate(folder, help_output, help_command)]
+            optional_gate(folder), commands_gate(folder, help_output, help_command, server_dir)]
 
 
 def run(name, command, cwd, env=None):
@@ -445,6 +454,7 @@ def main():
     parser.add_argument("--shared-libs", help="i18n.py·daemon_rcon.py가 있는 saba-chan/modules")
     parser.add_argument("--base", help="버전을 비교할 기준 (기본: origin/main)")
     parser.add_argument("--help-output", help="서버 help 출력: probe_server.py의 probe-report.json 또는 저장한 텍스트")
+    parser.add_argument("--server-dir", help="명령 등록 자료와 대조할 실제 서버 폴더")
     parser.add_argument("--help-command", default="help", help="콘솔 명령 목록을 찍는 명령 (probe-report.json에서 읽을 답, 실측에서 보낼 명령)")
     parser.add_argument("--static-only", action="store_true", help="정적 관문만")
     parser.add_argument("--trial", action="store_true", help="conformance/trial.py 실측도 돌린다 (--saba-core 필요)")
@@ -467,7 +477,7 @@ def main():
         return 1
     # 다른 곳에서 만든 모듈은 그 상위 폴더를 모듈 저장소로 본다
     repo = REPO if folder.is_relative_to(REPO) else folder.parent
-    results = static_gates(folder, repo, args.base or default_base(repo), args.help_output, args.help_command)
+    results = static_gates(folder, repo, args.base or default_base(repo), args.help_output, args.help_command, args.server_dir)
     if not args.static_only:
         results += tool_gates(folder, REPO, args)
         if args.trial:

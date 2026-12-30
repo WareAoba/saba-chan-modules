@@ -120,7 +120,7 @@
       "name": "worldedit-report",
       "label": "Write report",
       "description": "Writes a report on WorldEdit.",
-      "risk": "safe",
+      "risk": "danger",
       "console_template": "worldedit report {flags}",
       "inputs": [
         {

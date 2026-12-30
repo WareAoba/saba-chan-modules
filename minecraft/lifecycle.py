@@ -12,6 +12,7 @@ import socket
 import struct
 import time
 import zipfile
+from decimal import Decimal
 from pathlib import Path
 from i18n import I18n
 
@@ -545,7 +546,7 @@ def configure(config):
 
     # server.properties 키(module.toml file_key)가 없는 것(ram, java_path 같은 사바쨩 설정)은 쓰지 않는다
     try:
-        props_changes = settings_to_file(MODULE_DIR, settings)
+        props_changes = settings_to_file(MODULE_DIR, settings, version=config.get("server_version"))
     except ValueError:
         return {"success": False, "message": i18n.t("errors.properties_write_failed")}
 
@@ -584,16 +585,18 @@ def import_settings(config):
     서버 종류(바닐라·페이퍼·패브릭…)와 설치된 플러그인·모드도 jar 안의 메타데이터로 판정해
     `settings.server_type`, `executable_path`(작업 폴더 기준 서버 jar), `detected`로 돌려준다.
     """
-    result = read_properties(config)
+    # 새로 가져오는 서버는 인스턴스에 설치 버전이 아직 없다.
+    working_dir = config.get("working_dir") or ""
+    sync = config.get("instance_id") and not config.get("migration_import")
+    detected = {} if sync else server_types.detect(working_dir, _resolve_server_jar(config))
+    result = read_properties({**config, "server_version": detected.get("version") or config.get("server_version")})
     if not result.get("success"):
         return result
     settings = result.get("properties", {})
     # 실행 중인 인스턴스의 설정 동기화에는 시작 스크립트와 jar를 다시 탐색할 필요가 없다.
-    if config.get("instance_id") and not config.get("migration_import"):
+    if sync:
         return {"success": True, "settings": settings}
 
-    working_dir = config.get("working_dir") or ""
-    detected = server_types.detect(working_dir, _resolve_server_jar(config))
     found = {}
     if detected.get("type"):
         found["server_type"] = detected["type"]
@@ -601,7 +604,7 @@ def import_settings(config):
         "server_type": detected.get("type"),
         "version": detected.get("version"),
         "evidence": detected.get("evidence", []),
-        "components": plugins.instance_commands(working_dir)["components"],
+        "components": plugins.instance_commands(working_dir, detected.get("type"), detected.get("version"))["components"],
     }}
     if detected.get("jar"):
         extra["executable_path"] = detected["jar"]
@@ -636,7 +639,13 @@ def instance_commands(config):
     working_dir = config.get("working_dir")
     if not working_dir:
         return {"success": False, "message": i18n.t("errors.no_working_dir")}
-    return {"success": True, **plugins.instance_commands(working_dir)}
+    server_type = config_value(config, "server_type")
+    version = config.get("server_version")
+    if not server_type or not version:
+        detected = server_types.detect(working_dir, _resolve_server_jar(config))
+        server_type = server_type or detected.get("type")
+        version = version or detected.get("version")
+    return {"success": True, **plugins.instance_commands(working_dir, server_type, version)}
 
 
 def read_properties(config):
@@ -656,7 +665,8 @@ def read_properties(config):
         props = mgr.read()
     except InvalidPropertyCharacter as e:
         return e.response()
-    return {"success": True, "exists": True, "properties": settings_from_file(MODULE_DIR, props)}
+    return {"success": True, "exists": True,
+            "properties": settings_from_file(MODULE_DIR, props, version=config.get("server_version"))}
 
 
 def reset_properties(config):
@@ -666,7 +676,7 @@ def reset_properties(config):
         return {"success": False, "message": i18n.t("errors.no_working_dir")}
 
     mgr = ServerPropertiesManager(working_dir)
-    defaults = _default_properties({"port": config_value(config, "port")})
+    defaults = _default_properties({"port": config_value(config, "port"), "server_version": config.get("server_version")})
     success = mgr.write(defaults)
     return {
         "success": success,
@@ -1023,15 +1033,21 @@ def get_installed_version(config):
 
 
 def command(config):
-    """module 명령(`gamerule`)과 정의에 없는 콘솔 한 줄. 다른 module.toml 명령은 console이라 데몬이 직접 보내고,
-    켜진 서버에 콘솔도 RCON도 없을 때만 그 한 줄을 이 함수로 넘긴다 (saba-chan src/ipc/handlers/command.rs Plan::Raw).
-    데몬에 그대로 맡기고, 보낼 길이 없다는 코드(no_command_path)를 답에 실어 화면·디스코드가 자기 문구로 안내하게 한다.
-    `gamerule`은 서버 답을 message로 돌려준다 (데몬이 [commands] failure_patterns로 거절을 가린다)"""
+    """버전 차이가 있는 명령과 콘솔 한 줄을 보낸다. 원문은 데몬의 응답 판정에만 사용한다."""
     from daemon_rcon import daemon_stdin_command
     line = config.get("command", "")
-    is_gamerule = line == "gamerule" and isinstance(config.get("args"), dict)
-    if is_gamerule:
-        line = _gamerule_line(config)
+    if isinstance(config.get("args"), dict):
+        if line in ("weather", "gamerule") and not config.get("server_version") and config.get("working_dir"):
+            config = {**config, "server_version": get_installed_version(config).get("version")}
+        if line == "gamerule":
+            line = _gamerule_line(config)
+        elif line == "weather":
+            line = _weather_line(config)
+            if line is None:
+                return {"success": False, "error_code": "invalid_argument", "field": "duration",
+                        "message": i18n.t("errors.invalid_weather_duration")}
+    if config.get("prepare_only"):
+        return {"success": True, "line": line}
     try:
         reply = daemon_stdin_command(config.get("instance_id", ""), line, timeout=5)
     except PathOutside:
@@ -1039,9 +1055,31 @@ def command(config):
     except Exception as e:
         return {"success": False, "message": i18n.t("errors.command_send_failed", error=str(e)),
                 "error_code": getattr(e, "error_code", None)}
-    data = reply.get("data") if isinstance(reply, dict) else None
-    answer = str(data.get("response") or "").strip() if is_gamerule and isinstance(data, dict) else ""
-    return {"success": True, "message": answer or line}
+    if not isinstance(reply, dict) or not reply.get("success"):
+        code = reply.get("error_code") if isinstance(reply, dict) else None
+        return {"success": False, "error_code": code or "command_send_failed",
+                "message": i18n.t("errors.command_send_failed", error=code or "")}
+    data = reply.get("data")
+    return {"success": True, "response": str(data.get("response") or "") if isinstance(data, dict) else ""}
+
+
+def _weather_line(config):
+    """1.19.4(23w03a)부터 단위 없는 값은 틱이다. 양식에서 단위를 생략하면 초로 유지한다."""
+    args = config["args"]
+    line = f"weather {args['type']}"
+    duration = args.get("duration")
+    if duration is None or duration == "":
+        return line
+    match = re.fullmatch(r"([0-9]{1,9}(?:\.[0-9]{1,6})?)([std]?)", str(duration))
+    if not match:
+        return None
+    value, unit = match.groups()
+    ticks = Decimal(value) * {"": 20, "s": 20, "t": 1, "d": 24000}[unit]
+    if not 1 <= ticks <= 20_000_000:
+        return None
+    if _since(config.get("server_version"), (1, 19, 4), (23, 3)) is False:
+        return None if ticks % 20 else f"{line} {int(ticks / 20)}"
+    return f"{line} {value}{unit or 's'}"
 
 
 # 1.21.11(스냅숏 25w44a)에 바뀐 게임 규칙 이름: 옛 이름 → 새 이름 (26.3 `help gamerule` 실측).
@@ -1106,29 +1144,31 @@ _GAMERULE_RENAMED = {
 _GAMERULE_OLD_NAME = {new: old for old, new in _GAMERULE_RENAMED.items()}
 
 
-def _new_gamerule_names(version):
-    """이 버전이 새 게임 규칙 이름을 쓰는지. 모르면 None (친 이름을 그대로 보낸다)"""
+def _since(version, release, snapshot_start):
+    """정식 버전과 주간 스냅숏이 해당 변경을 적용했는지 판정한다."""
     text = str(version or "").strip()
     snapshot = re.match(r"^(\d{2})w(\d{2})[a-z]$", text)
     if snapshot:
-        return (int(snapshot.group(1)), int(snapshot.group(2))) >= (25, 44)
-    numbers = [int(n) for n in re.findall(r"\d+", text.split("-")[0])]
-    if not numbers:
+        return (int(snapshot.group(1)), int(snapshot.group(2))) >= snapshot_start
+    numbers = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?", text)
+    if numbers is None:
         return None
-    if numbers[0] != 1:
-        return True  # 연도 기반 버전 (26.1 등)
-    return (numbers + [0, 0])[1:3] >= [21, 11]
+    return tuple(int(n or 0) for n in numbers.groups()) >= release
 
 
 def _gamerule_line(config):
     """`gamerule <규칙> [값]`: 규칙 이름을 서버 버전(설치 때 기록한 server_version)에 맞춘다. 값이 비면 지금 값을 묻는다"""
     args = config.get("args") or {}
     rule = str(args.get("rule") or "").strip()
-    value = str(args.get("value") or "").strip()
-    new = _new_gamerule_names(config.get("server_version"))
+    raw = args.get("value")
+    value = "" if raw is None else str(raw).strip()
+    if value.lower() in ("true", "false"):
+        value = value.lower()
+    new = _since(config.get("server_version"), (1, 21, 11), (25, 44))
     if new is True:
         rule = _GAMERULE_RENAMED.get(rule, rule)
     elif new is False:
+        rule = rule.removeprefix("minecraft:")
         rule = _GAMERULE_OLD_NAME.get(rule, rule)
     return " ".join(p for p in ("gamerule", rule, value) if p)
 

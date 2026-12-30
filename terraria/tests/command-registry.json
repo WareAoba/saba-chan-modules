@@ -1,0 +1,89 @@
+[
+  {
+    "artifact": "TerrariaServer.exe",
+    "sha256": [
+      "f3da969a654e96c44dbc2dfce4c1409e903a0cdf2eae68b6ed5dba357a0e061c",
+      "669088427736c62fa8162b010584e3d09a00c8a0d1ddbc70b7eff2094fc2af97",
+      "326909acec20cf55ba993cfdb7081d178a06750bed8bd9d993ddfbbb9cc01f02"
+    ],
+    "commands": {
+      "ban": "CLI.Ban_Command",
+      "clear": "CLI.Clear_Command",
+      "dawn": "CLI.Dawn_Command",
+      "dusk": "CLI.Dusk_Command",
+      "exit": "CLI.Exit_Command",
+      "exit-nosave": "CLI.ExitNoSave_Command",
+      "fps": "CLI.FPS_Command",
+      "help": "CLI.Help_Command",
+      "kick": "CLI.Kick_Command",
+      "maxplayers": "CLI.MaxPlayers_Command",
+      "midnight": "CLI.Midnight_Command",
+      "motd": "CLI.MOTD_Command",
+      "noon": "CLI.Noon_Command",
+      "password": "CLI.Password_Command, CLI.SetPassword_Command",
+      "playing": "CLI.Playing_Command",
+      "port": "CLI.Port_Command",
+      "save": "CLI.Save_Command",
+      "say": "CLI.Say_Command",
+      "seed": "CLI.Seed_Command",
+      "settle": "CLI.Settle_Command",
+      "time": "CLI.Time_Command",
+      "version": "CLI.Version_Command"
+    },
+    "tables": [
+      {
+        "commands": [
+          "help",
+          "playing",
+          "clear",
+          "exit",
+          "exit-nosave",
+          "save",
+          "kick",
+          "ban",
+          "password",
+          "password",
+          "version",
+          "time",
+          "port",
+          "maxplayers",
+          "say",
+          "motd",
+          "motd",
+          "dawn",
+          "noon",
+          "dusk",
+          "midnight",
+          "settle",
+          "seed"
+        ],
+        "sha256": [
+          "09d823f2e6576cdb49e8797051196d1e8dd11411a245348a2811a98476133293",
+          "2c2b525e95208498b89d046d871c962d48354240e66964ccc843fa0351017d66",
+          "2c91151ce9a3f140120178603b89b4c7160548a8062a58bb22309c7e4bff2bc4",
+          "3235cb8167ca9fbc72c0223541dcf693d0c9d314211b8e1327b047bbd427bfb9",
+          "377d363a2505e5521d16f3711a09bb2dfd15ec48e061df362d6121919ffa5e85",
+          "3b004b2658350389b5c9ab2c95d16dbdbad99a54ff6daea7c5dcea99fed39f31",
+          "43df5d364ac40daab7a04ba8d17801fd347fb4f317cc1612b4ac0af8a6e1e33b",
+          "4b2d21afd963f57a5fc204d5a737f845545751c027ee85a778db3a778cbc99e1",
+          "4d26877093569902ba497725159a79aca40b6e3e02ff9a297e950ed69bb4e855",
+          "50cb3ff171f13f77c6a1bf6271bf352445951758af106fae5535457f330c7eec",
+          "5eced76aaf390a8c85a3b71a4f75f8b40ae021e0b7e3e4ad85b830de8bd6004c",
+          "65f7cdba95b127242e0cb28a2bb0931b6e06a13e2a767ed9e4c596adf316c15b",
+          "7f2f890e60f443e22dec7aa14a13afd6a64dc86093323b32d66d6ebbc67951a2",
+          "8136c481df3a9af981267cf3c0919e30f2eb86a9c08c76baea4fdf5e4d9c9420",
+          "897a405b203a1327139cb63923e1f66564b40c124c57298ac626a4f8dd57ff2b",
+          "92f5148c3e3dabc23db2db7b868870d14bef398410dc260f492de57061d96210",
+          "954fff7209253e81172394ec74a5160e3f4f7cc04382593df51af952a48b80fd",
+          "b97d86aac49d7e6863e1dc5b2852c19bc2ff78c3aa9365a084ccc6df91bbc445",
+          "d12f0c4eae8853ba74a8e351203c1c62faed66a61007221f01426ac5cea83bc2",
+          "da33f15f3445279026620ca7d30b5c6cfd28fa9ebd6a204f454b3d05224cf31a",
+          "df2c1a49e51a4fc7fe9c1811bf5009c6dbb9b40991bafc576399860a2b0fa86d",
+          "e5ab77f833aee9e2d485c53fc9c14f072896fbb399c0742296e27d8f328522ea",
+          "e73c8cdc4d514bce4bbefa68ea9a7ac071ac92a6bd939600361ad9f5e9f07695",
+          "fb69100a3497f863e6e14f782034caa4b80f11c2f97f1903dc2e8382606e271e"
+        ]
+      }
+    ]
+  }
+]

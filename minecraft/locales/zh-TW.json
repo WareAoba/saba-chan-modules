@@ -39,6 +39,12 @@
     "enable_jmx_monitoring": { "label": "JMX 監控", "description": "啟用 JMX 監控（公開 MBean）" },
     "enable_query": { "label": "啟用 Query", "description": "啟用 GameSpy4 查詢協定" },
     "enable_status": { "label": "顯示狀態", "description": "在多人遊戲伺服器列表中顯示" },
+    "enable_legacy_status": { "label": "舊版狀態查詢", "description": "允許 1.7 之前的用戶端查詢伺服器狀態並傳送 ping。" },
+    "status_contact_details": { "label": "公開聯絡資訊", "description": "查詢伺服器狀態時會顯示此資訊。請只輸入可公開的資訊。" },
+    "allowed_connection_ids": { "label": "允許的連線 ID", "description": "請以逗號分隔多個 ID。設定後，查詢狀態與登入都需要相符的 ID。" },
+    "key_rotation_period_seconds": { "label": "連線金鑰輪替間隔（秒）", "description": "新連線所用金鑰的最短更新間隔。設為 0 時，每次連線都使用新金鑰。" },
+    "chat_spam_threshold_seconds": { "label": "聊天洗頻門檻（秒）", "description": "聊天洗頻累積時間達到門檻時會中斷玩家連線。設為 0 可關閉限制。" },
+    "command_spam_threshold_seconds": { "label": "指令洗頻門檻（秒）", "description": "指令洗頻累積時間達到門檻時會中斷玩家連線。設為 0 可關閉限制。" },
     "enforce_secure_profile": { "label": "強制安全檔案", "description": "要求玩家提供 Mojang 簽署的公開金鑰" },
     "entity_broadcast_range_percentage": { "label": "實體傳送範圍 %", "description": "生物等實體傳送給玩家的距離，以預設值的百分比計算（10-1000）" },
     "force_gamemode": { "label": "強制遊戲模式", "description": "玩家加入時強制使用預設遊戲模式" },
@@ -91,41 +97,48 @@
   },
   "commands": {
     "say": {
+      "done": "公告 · 伺服器已確認",
       "label": "公告",
       "description": "向所有玩家傳送訊息",
       "inputs": { "message": { "label": "訊息", "placeholder": "輸入要傳送的訊息" } }
     },
     "give": {
+      "done": "給予物品 · 伺服器已確認",
       "label": "給予物品",
       "description": "給予玩家物品",
       "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家暱稱" }, "item": { "label": "物品ID", "placeholder": "例: diamond, iron_ore" }, "amount": { "label": "數量" } }
     },
-    "save-all": { "label": "儲存世界", "description": "儲存遊戲世界" },
-    "save-flush": { "label": "儲存到磁碟", "description": "儲存世界並等待所有區塊寫入磁碟" },
-    "save-off": { "label": "暫停自動儲存", "description": "讓伺服器不再自動儲存世界" },
-    "save-on": { "label": "恢復自動儲存", "description": "讓伺服器重新自動儲存世界" },
-    "list": { "label": "玩家清單", "description": "檢視已連線的玩家清單" },
+    "save-all": { "done": "儲存世界 · 伺服器已確認", "label": "儲存世界", "description": "儲存遊戲世界" },
+    "save-flush": { "done": "儲存到磁碟 · 伺服器已確認", "label": "儲存到磁碟", "description": "儲存世界並等待所有區塊寫入磁碟" },
+    "save-off": { "done": "暫停自動儲存 · 伺服器已確認", "label": "暫停自動儲存", "description": "讓伺服器不再自動儲存世界" },
+    "save-on": { "done": "恢復自動儲存 · 伺服器已確認", "label": "恢復自動儲存", "description": "讓伺服器重新自動儲存世界" },
+    "list": { "done": "玩家清單 · {{online}} / {{capacity}}", "label": "玩家清單", "description": "檢視已連線的玩家清單", "inputs": { "format": { "label": "顯示格式" } } },
     "weather": {
+      "done": "變更天氣 · 伺服器已確認",
       "label": "變更天氣",
-      "description": "變更伺服器天氣",
-      "inputs": { "type": { "label": "天氣" }, "duration": { "label": "持續時間（秒）" } }
+      "description": "變更天氣。數字預設代表秒。1.19.4 起可使用 s（秒）、t（遊戲刻）和 d（遊戲日）。",
+      "inputs": { "type": { "label": "天氣" }, "duration": { "label": "持續時間（秒）", "placeholder": "60, 60s, 1200t, 1d" } }
     },
     "difficulty": {
-      "label": "變更難度",
-      "description": "變更遊戲難度",
+      "done": "難度 · {{level}}",
+      "label": "難度",
+      "description": "查詢難度。選取等級後會變更難度。",
       "inputs": { "level": { "label": "難度" } }
     },
     "gamemode": {
+      "done": "變更遊戲模式 · 伺服器已確認",
       "label": "變更遊戲模式",
       "description": "變更玩家的遊戲模式",
       "inputs": { "mode": { "label": "遊戲模式" }, "player": { "label": "玩家名稱" } }
     },
     "time": {
+      "done": "設定時間 · 伺服器已確認",
       "label": "設定時間",
       "description": "變更一天中的時間",
       "inputs": { "value": { "label": "時間" } }
     },
     "gamerule": {
+      "done": "遊戲規則 · {{rule}} = {{value}}",
       "label": "遊戲規則",
       "description": "變更遊戲規則；值為空時在伺服器主控台顯示目前的值",
       "inputs": {
@@ -134,56 +147,481 @@
       }
     },
     "tp": {
+      "done": "傳送 · 伺服器已確認",
       "label": "傳送",
       "description": "傳送玩家",
       "inputs": { "player": { "label": "玩家" }, "target": { "label": "目的地" } }
     },
     "kick": {
+      "done": "踢出玩家 · 伺服器已確認",
       "label": "踢出玩家",
       "description": "將玩家踢出伺服器",
       "inputs": { "player": { "label": "玩家名稱" }, "reason": { "label": "原因" } }
     },
     "ban": {
+      "done": "封鎖玩家 · 伺服器已確認",
       "label": "封鎖玩家",
       "description": "將玩家從伺服器封鎖",
       "inputs": { "player": { "label": "玩家名稱" }, "reason": { "label": "原因" } }
     },
     "pardon": {
+      "done": "解除封鎖 · 伺服器已確認",
       "label": "解除封鎖",
       "description": "解除玩家的封鎖",
       "inputs": { "player": { "label": "玩家名稱" } }
     },
     "op": {
+      "done": "給予OP權限 · 伺服器已確認",
       "label": "給予OP權限",
       "description": "授予管理員權限",
       "inputs": { "player": { "label": "玩家名稱" } }
     },
     "deop": {
+      "done": "移除OP權限 · 伺服器已確認",
       "label": "移除OP權限",
       "description": "移除管理員權限",
       "inputs": { "player": { "label": "玩家名稱" } }
     },
     "whitelist": {
+      "done": "白名單 · 伺服器已確認",
       "label": "白名單",
       "description": "管理伺服器白名單",
       "inputs": { "action": { "label": "操作" } }
     },
     "whitelist-add": {
+      "done": "加入白名單 · 伺服器已確認",
       "label": "加入白名單",
       "description": "將玩家加入白名單",
       "inputs": { "player": { "label": "玩家名稱" } }
     },
     "whitelist-remove": {
+      "done": "從白名單移除 · 伺服器已確認",
       "label": "從白名單移除",
       "description": "將玩家從白名單移除",
       "inputs": { "player": { "label": "玩家名稱" } }
     },
     "seed": { "label": "顯示種子", "description": "顯示世界種子", "done": "世界種子：{{seed}}" },
-    "stop": { "label": "停止", "description": "正常停止伺服器" }
+    "stop": { "done": "停止 · 伺服器已確認", "label": "停止", "description": "正常停止伺服器" },
+    "advancement": {
+      "done": "進度 · 伺服器已確認",
+      "label": "進度",
+      "description": "/advancement <操作> <目標> <範圍> [進度]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目標" }, "scope": { "label": "範圍" }, "advancement": { "label": "進度" } }
+    },
+    "attribute": {
+      "done": "實體屬性 · 伺服器已確認",
+      "label": "實體屬性",
+      "description": "/attribute <目標> <屬性> <操作> [額外參數]",
+      "inputs": { "target": { "label": "目標" }, "attribute": { "label": "屬性" }, "action": { "label": "操作" }, "parameters": { "label": "額外參數" } }
+    },
+    "ban-ip": {
+      "done": "封鎖 IP · 伺服器已確認",
+      "label": "封鎖 IP",
+      "description": "/ban-ip <目標> [原因]",
+      "inputs": { "target": { "label": "目標" }, "reason": { "label": "原因" } }
+    },
+    "banlist": {
+      "done": "封鎖清單 · 伺服器已確認",
+      "label": "封鎖清單",
+      "description": "/banlist [範圍]",
+      "inputs": { "scope": { "label": "範圍" } }
+    },
+    "bossbar": {
+      "done": "頭目血條 · 伺服器已確認",
+      "label": "頭目血條",
+      "description": "/bossbar <操作> [ID] [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "id": { "label": "ID" }, "parameters": { "label": "額外參數" } }
+    },
+    "clear": {
+      "done": "清空物品欄 · 伺服器已確認",
+      "label": "清空物品欄",
+      "description": "/clear <目標> [物品] [數量]",
+      "inputs": { "targets": { "label": "目標" }, "item": { "label": "物品" }, "count": { "label": "數量" } }
+    },
+    "clone": {
+      "done": "複製方塊 · 伺服器已確認",
+      "label": "複製方塊",
+      "description": "/clone <X1 座標> <Y1 座標> <Z1 座標> <X2 座標> <Y2 座標> <Z2 座標> <X 座標> <Y 座標> <Z 座標> [選項]",
+      "inputs": { "x1": { "label": "X1 座標" }, "y1": { "label": "Y1 座標" }, "z1": { "label": "Z1 座標" }, "x2": { "label": "X2 座標" }, "y2": { "label": "Y2 座標" }, "z2": { "label": "Z2 座標" }, "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "options": { "label": "選項" } }
+    },
+    "compute": {
+      "done": "計算數值 · {{result}}",
+      "label": "計算數值",
+      "description": "/compute <執行條件> <數值提供器>",
+      "inputs": { "context": { "label": "執行條件" }, "provider": { "label": "數值提供器" } }
+    },
+    "damage": {
+      "done": "造成傷害 · 伺服器已確認",
+      "label": "造成傷害",
+      "description": "/damage <目標> <數量> [傷害類型] [類型]",
+      "inputs": { "target": { "label": "目標" }, "amount": { "label": "數量" }, "damage_type": { "label": "傷害類型" }, "source": { "label": "類型" } }
+    },
+    "data": {
+      "done": "NBT 資料 · 伺服器已確認",
+      "label": "NBT 資料",
+      "description": "/data <操作> <類型> <目標> [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "source": { "label": "類型" }, "target": { "label": "目標" }, "parameters": { "label": "額外參數" } }
+    },
+    "datapack": {
+      "done": "資料包 · 伺服器已確認",
+      "label": "資料包",
+      "description": "/datapack <操作> [資料包] [選項]",
+      "inputs": { "action": { "label": "操作" }, "pack": { "label": "資料包" }, "options": { "label": "選項" } }
+    },
+    "debug": {
+      "done": "偵錯記錄 · 伺服器已確認",
+      "label": "偵錯記錄",
+      "description": "/debug <操作> [函數]",
+      "inputs": { "action": { "label": "操作" }, "function": { "label": "函數" } }
+    },
+    "defaultgamemode": {
+      "done": "預設遊戲模式 · 伺服器已確認",
+      "label": "預設遊戲模式",
+      "description": "/defaultgamemode <模式>",
+      "inputs": { "mode": { "label": "模式" } }
+    },
+    "dialog": {
+      "done": "對話方塊 · 伺服器已確認",
+      "label": "對話方塊",
+      "description": "/dialog <操作> <目標> [對話方塊]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目標" }, "dialog": { "label": "對話方塊" } }
+    },
+    "effect": {
+      "done": "狀態效果 · 伺服器已確認",
+      "label": "狀態效果",
+      "description": "/effect <操作> <目標> [效果] [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目標" }, "effect": { "label": "效果" }, "parameters": { "label": "額外參數" } }
+    },
+    "enchant": {
+      "done": "物品附魔 · 伺服器已確認",
+      "label": "物品附魔",
+      "description": "/enchant <目標> <附魔> [等級]",
+      "inputs": { "targets": { "label": "目標" }, "enchantment": { "label": "附魔" }, "level": { "label": "等級" } }
+    },
+    "execute": {
+      "done": "執行指令 · 伺服器已確認",
+      "label": "執行指令",
+      "description": "/execute <執行條件> <運算式>",
+      "inputs": { "context": { "label": "執行條件" }, "expression": { "label": "運算式" } }
+    },
+    "experience": {
+      "done": "經驗值 · 伺服器已確認",
+      "label": "經驗值",
+      "description": "/experience <操作> <目標> <值> [單位]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目標" }, "value": { "label": "值" }, "unit": { "label": "單位" } }
+    },
+    "fetchprofile": {
+      "done": "取得個人檔案 · 伺服器已確認",
+      "label": "取得個人檔案",
+      "description": "/fetchprofile <類型> <目標>",
+      "inputs": { "source": { "label": "類型" }, "target": { "label": "目標" } }
+    },
+    "fill": {
+      "done": "填充方塊 · 伺服器已確認",
+      "label": "填充方塊",
+      "description": "/fill <X1 座標> <Y1 座標> <Z1 座標> <X2 座標> <Y2 座標> <Z2 座標> <方塊> [模式] [篩選條件]",
+      "inputs": { "x1": { "label": "X1 座標" }, "y1": { "label": "Y1 座標" }, "z1": { "label": "Z1 座標" }, "x2": { "label": "X2 座標" }, "y2": { "label": "Y2 座標" }, "z2": { "label": "Z2 座標" }, "block": { "label": "方塊" }, "mode": { "label": "模式" }, "filter": { "label": "篩選條件" } }
+    },
+    "fillbiome": {
+      "done": "變更生態域 · 伺服器已確認",
+      "label": "變更生態域",
+      "description": "/fillbiome <X1 座標> <Y1 座標> <Z1 座標> <X2 座標> <Y2 座標> <Z2 座標> <生態域> [篩選條件]",
+      "inputs": { "x1": { "label": "X1 座標" }, "y1": { "label": "Y1 座標" }, "z1": { "label": "Z1 座標" }, "x2": { "label": "X2 座標" }, "y2": { "label": "Y2 座標" }, "z2": { "label": "Z2 座標" }, "biome": { "label": "生態域" }, "filter": { "label": "篩選條件" } }
+    },
+    "forceload": {
+      "done": "強制載入區塊 · 伺服器已確認",
+      "label": "強制載入區塊",
+      "description": "/forceload <操作> [區域]",
+      "inputs": { "action": { "label": "操作" }, "region": { "label": "區域" } }
+    },
+    "function": {
+      "done": "執行函數 · 伺服器已確認",
+      "label": "執行函數",
+      "description": "/function <函數> [額外參數]",
+      "inputs": { "function": { "label": "函數" }, "parameters": { "label": "額外參數" } }
+    },
+    "help": {
+      "done": "指令說明 · 伺服器已確認",
+      "label": "指令說明",
+      "description": "/help [指令]",
+      "inputs": { "command": { "label": "指令" } }
+    },
+    "item": {
+      "done": "物品欄欄位 · 伺服器已確認",
+      "label": "物品欄欄位",
+      "description": "/item <操作> <類型> <目標> <欄位和物品>",
+      "inputs": { "action": { "label": "操作" }, "source": { "label": "類型" }, "target": { "label": "目標" }, "slots": { "label": "欄位和物品" } }
+    },
+    "jfr": {
+      "done": "JVM 記錄 · 伺服器已確認",
+      "label": "JVM 記錄",
+      "description": "/jfr <操作>",
+      "inputs": { "action": { "label": "操作" } }
+    },
+    "vanilla-kill": {
+      "done": "殺死實體 · 伺服器已確認",
+      "label": "殺死實體",
+      "description": "/kill <目標>",
+      "inputs": { "targets": { "label": "目標" } }
+    },
+    "locate": {
+      "done": "定位目標 · {{position}}",
+      "label": "定位目標",
+      "description": "/locate <類型> <ID>",
+      "inputs": { "source": { "label": "類型" }, "id": { "label": "ID" } }
+    },
+    "loot": {
+      "done": "生成戰利品 · 伺服器已確認",
+      "label": "生成戰利品",
+      "description": "/loot <目的地> <目標> <類型>",
+      "inputs": { "destination": { "label": "目的地" }, "target": { "label": "目標" }, "source": { "label": "類型" } }
+    },
+    "vanilla-me": {
+      "done": "動作訊息 · 伺服器已確認",
+      "label": "動作訊息",
+      "description": "/me <訊息>",
+      "inputs": { "message": { "label": "訊息" } }
+    },
+    "vanilla-msg": {
+      "done": "私人訊息 · 伺服器已確認",
+      "label": "私人訊息",
+      "description": "/msg <目標> <訊息>",
+      "inputs": { "targets": { "label": "目標" }, "message": { "label": "訊息" } }
+    },
+    "pardon-ip": {
+      "done": "解除 IP 封鎖 · 伺服器已確認",
+      "label": "解除 IP 封鎖",
+      "description": "/pardon-ip <IP 位址>",
+      "inputs": { "address": { "label": "IP 位址" } }
+    },
+    "particle": {
+      "done": "粒子 · 伺服器已確認",
+      "label": "粒子",
+      "description": "/particle <粒子> [額外參數]",
+      "inputs": { "particle": { "label": "粒子" }, "parameters": { "label": "額外參數" } }
+    },
+    "perf": {
+      "done": "效能分析 · 伺服器已確認",
+      "label": "效能分析",
+      "description": "/perf <操作>",
+      "inputs": { "action": { "label": "操作" } }
+    },
+    "place": {
+      "done": "放置結構 · 伺服器已確認",
+      "label": "放置結構",
+      "description": "/place <類型> <ID> [額外參數]",
+      "inputs": { "source": { "label": "類型" }, "id": { "label": "ID" }, "parameters": { "label": "額外參數" } }
+    },
+    "playsound": {
+      "done": "播放音效 · 伺服器已確認",
+      "label": "播放音效",
+      "description": "/playsound <音效> <類型> <目標> [額外參數]",
+      "inputs": { "sound": { "label": "音效" }, "source": { "label": "類型" }, "targets": { "label": "目標" }, "parameters": { "label": "額外參數" } }
+    },
+    "posteffect": {
+      "done": "後製效果 · 伺服器已確認",
+      "label": "後製效果",
+      "description": "/posteffect <操作> <目標> [效果]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目標" }, "effect": { "label": "效果" } }
+    },
+    "random": {
+      "done": "隨機數 · 伺服器已確認",
+      "label": "隨機數",
+      "description": "/random <操作> <範圍或序列> [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "range": { "label": "範圍或序列" }, "parameters": { "label": "額外參數" } }
+    },
+    "vanilla-recipe": {
+      "done": "合成配方 · 伺服器已確認",
+      "label": "合成配方",
+      "description": "/recipe <操作> <目標> <配方>",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目標" }, "recipe": { "label": "配方" } }
+    },
+    "reload": { "label": "重新載入資料包", "description": "/reload" },
+    "return": {
+      "label": "函數回傳",
+      "description": "/return <值> [指令]",
+      "inputs": { "value": { "label": "值" }, "command": { "label": "指令" } }
+    },
+    "ride": {
+      "done": "騎乘與下馬 · 伺服器已確認",
+      "label": "騎乘與下馬",
+      "description": "/ride <目標> <操作> [坐騎]",
+      "inputs": { "target": { "label": "目標" }, "action": { "label": "操作" }, "vehicle": { "label": "坐騎" } }
+    },
+    "rotate": {
+      "done": "旋轉實體 · 伺服器已確認",
+      "label": "旋轉實體",
+      "description": "/rotate <目標> <旋轉>",
+      "inputs": { "target": { "label": "目標" }, "rotation": { "label": "旋轉" } }
+    },
+    "schedule": {
+      "done": "排程執行函數 · 伺服器已確認",
+      "label": "排程執行函數",
+      "description": "/schedule <操作> <函數> [持續時間] [模式]",
+      "inputs": { "action": { "label": "操作" }, "function": { "label": "函數" }, "duration": { "label": "持續時間" }, "mode": { "label": "模式" } }
+    },
+    "scoreboard": {
+      "done": "計分板 · 伺服器已確認",
+      "label": "計分板",
+      "description": "/scoreboard <類型> <操作> [額外參數]",
+      "inputs": { "source": { "label": "類型" }, "action": { "label": "操作" }, "parameters": { "label": "額外參數" } }
+    },
+    "setblock": {
+      "done": "放置方塊 · 伺服器已確認",
+      "label": "放置方塊",
+      "description": "/setblock <X 座標> <Y 座標> <Z 座標> <方塊> [模式]",
+      "inputs": { "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "block": { "label": "方塊" }, "mode": { "label": "模式" } }
+    },
+    "setidletimeout": {
+      "done": "閒置逾時 · 伺服器已確認",
+      "label": "閒置逾時",
+      "description": "/setidletimeout <分鐘>",
+      "inputs": { "minutes": { "label": "分鐘" } }
+    },
+    "setworldspawn": {
+      "done": "世界出生點 · 伺服器已確認",
+      "label": "世界出生點",
+      "description": "/setworldspawn <X 座標> <Y 座標> <Z 座標> [旋轉]",
+      "inputs": { "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "rotation": { "label": "旋轉" } }
+    },
+    "spawnpoint": {
+      "done": "玩家重生點 · 伺服器已確認",
+      "label": "玩家重生點",
+      "description": "/spawnpoint <目標> [位置]",
+      "inputs": { "targets": { "label": "目標" }, "position": { "label": "位置" } }
+    },
+    "spectate": {
+      "done": "旁觀 · 伺服器已確認",
+      "label": "旁觀",
+      "description": "/spectate <目標> <玩家>",
+      "inputs": { "target": { "label": "目標" }, "player": { "label": "玩家" } }
+    },
+    "spreadplayers": {
+      "done": "分散玩家 · 伺服器已確認",
+      "label": "分散玩家",
+      "description": "/spreadplayers <X 座標> <Z 座標> <距離> <半徑> <保留隊伍> <目標>",
+      "inputs": { "x": { "label": "X 座標" }, "z": { "label": "Z 座標" }, "distance": { "label": "距離" }, "radius": { "label": "半徑" }, "teams": { "label": "保留隊伍" }, "targets": { "label": "目標" } }
+    },
+    "stopsound": {
+      "done": "停止音效 · 伺服器已確認",
+      "label": "停止音效",
+      "description": "/stopsound <目標> [類型] [音效]",
+      "inputs": { "targets": { "label": "目標" }, "source": { "label": "類型" }, "sound": { "label": "音效" } }
+    },
+    "stopwatch": {
+      "done": "碼錶 · 伺服器已確認",
+      "label": "碼錶",
+      "description": "/stopwatch <操作> <ID> [比例]",
+      "inputs": { "action": { "label": "操作" }, "id": { "label": "ID" }, "scale": { "label": "比例" } }
+    },
+    "summon": {
+      "done": "召喚實體 · 伺服器已確認",
+      "label": "召喚實體",
+      "description": "/summon <實體> [位置]",
+      "inputs": { "entity": { "label": "實體" }, "position": { "label": "位置" } }
+    },
+    "swing": {
+      "done": "揮動手臂 · 伺服器已確認",
+      "label": "揮動手臂",
+      "description": "/swing <目標> [手] [動畫] [持續時間]",
+      "inputs": { "targets": { "label": "目標" }, "hand": { "label": "手" }, "animation": { "label": "動畫" }, "duration": { "label": "持續時間" } }
+    },
+    "tag": {
+      "done": "實體標籤 · 伺服器已確認",
+      "label": "實體標籤",
+      "description": "/tag <目標> <操作> [標籤]",
+      "inputs": { "targets": { "label": "目標" }, "action": { "label": "操作" }, "tag": { "label": "標籤" } }
+    },
+    "team": {
+      "done": "隊伍 · 伺服器已確認",
+      "label": "隊伍",
+      "description": "/team <操作> [隊伍] [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "team": { "label": "隊伍" }, "parameters": { "label": "額外參數" } }
+    },
+    "teammsg": {
+      "label": "隊伍訊息",
+      "description": "/execute as <玩家> run teammsg <訊息>",
+      "inputs": { "player": { "label": "玩家" }, "message": { "label": "訊息" } }
+    },
+    "tellraw": {
+      "label": "格式化訊息",
+      "description": "/tellraw <目標> <訊息>",
+      "inputs": { "targets": { "label": "目標" }, "message": { "label": "訊息" } }
+    },
+    "test": {
+      "done": "遊戲測試 · 伺服器已確認",
+      "label": "遊戲測試",
+      "description": "/test <操作> [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "parameters": { "label": "額外參數" } }
+    },
+    "tick": {
+      "done": "遊戲刻控制 · 伺服器已確認",
+      "label": "遊戲刻控制",
+      "description": "/tick <操作> [值]",
+      "inputs": { "action": { "label": "操作" }, "value": { "label": "值" } }
+    },
+    "time-add": {
+      "done": "增加時間 · 伺服器已確認",
+      "label": "增加時間",
+      "description": "/time add <值>",
+      "inputs": { "value": { "label": "值" } }
+    },
+    "time-query": {
+      "done": "查詢時間 · {{count}}",
+      "label": "查詢時間",
+      "description": "/time query <值>",
+      "inputs": { "value": { "label": "值" } }
+    },
+    "time-pause": { "done": "暫停時鐘 · 伺服器已確認", "label": "暫停時鐘", "description": "/time pause" },
+    "time-resume": { "done": "恢復時鐘 · 伺服器已確認", "label": "恢復時鐘", "description": "/time resume" },
+    "time-rate": {
+      "done": "時鐘速率 · 伺服器已確認",
+      "label": "時鐘速率",
+      "description": "/time rate <速率>",
+      "inputs": { "rate": { "label": "速率" } }
+    },
+    "time-of": {
+      "done": "選擇時鐘 · 伺服器已確認",
+      "label": "選擇時鐘",
+      "description": "/time of <時鐘> <操作> [值]",
+      "inputs": { "clock": { "label": "時鐘" }, "action": { "label": "操作" }, "value": { "label": "值" } }
+    },
+    "title": {
+      "done": "畫面標題 · 伺服器已確認",
+      "label": "畫面標題",
+      "description": "/title <目標> <操作> [訊息]",
+      "inputs": { "targets": { "label": "目標" }, "action": { "label": "操作" }, "message": { "label": "訊息" } }
+    },
+    "transfer": {
+      "done": "轉移玩家 · 伺服器已確認",
+      "label": "轉移玩家",
+      "description": "/transfer <主機> <連接埠> <玩家>",
+      "inputs": { "host": { "label": "主機" }, "port": { "label": "連接埠" }, "players": { "label": "玩家" } }
+    },
+    "trigger": {
+      "done": "觸發目標 · 伺服器已確認",
+      "label": "觸發目標",
+      "description": "/execute as <玩家> run trigger <目標> [模式] [值]",
+      "inputs": { "player": { "label": "玩家" }, "objective": { "label": "目標" }, "mode": { "label": "模式" }, "value": { "label": "值" } }
+    },
+    "version": { "done": "伺服器版本 · 伺服器已確認", "label": "伺服器版本", "description": "/version" },
+    "waypoint": {
+      "done": "路徑點 · 伺服器已確認",
+      "label": "路徑點",
+      "description": "/waypoint <操作> [目標] [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "target": { "label": "目標" }, "parameters": { "label": "額外參數" } }
+    },
+    "worldborder": {
+      "done": "世界邊界 · 伺服器已確認",
+      "label": "世界邊界",
+      "description": "/worldborder <操作> [額外參數]",
+      "inputs": { "action": { "label": "操作" }, "parameters": { "label": "額外參數" } }
+    }
   },
   "errors": {
     "list_read_failed": "讀取 {{file}} 失敗：{{error}}",
     "version_manifest_failed": "無法從 Mojang 取得版本資訊：{{error}}",
+    "invalid_weather_duration": "天氣持續時間須介於 1 遊戲刻和 1,000,000 秒之間。1.19.4 之前僅支援整數秒。",
     "command_send_failed": "指令傳送失敗：{{error}}",
     "backup_paths_failed": "讀取要備份的外掛資料夾失敗：{{error}}",
     "server_not_running": "伺服器未執行。請先啟動伺服器。",

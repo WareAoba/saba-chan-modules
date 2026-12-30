@@ -22,8 +22,8 @@ MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 from i18n import I18n
 
 from daemon_rcon import (PathOutside, config_value, daemon_stdin_command, download, fetch_json,
-                         format_setting, graceful_stop, load_extension, player_capacity, progress, read_key_values,
-                         request_console, safe_extract, safe_join, safe_name, setting_default, setting_file_keys,
+                         format_setting, graceful_stop, load_extension, module_manifest, player_capacity, progress, read_key_values,
+                         request_console, safe_extract, safe_join, safe_name, setting_default, setting_fields, setting_file_keys,
                          settings_from_file, update_key_values, chat_reply, delete_paths, stop_command)
 
 i18n = I18n(MODULE_DIR)
@@ -32,24 +32,8 @@ i18n = I18n(MODULE_DIR)
 CONFIG_FILE = "serverconfig.txt"
 SERVER_NAMES_URL = "https://terraria.org/api/get/dedicated-servers-names"
 DOWNLOAD_URL = "https://terraria.org/api/download/pc-dedicated-server/{name}"
-# 서버 파일의 `playing` 답 마지막 줄(CLI.NoPlayers·OnePlayerConnected·PlayersConnected, 1.4.5.8 TerrariaServer.exe 12개 언어).
-# 0명·1명 문구는 숫자를 그대로 적는다
-_PLAYING_COUNT = [
-    ("No players connected.", "1 player connected.", "{0} players connected."),
-    ("Keine Spieler verbunden.", "1 Spieler verbunden.", "{0} Spieler verbunden."),
-    ("Nessun giocatore connesso.", "1 giocatore connesso.", "{0} giocatori connessi."),
-    ("Aucun joueur connecté.", "1 joueur connecté.", "{0} joueurs connectés."),
-    ("No hay jugadores conectados.", "1 jugador conectado.", "{0} jugadores conectados."),
-    ("Нет подключенных игроков.", "Подключён 1 игрок.", "Подключено игроков: {0}."),
-    ("无玩家连接。", "1个玩家已连接。", "{0}个玩家已连接。"),
-    ("Nenhum jogador conectado.", "1 jogador conectado.", "{0} jogadores conectados."),
-    ("Nie przyłączyli się żadni gracze.", "Przyłączył się 1 gracz.", "Przyłączyła się następująca liczba graczy: {0}."),
-    ("接続中のプレイヤーはいません。", "1人のプレイヤーが接続中です。", "{0}人のプレイヤーが接続中です。"),
-    ("접속 중인 플레이어가 없음.", "플레이어 1명 접속 중.", "플레이어 {0}명 접속 중."),
-    ("沒有玩家連線。", "已與 1 名玩家連線。", "已與 {0} 名玩家連線。"),
-]
-# 플레이어마다 한 줄 "<이름> (<주소>)"
-_PLAYING_LINE_RE = re.compile(r"^(.+) \(([^()]+)\)$")
+# 플레이어마다 한 줄 "<이름> (<주소>)". 채팅과 /me 동작은 명단에서 제외한다.
+_PLAYING_LINE_RE = re.compile(r"^([^<*].{0,19}) \([^()]+\)$")
 # 줄 앞 서버 프롬프트(줄바꿈 없이 찍힌 ": ", 의사 콘솔은 ":")
 _PROMPT_RE = re.compile(r"^:(?: |$)")
 
@@ -206,11 +190,8 @@ def validate(config):
 
 def _launch_arg_shapes():
     """실행 인자로만 들어가는 설정(group = "saba-chan")의 인자 모양: [(설정 이름, 토큰)]. module.toml `arg`가 원본이다"""
-    import tomllib
-    with open(os.path.join(MODULE_DIR, "module.toml"), "rb") as f:
-        fields = tomllib.loads(f.read().decode("utf-8-sig")).get("settings", {}).get("fields", [])
     shapes = []
-    for field in fields:
+    for field in setting_fields(MODULE_DIR):
         arg = field.get("arg")
         if field.get("group") == "saba-chan" and arg:
             shapes.append((field["name"], arg.split() if isinstance(arg, str) else list(arg)))
@@ -349,18 +330,6 @@ def config_files(config):
     return {"success": True, "files": [os.path.abspath(_config_path(config))]}
 
 
-def _playing_count(line):
-    for none, one, many in _PLAYING_COUNT:
-        if line == none:
-            return 0
-        if line == one:
-            return 1
-        head, tail = many.split("{0}")
-        if line.startswith(head) and line.endswith(tail) and line[len(head):len(line) - len(tail)].isdigit():
-            return int(line[len(head):len(line) - len(tail)])
-    return None
-
-
 def player_count(config):
     """접속자 (module.toml [status] players). 게임에 조회 API가 없어 목록은 콘솔 `playing`으로 읽는다.
     1분 갱신(players_detail 없음)에는 콘솔에 찍히지 않게 묻지 않는다. 그때 수는 데몬이 접속·퇴장 줄로 센다(0.1.11)"""
@@ -376,23 +345,28 @@ def player_count(config):
         return {"success": False, "message": i18n.t("errors.players_unavailable"),
                 "error_code": getattr(e, "error_code", None)}
     response = ((reply or {}).get("data") or {}).get("response") or ""
-    names = []
+    fields = module_manifest(MODULE_DIR)["commands"]["fields"]
+    summary = re.compile(next(f["reply_pattern"] for f in fields if f["name"] == "playing"))
+    lines = []
     for raw in response.splitlines():
         line = _PROMPT_RE.sub("", raw.strip()).strip()
-        if line == "playing":
-            # 명령 메아리 앞의 줄은 이 답이 아니다
-            names = []
-            continue
-        count = _playing_count(line)
-        if count is not None:
-            result = {**player_capacity(config), "online": count}
-            if len(names) == count:
-                result["players"] = [{"name": n} for n in names]
-            return result
-        match = _PLAYING_LINE_RE.match(line)
-        if match:
-            names.append(match.group(1))
-    return {"success": False, "message": i18n.t("errors.players_unavailable")}
+        if line in ("playing", "laying"):
+            # Linux 의사 콘솔은 입력 반향의 첫 글자를 생략하기도 한다.
+            lines.clear()
+        else:
+            lines.append(line)
+    totals = [i for i, line in enumerate(lines) if summary.fullmatch(line)]
+    if len(totals) != 1:
+        return {"success": False, "message": i18n.t("errors.players_unavailable")}
+    end = totals[0]
+    # 12개 언어 모두 0명일 때만 숫자를 쓰지 않는다.
+    number = re.search(r"[0-9]+", lines[end])
+    count = int(number[0]) if number else 0
+    result = {**player_capacity(config), "online": count}
+    names = [{"name": m[1]} for line in lines[:end] if (m := _PLAYING_LINE_RE.fullmatch(line))]
+    if len(names) == count:
+        result["players"] = names
+    return result
 
 
 def backup_paths(config):

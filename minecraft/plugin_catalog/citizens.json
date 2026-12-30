@@ -236,7 +236,7 @@
       "name": "npc-shopitem-reset_purchases",
       "label": "Reset shop purchases",
       "description": "Resets purchase records for a shop item, or for all items with all.",
-      "risk": "safe",
+      "risk": "danger",
       "console_template": "npc shopitem {shop} reset_purchases {item}",
       "inputs": [
         {

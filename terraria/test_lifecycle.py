@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from conformance.patterns import command_patterns
 from daemon_rcon import setting_file_keys
 
 try:
@@ -39,7 +40,7 @@ def lc():
 @pytest.fixture
 def toml():
     with open(MODULE_DIR / "module.toml", "rb") as f:
-        return tomllib.load(f)
+        return command_patterns(tomllib.load(f))
 
 
 def _server(tmp_path, lc, exe=True):
@@ -93,14 +94,142 @@ def test_command_risks_follow_user_rule(toml):
     위험 = 특정 유저에게 큰 영향을 주는 게임 안 명령·설정/로그 파일을 직접 바꾸는 명령.
     게임에 직접 끄라고 보내는 명령은 사바쨩 [정지]와 같은 일이라 위험으로 두고 디스코드 목록에서 뺀다"""
     fields = {c["name"]: c for c in toml["commands"]["fields"]}
-    expected = {"safe": ("help", "playing", "clear", "save", "say", "version", "time", "port", "maxplayers",
-                         "motd", "seed", "password", "dawn", "noon", "dusk", "midnight"),
-                "caution": ("settle",),
-                "danger": ("kick", "ban", "exit-nosave")}
+    expected = {"safe": ("help", "clear", "save", "say", "version", "time", "port", "maxplayers",
+                         "seed", "dawn", "noon", "dusk", "midnight"),
+                "caution": ("settle", "motd", "fps", "playing"),
+                "danger": ("kick", "ban", "password", "exit-nosave")}
     for risk, names in expected.items():
         for name in names:
             assert fields[name]["risk"] == risk, name
-    assert fields["exit-nosave"]["remote"] is False
+    for name in ("exit-nosave", "fps", "password", "playing"):
+        assert fields[name]["remote"] is False
+
+
+def test_terraria_server_commands_cover_both_read_and_write_forms(toml):
+    commands = {item["name"]: item for item in toml["commands"]["fields"]}
+    assert toml["config"]["stop_command"] == "exit" and "exit" not in commands
+    assert commands["fps"]["console_template"] == "fps"
+    for name, kind in (("motd", "text"), ("password", "password")):
+        field, = commands[name]["inputs"]
+        assert not field.get("required") and field["type"] == kind
+        assert field["syntax"] == "rest"
+        template = commands[name]["console_template"]
+        assert template.format(**{field["name"]: ""}).strip() == name
+        assert template.format(**{field["name"]: "two words"}) == f"{name} two words"
+    assert commands["password"]["sensitive"] is True
+
+
+def test_password_is_redacted_in_input_echo_and_localized_server_output(toml):
+    aliases = toml["aliases"]["commands"]["password"]["aliases"]
+    assert {"passwort", "mot de passe", "пароль", "암호", "密碼"} <= set(aliases)
+    patterns = [re.compile(s) for s in toml["commands"]["redact_patterns"]]
+    for prefix in ("password ", ": PASSWORD ", "  암호 ", "mot de passe ", "Пароль: ",
+                   "assword ", ": asswort ", "호 ", "ot de passe ", "ароль ", "碼 ",
+                   "Mot de passe : ", "Contraseña: ", "密码：", "Senha: ", "Hasło: ", "パスワード：", "密碼："):
+        line = prefix + "value with spaces"
+        assert any(m and m["secret"] == "value with spaces" for m in (p.search(line) for p in patterns)), prefix
+
+
+def test_password_accepts_only_a_redacted_server_reply_and_never_an_echo(toml):
+    field = next(f for f in toml["commands"]["fields"] if f["name"] == "password")
+    reply = re.compile(field["reply_pattern"])
+    for line in ("Password: ***", "密码：***", ": 암호: ***", "Mot de passe : ***", "설정된 암호 ***"):
+        assert reply.search(line), line
+    for line in ("password ***", ": assword ***", ": password", "Password: visible",
+                 "password\t***", "<Player> Password: ***", "<Server> Password: ***"):
+        assert not reply.search(line), line
+
+
+def test_console_rejection_and_no_change_match_the_server_line_only(toml):
+    commands = toml["commands"]
+    failures = [re.compile(p) for p in commands["failure_patterns"]]
+    unchanged = [re.compile(p) for p in commands["unchanged_patterns"]]
+    for line in ("Invalid command.", "잘못된 명령어.", "Usage: kick <player>", "활용: <player> 차단",
+                 "Usage : dire <words>", "無効なコマンドです。", "用法：ban <玩家>",
+                 "This world was generated in an older version that did not support seeds."):
+        assert any(m and m["reason"] == line for m in (p.search("death\r\n: " + line + "\r\n: ") for p in failures)), line
+        assert not any(p.search(": <Server> " + line) for p in failures), line
+    for line in ("Water is already settling", "물이 이미 정착 중임"):
+        assert any(p.search("settle\n" + line + "\n:") for p in unchanged)
+        assert not any(p.search("<Bob> " + line) for p in unchanged)
+
+
+@pytest.mark.parametrize("command,line", [
+    ("version", "Terraria Server v1.4.6.2"), ("time", "Time: 8:15 AM"),
+    ("port", "포트: 3018"), ("maxplayers", "Player limit: 1"),
+    ("seed", "World Seed: 1.1.2.0.command-check-2026"), ("motd", "MOTD: welcome test"),
+    ("playing", "No players connected."), ("playing", "플레이어 2명 접속 중."),
+    ("settle", "Forcing water to settle."), ("help", "Available commands:"),
+])
+def test_query_matches_only_the_requested_server_value(toml, command, line):
+    field = next(f for f in toml["commands"]["fields"] if f["name"] == command)
+    reply = re.compile(field["reply_pattern"])
+    assert reply.search(f"{command}\r\n: {line}\r\n: ")
+    assert not reply.search(f": <Bob> {line}")
+    assert not reply.search(f"{command}\n: ")
+
+
+def test_console_acknowledgements_distinguish_kick_ban_and_reconnection(toml):
+    fields = {f["name"]: f for f in toml["commands"]["fields"]}
+    for name, line in (
+        ("say", "<Server> hello there"), ("say", "<サーバー> hello"),
+        ("kick", "127.0.0.1:37210 was booted: Kicked from server."),
+        ("ban", "127.0.0.1:40560 was booted: Banned from server."),
+        ("kick", "127.0.0.1:37210 부팅: 서버에서 추방당했습니다."),
+        ("ban", "127.0.0.1:40560 부팅: 서버에서 차단됨."),
+        ("kick", "Gracz [::1]:37210 zostaje wyrzucony: Wyrzucono cię z serwera."),
+    ):
+        match = re.compile(fields[name]["reply_pattern"])
+        assert match.search(": " + line)
+        assert not match.search("<Visitor> " + line)
+        assert not match.search("127.0.0.1:60482 was booted: You are banned from this server.")
+        if name != "say":
+            public = ": " + line
+            for rule in toml["commands"]["redact_patterns"]:
+                if found := re.search(rule, public):
+                    public = public[:found.start("secret")] + "***" + public[found.end("secret"):]
+            assert "***" in public and "127.0.0.1" not in public and "[::1]" not in public
+            assert match.search(public)
+            assert not match.search("<Server> " + line)
+            other = "ban" if name == "kick" else "kick"
+            assert not re.search(fields[other]["reply_pattern"], line)
+
+
+def test_help_includes_command_rows_but_stops_before_chat_and_connections(toml):
+    field = next(f for f in toml["commands"]["fields"] if f["name"] == "help")
+    pattern = re.compile(field["reply_pattern"])
+    for header, rows in [
+        ("Available commands:", ["help\t\tDisplays a list of commands.", "kick <player>\tKicks a player from the server.",
+                                 "password\t***", "password ***", "seed\t\tDisplays the world seed."]),
+        ("Comandi disponibili:", ["di' <words>\tInvia un messaggio.", "mdg\tMostra messaggio del giorno."]),
+        ("가능한 명령어:", ["도움말\t명령어 목록 표시.", "나가기-저장안함저장하지 않고 서버 종료.",
+                      "<player> 강제 퇴장서버에서 플레이어 강제 퇴장.", "씨앗\t세계 시드 표시함."]),
+    ]:
+        for after in ("<Bob> /time\tquery", "Bob (127.0.0.1:1234)", "1 player connected."):
+            block = "\r\n".join([header, "", *rows])
+            reply = pattern.search(block + "\r\n" + after)
+            assert reply.group().splitlines() == block.splitlines()
+            assert reply.group("summary") == header
+
+
+def test_playing_identifies_zero_explicitly_instead_of_assuming_it(toml):
+    field = next(f for f in toml["commands"]["fields"] if f["name"] == "playing")
+    pattern = re.compile(field["reply_pattern"])
+    for text in ("No players connected.", "접속 중인 플레이어가 없음.", "沒有玩家連線。"):
+        assert pattern.search(text).group("empty") == text
+    assert pattern.search("1 player connected.").group("empty") is None
+
+
+def test_playing_returns_the_summary_without_unrelated_chat_or_addresses(toml):
+    field = next(f for f in toml["commands"]["fields"] if f["name"] == "playing")
+    reply = re.compile(field["reply_pattern"])
+    assert reply.search("Bob (127.0.0.1:1)\n1 player connected.\n: <Bob> Hello")[0] == "1 player connected."
+
+
+def test_backup_avoids_unconfirmed_live_save(toml):
+    # 1.4.6.2 실측. 검사가 100%에 닿기 전에도 마지막 줄은 Backing up world file이었다.
+    assert toml["backup"]["offline_only"] is True
+    assert "save_done_pattern" not in toml["backup"]
 
 
 def test_measured_commands_and_settings_are_declared(toml):
@@ -1051,6 +1180,15 @@ def test_player_list_without_matching_names_gives_only_the_count(lc, monkeypatch
     _playing(monkeypatch, lc, "Bob (127.0.0.1:1)\n2 players connected.")
     result = lc.player_count({"instance_id": "inst-1", "players_detail": True})
     assert result == {"success": True, "online": 2}
+
+
+def test_reconnect_uses_only_the_current_playing_reply_and_ignores_chat(lc, monkeypatch):
+    # Linux 의사 콘솔에서 입력의 첫 글자가 빠지기도 한다.
+    _playing(monkeypatch, lc, "No players connected.\n: laying\n<Bob> text (1)\nAlex (2)\n1 player connected.")
+    result = lc.player_count({"instance_id": "inst-1", "players_detail": True, "players_identity": True})
+    assert result == {"success": True, "online": 1, "players": [{"name": "Alex"}]}
+    _playing(monkeypatch, lc, "No players connected.\n1 player connected.")
+    assert not lc.player_count({"instance_id": "inst-1", "players_detail": True})["success"]
 
 
 def test_player_list_unknown_reply_is_a_failure(lc, monkeypatch):

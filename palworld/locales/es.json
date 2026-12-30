@@ -4,6 +4,7 @@
     "description": "Módulo de gestión de servidor Palworld"
   },
   "settings": {
+    "enable_gamedata_api": { "label": "API de estado del mundo", "description": "Permite consultar el mundo tras reiniciar. La respuesta incluye ubicaciones, identificadores y direcciones IP de los jugadores." },
     "managed_start": { "label": "Inicio gestionado (consola)", "description": "saba-runner toma la consola del servidor para que veas su salida en saba-chan. Si lo desactivas, el servidor se ejecuta como un proceso aparte en su propia ventana, y la consola de saba-chan y el chat del juego leído de ella no funcionan. Los comandos van por REST, así que siguen funcionando." },
     "port": { "label": "Puerto del servidor", "description": "Puerto del servidor de juego" },
     "rest_host": { "label": "Host de REST API", "description": "Host de REST API (por defecto 127.0.0.1)" },
@@ -55,7 +56,8 @@
     "allow_client_mod": { "label": "Permitir mods de cliente", "description": "Permitir que se unan jugadores con mods del lado del cliente activados" },
     "ban_list_url": { "label": "URL de lista de baneos", "description": "URL de la lista de baneos compartida aplicada a este servidor" },
     "show_player_list": { "label": "Mostrar lista de jugadores", "description": "Exponer la lista de jugadores conectados mediante la REST API" },
-    "crossplay_platforms": { "label": "Plataformas de juego cruzado", "description": "Plataformas de juego cruzado permitidas, p. ej. (Steam,Xbox,PS5,Mac)" },
+    "max_production_reservation_num": { "label": "Límite de producción", "description": "Cantidad máxima que se puede añadir a la cola de producción" },
+    "crossplay_platforms": { "label": "Plataformas de juego cruzado", "description": "Plataformas de juego cruzado permitidas, p. ej. (Steam,Xbox,PS5,Mac,Epic)" },
     "chat_post_limit_per_minute": { "label": "Límite de chat", "description": "Máximo de mensajes de chat que un jugador puede enviar por minuto" },
     "is_show_join_left_message": { "label": "Mostrar mensajes de entrada/salida", "description": "Anunciar en el chat cuando un jugador entra o sale" },
     "enable_voice_chat": { "label": "Chat de voz", "description": "Activar el chat de voz por proximidad en el juego" },
@@ -135,6 +137,8 @@
     "info": { "label": "Información", "description": "Ver información del servidor", "output": { "version": "Versión", "servername": "Nombre del servidor", "description": "Descripción", "worldguid": "GUID del mundo" } },
     "players": { "label": "Lista de jugadores", "description": "Listar jugadores conectados actualmente", "output": { "players": "Jugadores", "name": "Nombre", "accountName": "Nombre de cuenta", "playerId": "ID del jugador", "userId": "ID de usuario", "ip": "IP", "ping": "Ping", "location_x": "X", "location_y": "Y", "level": "Nivel", "building_count": "Construcciones" } },
     "save": { "label": "Guardar mundo", "description": "Guardar el mundo del juego" },
+    "game-data": { "label": "Estado del mundo", "description": "Muestra personajes y bases, con las ubicaciones, los identificadores y las direcciones IP de los jugadores.", "output": { "Time": "Hora de la captura", "FPS": "FPS", "AverageFPS": "FPS medios", "InGameTime": "Hora del juego", "InGameDays": "Días de juego", "ActorData": "Personajes y bases" } },
+    "force-stop": { "label": "Forzar cierre", "description": "Cierra el servidor de inmediato. Se pueden perder cambios sin guardar." },
     "shutdown": {
       "label": "Detener",
       "description": "Apagar el servidor (con retraso opcional)",
@@ -144,20 +148,25 @@
       "label": "Expulsar jugador",
       "description": "Expulsar a un jugador del servidor",
       "inputs": {
-        "userid": { "label": "Jugador (apodo o SteamID)", "placeholder": "Apodo del jugador o steam_xxxxxxxxx" },
+        "userid": { "label": "Nombre o ID del jugador", "placeholder": "Nombre exacto del jugador conectado o id:usuario" },
         "message": { "label": "Mensaje de expulsión", "placeholder": "Opcional: mensaje de expulsión" }
       }
     },
     "ban": {
       "label": "Banear jugador",
       "description": "Banear permanentemente a un jugador",
-      "inputs": { "userid": { "label": "Jugador (apodo o SteamID)", "placeholder": "Apodo del jugador o steam_xxxxxxxxx" }, "message": { "label": "Mensaje de baneo", "placeholder": "Opcional: mensaje de baneo" } }
+      "inputs": { "userid": { "label": "Nombre o ID del jugador", "placeholder": "Nombre exacto del jugador conectado o id:usuario" }, "message": { "label": "Mensaje de baneo", "placeholder": "Opcional: mensaje de baneo" } }
     },
     "unban": {
       "label": "Desbanear jugador",
       "description": "Desbanear a un jugador baneado",
-      "inputs": { "userid": { "label": "Jugador (apodo o SteamID)", "placeholder": "Apodo del jugador o steam_xxxxxxxxx" } }
+      "inputs": { "userid": { "label": "Nombre o ID del jugador", "placeholder": "Nombre exacto del jugador conectado o id:usuario" } }
     },
+    "AdminPassword": { "label": "Acceso de administrador", "description": "Usa /AdminPassword en el juego para obtener permisos de administrador.", "inputs": { "password": { "label": "Contraseña de administrador" } } },
+    "TeleportToPlayer": { "label": "Ir a un jugador", "description": "Usa /TeleportToPlayer en el juego para ir a la ubicación de otro jugador.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "TeleportToMe": { "label": "Traer a un jugador", "description": "Usa /TeleportToMe en el juego para traer a otro jugador a tu ubicación.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "ToggleSpectate": { "label": "Modo espectador", "description": "Usa /ToggleSpectate en el juego para activar o desactivar el modo espectador." },
+    "DestroyPlayerBuilding": { "label": "Destruir los edificios de un jugador", "description": "En el juego, /DestroyPlayerBuilding destruye todos los edificios del jugador seleccionado.", "inputs": { "userid": { "label": "UID de jugador o ID de usuario" } } },
     "metrics": { "label": "Métricas", "description": "Ver FPS, jugadores y tiempo de actividad", "output": { "serverfps": "FPS del servidor", "currentplayernum": "Jugadores conectados", "maxplayernum": "Máximo de jugadores", "serverframetime": "Tiempo de fotograma (ms)", "uptime": "Tiempo activo (s)", "days": "Días de juego", "basecampnum": "Campamentos base" } },
     "settings": { "label": "Ver configuración", "description": "Ver la configuración actual del servidor" }
   },
@@ -165,7 +174,7 @@
     "backup_paths_failed": "Error al leer la carpeta de partidas para la copia: {{error}}",
     "server_not_running": "Servidor no iniciado. Inicia primero el servidor.",
     "auth_failed": "Error de autenticación. Comprueba el usuario y la contraseña de la API REST.",
-    "player_not_found": "Jugador no encontrado. Comprueba el apodo o el SteamID.",
+    "player_not_found": "No se pudo identificar al jugador conectado. Introduce su ID de usuario.",
     "internal_server_error": "Error interno del servidor",
     "daemon_error": "Error del daemon: {{error}}",
     "player_list_failed": "Falló al obtener lista de jugadores: {{error}}",
@@ -176,12 +185,11 @@
     "settings_invalid_value": "El valor contiene un salto de línea o un carácter no permitido; no se guardó",
     "settings_unreadable": "Error al leer la línea OptionSettings de PalWorldSettings.ini (p. ej., falta el paréntesis de cierre). El archivo no se modificó. Corrígelo e inténtalo de nuevo.",
     "rest_policy_write_failed": "Error al guardar la configuración de la API REST en PalWorldSettings.ini; el servidor no se inició. Comprueba los permisos del archivo y que ningún otro programa lo esté escribiendo.",
-    "settings_not_found": "Archivo de configuración no encontrado. Inicia el servidor una vez para generarlo.",
     "no_instance_id": "ID de instancia no especificado",
     "command_failed": "No se pudo ejecutar el comando: {{error}}",
     "userid_required": "ID de jugador (userid) obligatorio",
     "unknown_command": "Comando desconocido: {{command}}",
-    "player_ambiguous": "Varios jugadores coinciden con '{{player}}': {{names}}. Sé más específico.",
+    "player_ambiguous": "Varios jugadores coinciden con «{{player}}». Introduce un ID de usuario.",
     "detect": {
       "port_in_use": "Puerto ya en uso",
       "out_of_memory": "Memoria insuficiente",

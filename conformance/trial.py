@@ -17,6 +17,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -57,25 +58,221 @@ def has_console(manifest):
     return "stdin" in manifest.get("protocols", {}).get("supported", [])
 
 
+def help_protocol(manifest):
+    if has_console(manifest):
+        return "stdin"
+    if "rcon" in manifest.get("protocols", {}).get("supported", []):
+        return "rcon"
+    return None
+
+
 def console_verbs(manifest):
-    """콘솔로 보내는 선언 명령의 첫 낱말과 정지 명령 (정렬)"""
-    verbs = set()
+    """정지 명령, 고정 양식, 모듈이 조립하는 줄과 다른 명령 안에서 실행하는 양식을 대조한다."""
+    lines = [manifest.get("config", {}).get("stop_command", "")]
     for field in manifest.get("commands", {}).get("fields", []):
-        if field.get("method") != "console":
-            continue
-        words = field.get("console_template", "").split()
+        method = field.get("method", "module")
+        if method in ("console", "rcon"):
+            template = field.get("console_template") or field.get("rcon_template", "")
+            lines.append(template)
+            # 실행 주체 등 앞의 인자를 받은 뒤 양식 이름 자체를 실행하는 경우.
+            name = field.get("name", "")
+            if name and name in template.partition("}")[2].split():
+                lines.append(name)
+        elif method in ("module", "dual", "both"):
+            lines.extend(field.get("console_heads", []))
+    verbs = set()
+    for line in lines:
+        words = line.split()
         if words and not words[0].startswith("{"):
-            verbs.add(words[0].lstrip("/").lower())
-    stop = manifest.get("config", {}).get("stop_command", "").split()
-    if stop:
-        verbs.add(stop[0].lstrip("/").lower())
+            verbs.add(words[0].lstrip("/").casefold())
     return sorted(verbs)
 
 
+# 명령 위치에서만 읽는다. 예시·설명·사용자 채팅 안의 단어는 등록 근거가 아니다.
+_ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\a]*\a)")
+_LOG_HEADER = re.compile(
+    r"^(?:\[[\d: .-]+(?: [A-Z]+)?\]\s*(?:\[[^]\r\n]+/(?:INFO|WARN)\])?:?\s*"
+    r"(?:[\w .-]+:\s+(?=/))?"
+    r"|LOG\s*:\s*[^>\r\n]*>\s*)"
+)
+_DIAGNOSTIC = re.compile(
+    r"^(?:\[[\d: .-]+(?: (?:WARN(?:ING)?|ERROR|FATAL)\]|\]\s*\[[^]\r\n]+/(?:WARN(?:ING)?|ERROR|FATAL)\])"
+    r"|(?:WARN(?:ING)?|ERROR|FATAL)\s*:\s+[^>\r\n]+>)"
+)
+_HEAD = re.compile(r"(?P<mark>/|\*\s+|-\s+)?(?P<verb>[\w?][\w?.-]*(?::[\w.-]+)*)(?P<tail>.*)")
+_USAGE = r"/?[\w?.:-]+(?:\s+<[^>]+>)?"
+_LIST = re.compile(rf"(?:[\w ]+:\s+)?((?:{_USAGE},\s+)+{_USAGE})")
+
+
+def _help_lines(lines, help_command):
+    for block in lines:
+        for raw in block.splitlines():
+            clean = _ANSI.sub("", raw).strip()
+            if not clean or _DIAGNOSTIC.match(clean):
+                continue
+            line = _LOG_HEADER.sub("", clean).strip()
+            if line and line.casefold() not in (help_command.strip().casefold(), "null"):
+                yield line
+
+
+def _table_rows(lines, tables):
+    # 열 구분자가 없는 번역 표는 머리말부터 마지막 줄까지 일치할 때만 읽는다.
+    # 표 밖의 줄도 일반 파서에 넘겨서 새 명령을 놓치지 않는다.
+    if not tables:
+        yield from lines
+        return
+    rows = list(lines)
+    compact = ["".join(row.split()) for row in rows]
+    i = 0
+    while i < len(rows):
+        for size, signatures in tables.items():
+            end = i + size
+            if end > len(rows):
+                continue
+            digest = hashlib.sha256("\n".join(compact[i:end]).encode()).hexdigest()
+            if digest in signatures:
+                yield from signatures[digest]
+                i = end
+                break
+        else:
+            yield rows[i]
+            i += 1
+
+
+def help_verbs(lines, help_command="help", tables=None):
+    """한 줄짜리 이름, 사용법, 표, 목록의 머리만 모은다. 여러 줄을 한 번에 받은 응답도 같다."""
+    verbs = set()
+    for line in _table_rows(_help_lines(lines, help_command), tables):
+        # 한 줄 목록은 인자 안의 쉼표나 일반 설명과 구분한다.
+        listing = _LIST.fullmatch(line)
+        if listing:
+            verbs.update(entry.split()[0].lstrip("/").casefold() for entry in re.findall(_USAGE, listing[1]))
+            continue
+        match = _HEAD.fullmatch(line)
+        if not match:
+            continue
+        tail = match["tail"]
+        if tail and not (match["mark"] and tail[0].isspace() or re.match(r"\t| {2,}|\s+[<[(]|\s*[:-]\s+", tail)):
+            continue
+        verbs.add(match["verb"].casefold())
+    return verbs
+
+
 def help_gaps(lines, verbs):
-    """help 출력에 한 번도 나오지 않는 선언 명령"""
-    text = "\n".join(lines).lower()
-    return [v for v in verbs if not re.search(rf"(?<![\w-]){re.escape(v)}(?![\w-])", text)]
+    found = help_verbs(lines)
+    return [v for v in verbs if v.casefold() not in found]
+
+
+def _digests(record):
+    hashes = record.get("sha256")
+    if not isinstance(hashes, list) or not hashes or not all(
+        isinstance(d, str) and re.fullmatch(r"[a-f0-9]{64}", d) for d in hashes
+    ):
+        raise ValueError
+    return hashes
+
+
+def registration_records(folder):
+    """설치 파일을 실행하지 않고 빌드별 등록 자료의 형식과 중복을 검사한다."""
+    source = pathlib.Path(folder) / "tests" / "command-registry.json"
+    if not source.is_file():
+        return {}
+    index = {}
+    records = json.loads(source.read_text(encoding="utf-8"))
+    if not isinstance(records, list) or not records:
+        raise ValueError
+    for record in records:
+        if not isinstance(record, dict) or not isinstance(record.get("artifact"), str):
+            raise ValueError
+        relative = pathlib.Path(record["artifact"])
+        if not relative.parts or relative.anchor or ".." in relative.parts:
+            raise ValueError
+        commands = record.get("commands")
+        if not isinstance(commands, dict) or not commands or not all(
+            re.fullmatch(r"[\w?][\w?.:-]*", verb) and isinstance(handler, str) and handler.strip()
+            for verb, handler in commands.items()
+        ):
+            raise ValueError
+        tables = {}
+        if not isinstance(record.get("tables", []), list):
+            raise ValueError
+        for table in record.get("tables", []):
+            names = table.get("commands") if isinstance(table, dict) else None
+            if not isinstance(names, list) or not names or not all(isinstance(n, str) and n in commands for n in names):
+                raise ValueError
+            signatures = tables.setdefault(len(names) + 1, {})  # 머리말 한 줄과 각 사용법
+            for digest in _digests(table):
+                if digest in signatures:
+                    raise ValueError
+                signatures[digest] = names
+        versions = index.setdefault(relative, {})
+        registered = {v.casefold() for v in commands}
+        for digest in _digests(record):
+            if digest in versions:
+                raise ValueError
+            versions[digest] = registered, tables
+    return index
+
+
+def command_registry(folder, server_dir):
+    """실측 파일이 일치할 때만 등록 자료를 사용한다. 빌드가 많아도 파일마다 한 번만 읽는다."""
+    if folder is None or server_dir is None:
+        return set(), {}
+    records = registration_records(folder)
+    if not records:
+        return set(), {}
+    root = pathlib.Path(server_dir).resolve()
+    for relative, versions in records.items():
+        binary = (root / relative).resolve()
+        if not binary.is_relative_to(root) or not binary.is_file():
+            continue
+        with binary.open("rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        if digest in versions:
+            return versions[digest]
+    raise ValueError
+
+
+def command_names(manifest):
+    """서버에서 확인할 실행 이름과 모듈이 처리할 수 있는 전체 이름을 구분한다."""
+    required = set(console_verbs(manifest))
+    known = set(required)
+    aliases = manifest.get("aliases", {}).get("commands", {})
+    for field in manifest.get("commands", {}).get("fields", []):
+        if field.get("method") == "rest":
+            continue
+        name = field.get("name", "")
+        # 게임 안에서만 실행하는 양식은 역방향 대조에만 포함한다.
+        if field.get("method") == "in_game":
+            known.add(name.casefold())
+        known.update(a.casefold() for a in aliases.get(name, {}).get("aliases", []))
+    return required, known
+
+
+def compare_help(manifest, lines, help_command="help", *, folder=None, server_dir=None):
+    """정적 검사와 실측이 같은 근거로 양쪽의 누락을 모두 검사한다."""
+    required, known = command_names(manifest)
+    try:
+        registered, tables = command_registry(folder, server_dir)
+        shown = help_verbs(lines, help_command, tables)
+        if registered and (not shown or not shown <= registered):
+            raise ValueError
+    except (OSError, ValueError, RuntimeError):
+        return False, "현재 서버와 등록 정보의 근거가 일치하지 않습니다."
+    missing = required - shown - registered
+    extra = (shown | registered) - known
+    problems = []
+    if missing:
+        problems.append("서버에서 확인하지 못한 명령  " + ", ".join(sorted(missing)))
+    if extra:
+        problems.append("모듈에 없는 서버 명령  " + ", ".join(sorted(extra)))
+    if problems:
+        return False, " · ".join(problems)
+    detail = f"도움말 {len(shown)}개"
+    verified = registered - shown
+    if verified:
+        detail += f" · 서버 등록 확인 {len(verified)}개 ({', '.join(sorted(verified))})"
+    return True, detail
 
 
 def sandbox_suspect(result):
@@ -611,25 +808,27 @@ class Trial:
         return True
 
     def help(self):
-        if not has_console(self.manifest):
+        protocol = help_protocol(self.manifest)
+        if not protocol:
             self.report.add("help", "skip", "콘솔(stdin)이 없는 모듈")
             return
-        lines = self.console_since(0)
+        lines = self.console_since(0) if protocol == "stdin" else []
         last = lines[-1]["id"] + 1 if lines else 0
-        status, body = self.daemon.call("POST", f"/api/instance/{self.instance}/stdin", {"command": self.args.help_command})
-        time.sleep(3)
-        out = [l.get("content", "") for l in self.console_since(last)]
-        response = (body or {}).get("data") or {} if isinstance(body, dict) else {}
+        status, body = self.daemon.call("POST", f"/api/instance/{self.instance}/{protocol}", {"command": self.args.help_command})
+        response = body.get("data") if isinstance(body, dict) else None
+        out = []
+        if protocol == "stdin":
+            time.sleep(3)
+            out = [line["content"] for line in self.console_since(last) if line.get("source") in ("stdout", "stderr")]
         if isinstance(response, dict) and isinstance(response.get("response"), str):
             out.append(response["response"])
-        if not (200 <= status < 300) or not any(o.strip() for o in out):
+        failed = isinstance(body, dict) and (body.get("success") is False or body.get("outcome") in ("rejected", "failed"))
+        if not (200 <= status < 300) or failed or not any(o.strip() for o in out):
             self.report.add("help", "warn", f"`{self.args.help_command}` 뒤 콘솔 출력이 없다 ({self.reason(status, body)})")
             return
-        gaps = help_gaps(out, console_verbs(self.manifest))
-        if gaps:
-            self.report.add("help", "warn", f"help에 없는 선언 명령: {', '.join(gaps)} (명령 이름이나 console_template 확인)")
-        else:
-            self.report.add("help", "ok", f"선언한 콘솔 명령 {len(console_verbs(self.manifest))}개가 help에 있다")
+        ok, detail = compare_help(self.manifest, out, self.args.help_command,
+                                  folder=self.module_dir, server_dir=self.server_dir)
+        self.report.add("help", "ok" if ok else "warn", detail)
 
     def stop(self, before_start):
         d = self.daemon

@@ -46,6 +46,14 @@
     "CommandFieldToml": {
       "additionalProperties": false,
       "properties": {
+        "console_heads": {
+          "default": [],
+          "description": "module 방식의 명령을 전송 전에 조립만 하게 한다. 이 목록에 든 첫 낱말만 허용한다.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "console_template": {
           "default": null,
           "description": "콘솔에 보낼 줄. 예전 이름 `rcon_template`도 받는다",
@@ -59,6 +67,16 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "disabled_when": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/VisibleWhen"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "endpoint_template": {
@@ -123,6 +141,28 @@
             "danger",
             null
           ]
+        },
+        "sensitive": {
+          "default": false,
+          "description": "값을 이력과 응답에 남기지 않는다. password 입력이 있으면 자동 적용한다.",
+          "type": "boolean"
+        },
+        "versions": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visible_when": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/VisibleWhen"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -172,6 +212,14 @@
             "null"
           ]
         },
+        "pattern": {
+          "default": null,
+          "description": "값 전체와 비교할 정규식.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "placeholder": {
           "default": null,
           "type": [
@@ -183,6 +231,14 @@
           "default": null,
           "type": [
             "boolean",
+            "null"
+          ]
+        },
+        "syntax": {
+          "default": null,
+          "description": "word는 공백이 있을 때, quoted는 항상 큰따옴표로 묶는다. rest는 마지막에 남은 원문이다.",
+          "type": [
+            "string",
             "null"
           ]
         },
@@ -220,6 +276,30 @@
           "default": false,
           "description": "lifecycle `instance_commands()`로 인스턴스별 명령을 더 받는다",
           "type": "boolean"
+        },
+        "redact_patterns": {
+          "default": [],
+          "description": "기록에서 가릴 정규식. secret 그룹을 지정하면 그 부분만 가린다.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unchanged_patterns": {
+          "default": [],
+          "description": "명령이 이미 적용돼 있음을 알리는 답.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "watch_paths": {
+          "default": [],
+          "description": "변경 시 인스턴스별 명령을 다시 읽을 파일·폴더의 상대 경로.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "type": "object"
@@ -248,6 +328,14 @@
         "kick_command": {
           "default": null,
           "description": "플레이어를 내보내는 `[commands.fields]` 이름 (첫 입력 닉네임, 둘째 입력이 있으면 이유)",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kick_id_prefix": {
+          "default": null,
+          "description": "접속 로그의 id를 강퇴 명령에 전달할 때 앞에 붙이는 글자.",
           "type": [
             "string",
             "null"
@@ -573,6 +661,10 @@
         "hook": {
           "default": false,
           "description": "true면 lifecycle `backup_paths(config)`가 `{\"success\": true, \"paths\": [...]}`로 경로를 준다\n(세이브 위치를 모듈 코드가 계산하는 게임용). `paths`에 더해진다",
+          "type": "boolean"
+        },
+        "offline_only": {
+          "description": "실행 중에는 저장 완료를 확인할 수 없어 정지 후에만 백업한다.",
           "type": "boolean"
         },
         "paths": {
@@ -1255,9 +1347,25 @@
     "StatusSection": {
       "additionalProperties": false,
       "properties": {
+        "player_name_pattern": {
+          "default": null,
+          "description": "명령 응답에서 이름 하나를 name 그룹으로 읽는 정규식.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "players": {
           "default": null,
           "description": "접속자 수를 돌려주는 lifecycle.py 함수 이름. 데몬이 켜진 서버마다 1분에 한 번 부른다.\n`validate`와 같은 config를 받고 `{\"success\": true, \"online\": <정수>, \"max\": <정수>?}`를 돌려준다",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "players_command": {
+          "default": null,
+          "description": "명단 조회용 명령. 입력이 필요하지 않고 reply_pattern이 있어야 한다.",
           "type": [
             "string",
             "null"

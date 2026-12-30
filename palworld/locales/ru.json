@@ -4,6 +4,7 @@
     "description": "Модуль управления сервером Palworld"
   },
   "settings": {
+    "enable_gamedata_api": { "label": "API состояния мира", "description": "Разрешает запрашивать состояние мира после перезапуска. Ответ содержит координаты, идентификаторы и IP-адреса игроков." },
     "managed_start": { "label": "Управляемый запуск (консоль)", "description": "saba-runner держит консоль сервера, чтобы вы видели её вывод в saba-chan. Если выключить, сервер работает отдельным процессом в своём окне, и консоль saba-chan и игровой чат, читаемый из неё, не работают. Команды идут через REST, поэтому они работают." },
     "port": { "label": "Порт сервера", "description": "Порт игрового сервера" },
     "rest_host": { "label": "Хост REST API", "description": "Хост REST API (по умолчанию 127.0.0.1)" },
@@ -55,7 +56,8 @@
     "allow_client_mod": { "label": "Разрешить клиентские моды", "description": "Разрешить вход игрокам с включёнными клиентскими модами" },
     "ban_list_url": { "label": "URL списка банов", "description": "URL общего списка банов, применяемого к этому серверу" },
     "show_player_list": { "label": "Показывать список игроков", "description": "Открывать список подключённых игроков через REST API" },
-    "crossplay_platforms": { "label": "Платформы кроссплея", "description": "Разрешённые платформы кроссплея, например (Steam,Xbox,PS5,Mac)" },
+    "max_production_reservation_num": { "label": "Лимит производства", "description": "Максимальное количество предметов в очереди производства" },
+    "crossplay_platforms": { "label": "Платформы кроссплея", "description": "Разрешённые платформы кроссплея, например (Steam,Xbox,PS5,Mac,Epic)" },
     "chat_post_limit_per_minute": { "label": "Ограничение чата", "description": "Максимум сообщений в чате от одного игрока в минуту" },
     "is_show_join_left_message": { "label": "Сообщения о входе/выходе", "description": "Сообщать в чате о входе и выходе игроков" },
     "enable_voice_chat": { "label": "Голосовой чат", "description": "Включить внутриигровой голосовой чат по близости" },
@@ -135,6 +137,8 @@
     "info": { "label": "Информация", "description": "Просмотр информации о сервере", "output": { "version": "Версия", "servername": "Имя сервера", "description": "Описание", "worldguid": "GUID мира" } },
     "players": { "label": "Список игроков", "description": "Список подключённых игроков", "output": { "players": "Игроки", "name": "Имя", "accountName": "Имя аккаунта", "playerId": "ID игрока", "userId": "ID пользователя", "ip": "IP", "ping": "Пинг", "location_x": "X", "location_y": "Y", "level": "Уровень", "building_count": "Постройки" } },
     "save": { "label": "Сохранить мир", "description": "Сохранить игровой мир" },
+    "game-data": { "label": "Состояние мира", "description": "Показывает персонажей и базы, включая координаты, идентификаторы и IP-адреса игроков.", "output": { "Time": "Время снимка", "FPS": "FPS", "AverageFPS": "Средняя частота кадров", "InGameTime": "Игровое время", "InGameDays": "Дни в игре", "ActorData": "Персонажи и базы" } },
+    "force-stop": { "label": "Принудительная остановка", "description": "Немедленно останавливает игровой сервер. Несохранённые изменения могут быть потеряны." },
     "shutdown": {
       "label": "Остановить",
       "description": "Выключить сервер (с необязательной задержкой)",
@@ -143,18 +147,23 @@
     "kick": {
       "label": "Кикнуть игрока",
       "description": "Выгнать игрока с сервера",
-      "inputs": { "userid": { "label": "Игрок (никнейм или SteamID)", "placeholder": "Никнейм игрока или steam_xxxxxxxxx" }, "message": { "label": "Сообщение кика", "placeholder": "Необязательно: сообщение кика" } }
+      "inputs": { "userid": { "label": "Имя игрока или ID пользователя", "placeholder": "Точное имя игрока в сети или id:идентификатор" }, "message": { "label": "Сообщение кика", "placeholder": "Необязательно: сообщение кика" } }
     },
     "ban": {
       "label": "Забанить игрока",
       "description": "Навсегда забанить игрока",
-      "inputs": { "userid": { "label": "Игрок (никнейм или SteamID)", "placeholder": "Никнейм игрока или steam_xxxxxxxxx" }, "message": { "label": "Сообщение бана", "placeholder": "Необязательно: сообщение бана" } }
+      "inputs": { "userid": { "label": "Имя игрока или ID пользователя", "placeholder": "Точное имя игрока в сети или id:идентификатор" }, "message": { "label": "Сообщение бана", "placeholder": "Необязательно: сообщение бана" } }
     },
     "unban": {
       "label": "Разбанить игрока",
       "description": "Разбанить забаненного игрока",
-      "inputs": { "userid": { "label": "Игрок (никнейм или SteamID)", "placeholder": "Никнейм игрока или steam_xxxxxxxxx" } }
+      "inputs": { "userid": { "label": "Имя игрока или ID пользователя", "placeholder": "Точное имя игрока в сети или id:идентификатор" } }
     },
+    "AdminPassword": { "label": "Вход администратора", "description": "В игре используйте /AdminPassword, чтобы получить права администратора.", "inputs": { "password": { "label": "Пароль администратора" } } },
+    "TeleportToPlayer": { "label": "Переместиться к игроку", "description": "В игре используйте /TeleportToPlayer, чтобы переместиться к другому игроку.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "TeleportToMe": { "label": "Переместить игрока к себе", "description": "В игре используйте /TeleportToMe, чтобы переместить другого игрока к себе.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "ToggleSpectate": { "label": "Режим наблюдателя", "description": "В игре используйте /ToggleSpectate, чтобы включить или выключить режим наблюдателя." },
+    "DestroyPlayerBuilding": { "label": "Уничтожить постройки игрока", "description": "В игре команда /DestroyPlayerBuilding уничтожает все постройки выбранного игрока.", "inputs": { "userid": { "label": "UID игрока или ID пользователя" } } },
     "metrics": { "label": "Метрики", "description": "Просмотр FPS, числа игроков и аптайма", "output": { "serverfps": "FPS сервера", "currentplayernum": "Игроков в сети", "maxplayernum": "Макс. игроков", "serverframetime": "Время кадра (мс)", "uptime": "Время работы (с)", "days": "Игровые дни", "basecampnum": "Базы" } },
     "settings": { "label": "Просмотр настроек", "description": "Просмотр текущих настроек сервера" }
   },
@@ -162,7 +171,7 @@
     "backup_paths_failed": "Не удалось прочитать папку сохранений для резервной копии: {{error}}",
     "server_not_running": "Сервер не запущен. Сначала запустите сервер.",
     "auth_failed": "Ошибка аутентификации. Проверьте имя пользователя и пароль REST API.",
-    "player_not_found": "Игрок не найден. Проверьте ник или SteamID.",
+    "player_not_found": "Не удалось определить игрока в сети. Введите ID пользователя.",
     "internal_server_error": "Внутренняя ошибка сервера",
     "daemon_error": "Ошибка демона: {{error}}",
     "player_list_failed": "Ошибка получения списка игроков: {{error}}",
@@ -173,12 +182,11 @@
     "settings_invalid_value": "В значении есть перенос строки или недопустимый символ; настройки не сохранены",
     "settings_unreadable": "Не удалось прочитать строку OptionSettings в PalWorldSettings.ini (например, нет закрывающей скобки). Файл не изменён. Исправьте его и повторите попытку.",
     "rest_policy_write_failed": "Не удалось сохранить настройки REST API в PalWorldSettings.ini, сервер не запущен. Проверьте права на файл и не записывает ли в него данные другая программа.",
-    "settings_not_found": "Файл настроек не найден. Запустите сервер один раз, чтобы создать его.",
     "no_instance_id": "ID экземпляра не указан",
     "command_failed": "Не удалось выполнить команду: {{error}}",
     "userid_required": "Требуется ID игрока (userid)",
     "unknown_command": "Неизвестная команда: {{command}}",
-    "player_ambiguous": "С '{{player}}' совпадает несколько игроков: {{names}}. Уточните запрос.",
+    "player_ambiguous": "Найдено несколько игроков с именем «{{player}}». Введите ID пользователя.",
     "detect": {
       "port_in_use": "Порт уже используется",
       "out_of_memory": "Недостаточно памяти",

@@ -25,6 +25,10 @@
       "label": "管理員密碼",
       "description": "預設管理員帳戶密碼（首次啟動時設定）"
     },
+    "debug_mode": {
+      "label": "伺服器偵錯模式",
+      "description": "重新啟動後為整個伺服器啟用偵錯模式。使用 log 指令需要啟用此模式。"
+    },
     "no_steam": {
       "label": "無 Steam 模式",
       "description": "不透過 Steam 執行伺服器（允許 GoG 玩家加入）"
@@ -105,10 +109,7 @@
       "label": "自動儲存間隔",
       "description": "自動儲存間隔（分鐘）"
     },
-    "ping_limit": {
-      "label": "延遲限制",
-      "description": "延遲超過此值（毫秒）的玩家會被踢除（100 = 停用）"
-    },
+    "ping_limit": { "label": "延遲限制", "description": "允許的延遲上限（毫秒）。設為 0 表示不限制。" },
     "hours_for_loot_respawn": {
       "label": "物品重生時數",
       "description": "物品重新生成前的遊戲內經過時數"
@@ -334,10 +335,7 @@
       "label": "Steam 連接埠 2",
       "description": "第二個 Steam 網路連接埠"
     },
-    "steam_scoreboard": {
-      "label": "Steam 計分板",
-      "description": "在玩家列表中顯示 Steam 名稱和頭像（true/false/admin）"
-    },
+    "steam_scoreboard": { "label": "Steam 計分板", "description": "在玩家清單中顯示 Steam 名稱和頭像。" },
     "upnp": {
       "label": "UPnP",
       "description": "啟用 UPnP 以自動轉發連接埠"
@@ -477,28 +475,78 @@
     "save_transaction_id": {
       "label": "存檔交易 ID",
       "description": "儲存存檔交易 ID，用於除錯"
-    }
+    },
+    "pvp_log_tool_chat": { "label": "在聊天中記錄PvP", "description": "INI 鍵 PVPLogToolChat" },
+    "pvp_log_tool_file": { "label": "將PvP寫入檔案", "description": "INI 鍵 PVPLogToolFile" },
+    "username_disguises": { "label": "使用者名稱偽裝", "description": "INI 鍵 UsernameDisguises" },
+    "hide_disguised_user_name": { "label": "隱藏偽裝名稱", "description": "INI 鍵 HideDisguisedUserName" },
+    "switch_zombies_ownership_each_update": { "label": "每次更新轉移殭屍控制權", "description": "INI 鍵 SwitchZombiesOwnershipEachUpdate" },
+    "safety_disconnect_delay": { "label": "斷線安全延遲（秒）", "description": "INI 鍵 SafetyDisconnectDelay" },
+    "spawn_items": { "label": "初始物品", "description": "INI 鍵 SpawnItems" },
+    "reset_id": { "label": "重設 ID（可能重設角色）", "description": "INI 鍵 ResetID" },
+    "safehouse_prevents_loot_respawn": { "label": "禁止安全屋物資重生", "description": "INI 鍵 SafehousePreventsLootRespawn" },
+    "announce_animal_death": { "label": "動物死亡通知", "description": "INI 鍵 AnnounceAnimalDeath" },
+    "safehouse_allow_non_residential": { "label": "允許非住宅安全屋", "description": "INI 鍵 SafehouseAllowNonResidential" },
+    "safehouse_disable_disguises": { "label": "禁止在安全屋偽裝", "description": "INI 鍵 SafehouseDisableDisguises" },
+    "max_safezone_size": { "label": "安全區最大面積", "description": "INI 鍵 MaxSafezoneSize" },
+    "sledgehammer_only_in_safehouse": { "label": "僅允許在安全屋使用大槌", "description": "INI 鍵 SledgehammerOnlyInSafehouse" },
+    "war": { "label": "允許戰爭", "description": "INI 鍵 War" },
+    "war_start_delay": { "label": "開戰延遲（秒）", "description": "INI 鍵 WarStartDelay" },
+    "war_duration": { "label": "戰爭持續時間（秒）", "description": "INI 鍵 WarDuration" },
+    "war_safehouse_hit_points": { "label": "戰時安全屋耐久度", "description": "INI 鍵 WarSafehouseHitPoints" },
+    "server_player_id": { "label": "伺服器玩家 ID（可能重設角色）", "description": "INI 鍵 ServerPlayerID" },
+    "discord_chat_channel": { "label": "Discord 聊天頻道", "description": "INI 鍵 DiscordChatChannel" },
+    "discord_log_channel": { "label": "Discord 記錄頻道", "description": "INI 鍵 DiscordLogChannel" },
+    "discord_command_channel": { "label": "Discord 指令頻道", "description": "INI 鍵 DiscordCommandChannel" },
+    "webhook_address": { "label": "Slack Webhook 網址", "description": "INI 鍵 WebhookAddress" },
+    "allow_coop": { "label": "允許合作模式", "description": "INI 鍵 AllowCoop" },
+    "knocked_down_allowed": { "label": "允許擊倒", "description": "INI 鍵 KnockedDownAllowed" },
+    "sneak_mode_hide_from_other_players": { "label": "隱藏潛行玩家", "description": "INI 鍵 SneakModeHideFromOtherPlayers" },
+    "ultra_speed_doesnot_affect_to_animals": { "label": "動物不受時間加速影響", "description": "INI 鍵 UltraSpeedDoesnotAffectToAnimals" },
+    "login_queue_enabled": { "label": "啟用登入佇列", "description": "INI 鍵 LoginQueueEnabled" },
+    "login_queue_connect_timeout": { "label": "登入逾時（秒）", "description": "INI 鍵 LoginQueueConnectTimeout" },
+    "disable_safehouse_when_owner_connected": { "label": "屋主在線時停用安全屋保護", "description": "INI 鍵 DisableSafehouseWhenOwnerConnected" },
+    "client_action_logs": { "label": "記錄的用戶端動作", "description": "INI 鍵 ClientActionLogs" },
+    "perk_logs": { "label": "記錄技能", "description": "INI 鍵 PerkLogs" },
+    "map_remote_player_visibility": { "label": "地圖上的其他玩家", "description": "INI 鍵 MapRemotePlayerVisibility" },
+    "backups_count": { "label": "保留備份數", "description": "INI 鍵 BackupsCount" },
+    "backups_on_start": { "label": "啟動時備份", "description": "INI 鍵 BackupsOnStart" },
+    "backups_on_version_change": { "label": "版本變更時備份", "description": "INI 鍵 BackupsOnVersionChange" },
+    "backups_period": { "label": "備份間隔（分鐘）", "description": "INI 鍵 BackupsPeriod" },
+    "disable_vehicle_towing": { "label": "禁止拖車", "description": "INI 鍵 DisableVehicleTowing" },
+    "disable_trailer_towing": { "label": "禁止牽引掛車", "description": "INI 鍵 DisableTrailerTowing" },
+    "disable_burnt_towing": { "label": "禁止拖走燒毀車輛", "description": "INI 鍵 DisableBurntTowing" },
+    "bad_word_list_file": { "label": "禁用詞檔案", "description": "INI 鍵 BadWordListFile" },
+    "good_word_list_file": { "label": "允許詞檔案", "description": "INI 鍵 GoodWordListFile" },
+    "bad_word_policy": { "label": "禁用詞處置", "description": "INI 鍵 BadWordPolicy" },
+    "bad_word_replacement": { "label": "禁用詞替換文字", "description": "INI 鍵 BadWordReplacement" },
+    "multiplayer_statistics_period": { "label": "統計更新間隔（秒）", "description": "INI 鍵 MultiplayerStatisticsPeriod" },
+    "disable_scoreboard": { "label": "停用計分板", "description": "INI 鍵 DisableScoreboard" },
+    "hide_admins_in_player_list": { "label": "隱藏清單中的管理員", "description": "INI 鍵 HideAdminsInPlayerList" },
+    "max_packets_per_second": { "label": "每秒最大封包數", "description": "INI 鍵 MaxPacketsPerSecond" },
+    "show_coordinates": { "label": "顯示座標", "description": "INI 鍵 ShowCoordinates" },
+    "seed": { "label": "新世界種子", "description": "INI 鍵 Seed" },
+    "use_physics_hit_reaction": { "label": "物理受擊反應", "description": "INI 鍵 UsePhysicsHitReaction" },
+    "chat_message_character_limit": { "label": "聊天字數限制", "description": "INI 鍵 ChatMessageCharacterLimit" },
+    "chat_message_slow_mode_time": { "label": "聊天間隔（秒）", "description": "INI 鍵 ChatMessageSlowModeTime" },
+    "anti_cheat_checksum": { "label": "反作弊 (Checksum)", "description": "INI 鍵 AntiCheatChecksum" },
+    "anti_cheat_hit": { "label": "反作弊 (Hit)", "description": "INI 鍵 AntiCheatHit" },
+    "anti_cheat_no_clip": { "label": "反作弊 (NoClip)", "description": "INI 鍵 AntiCheatNoClip" },
+    "anti_cheat_packet_exception": { "label": "反作弊 (PacketException)", "description": "INI 鍵 AntiCheatPacketException" },
+    "anti_cheat_packet_rate": { "label": "反作弊 (PacketRate)", "description": "INI 鍵 AntiCheatPacketRate" },
+    "anti_cheat_permission": { "label": "反作弊 (Permission)", "description": "INI 鍵 AntiCheatPermission" },
+    "anti_cheat_player": { "label": "反作弊 (Player)", "description": "INI 鍵 AntiCheatPlayer" },
+    "anti_cheat_safehouse": { "label": "反作弊 (SafeHouse)", "description": "INI 鍵 AntiCheatSafeHouse" },
+    "anti_cheat_safety": { "label": "反作弊 (Safety)", "description": "INI 鍵 AntiCheatSafety" },
+    "anti_cheat_speed": { "label": "反作弊 (Speed)", "description": "INI 鍵 AntiCheatSpeed" },
+    "anti_cheat_xp": { "label": "反作弊 (XP)", "description": "INI 鍵 AntiCheatXP" }
   },
   "commands": {
-    "servermsg": {
-      "label": "公告",
-      "description": "向所有連線玩家廣播訊息",
-      "inputs": {
-        "message": {
-          "label": "訊息",
-          "placeholder": "輸入要廣播的訊息"
-        }
-      }
-    },
-    "players": {
-      "label": "玩家清單",
-      "description": "顯示在線玩家"
-    },
-    "save": {
-      "label": "儲存世界",
-      "description": "儲存目前世界"
-    },
+    "servermsg": { "label": "公告", "description": "向所有連線玩家廣播訊息", "inputs": { "message": { "label": "訊息", "placeholder": "輸入要廣播的訊息" } }, "done": "伺服器已傳送公告。" },
+    "players": { "label": "玩家清單", "description": "顯示在線玩家", "done": "線上玩家 {{count}} 人" },
+    "save": { "label": "儲存世界", "description": "儲存目前世界", "done": "世界已儲存。" },
     "kick": {
+      "done": "踢除玩家 · 伺服器已確認",
       "label": "踢除玩家",
       "description": "將玩家踢出伺服器",
       "inputs": {
@@ -512,20 +560,7 @@
         }
       }
     },
-    "banuser": {
-      "label": "封鎖玩家",
-      "description": "封鎖玩家",
-      "inputs": {
-        "player": {
-          "label": "玩家名稱",
-          "placeholder": "玩家用戶名"
-        },
-        "reason": {
-          "label": "原因",
-          "placeholder": "選填原因"
-        }
-      }
-    },
+    "banuser": { "label": "封鎖玩家", "description": "封鎖玩家", "done": "已封鎖玩家。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "reason": { "label": "原因", "placeholder": "選填原因" }, "ip": { "label": "一併封鎖 IP" } } },
     "unbanuser": {
       "label": "解除封鎖",
       "description": "解除玩家封鎖",
@@ -534,11 +569,13 @@
           "label": "玩家名稱",
           "placeholder": "玩家用戶名"
         }
-      }
+      },
+      "done": "已解除玩家封鎖。"
     },
     "adduser": {
       "label": "新增用戶",
       "description": "向伺服器新增用戶",
+      "done": "已建立帳號。",
       "inputs": {
         "username": {
           "label": "用戶名",
@@ -550,20 +587,9 @@
         }
       }
     },
-    "setaccesslevel": {
-      "label": "設定權限等級",
-      "description": "設定玩家的權限等級",
-      "inputs": {
-        "player": {
-          "label": "玩家名稱",
-          "placeholder": "玩家用戶名"
-        },
-        "level": {
-          "label": "權限等級"
-        }
-      }
-    },
+    "setaccesslevel": { "label": "設定權限等級", "description": "設定玩家的權限等級", "done": "已變更存取權限。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "level": { "label": "伺服器角色（一般玩家為 user）" } } },
     "teleport": {
+      "done": "傳送 · 伺服器已確認",
       "label": "傳送",
       "description": "將一名玩家傳送到另一名玩家身邊",
       "inputs": {
@@ -577,17 +603,9 @@
         }
       }
     },
-    "teleportto": {
-      "label": "座標傳送",
-      "description": "傳送至指定座標",
-      "inputs": {
-        "coords": {
-          "label": "座標",
-          "placeholder": "x,y,z"
-        }
-      }
-    },
+    "teleportto": { "done": "座標傳送 · 伺服器已確認", "label": "座標傳送", "description": "傳送至指定座標", "inputs": { "coords": { "label": "座標", "placeholder": "x,y,z" }, "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
     "createhorde": {
+      "done": "生成屍潮 · 伺服器已確認",
       "label": "生成屍潮",
       "description": "在玩家附近生成殭屍群",
       "inputs": {
@@ -601,6 +619,7 @@
       }
     },
     "godmod": {
+      "done": "上帝模式 · 伺服器已確認",
       "label": "上帝模式",
       "description": "使玩家無敵",
       "inputs": {
@@ -614,6 +633,7 @@
       }
     },
     "invisible": {
+      "done": "隱身 · 伺服器已確認",
       "label": "隱身",
       "description": "使玩家對殭屍不可見",
       "inputs": {
@@ -626,23 +646,16 @@
         }
       }
     },
-    "startrain": {
-      "label": "開始下雨",
-      "description": "在伺服器中開始下雨"
-    },
-    "stoprain": {
-      "label": "停止下雨",
-      "description": "停止伺服器中的雨"
-    },
-    "chopper": {
-      "label": "直升機事件",
-      "description": "觸發直升機事件"
-    },
+    "startrain": { "label": "開始下雨", "description": "在伺服器中開始下雨", "done": "伺服器已完成操作。", "inputs": { "intensity": { "label": "強度（%）" } } },
+    "stoprain": { "label": "停止下雨", "description": "停止伺服器中的雨", "done": "伺服器已完成操作。" },
+    "chopper": { "label": "直升機事件", "description": "觸發直升機事件", "done": "伺服器已完成操作。", "inputs": { "action": { "label": "操作" } } },
     "gunshot": {
       "label": "槍聲",
-      "description": "產生槍聲"
+      "description": "產生槍聲",
+      "done": "已播放槍聲。"
     },
     "additem": {
+      "done": "給予物品 · 伺服器已確認",
       "label": "給予物品",
       "description": "給予玩家物品",
       "inputs": {
@@ -659,55 +672,133 @@
         }
       }
     },
-    "addxp": {
-      "label": "給予經驗",
-      "description": "給予玩家經驗值",
-      "inputs": {
-        "player": {
-          "label": "玩家名稱",
-          "placeholder": "玩家用戶名"
-        },
-        "perk": {
-          "label": "技能名稱",
-          "placeholder": "例如 Woodwork"
-        },
-        "amount": {
-          "label": "經驗值"
-        }
-      }
-    },
+    "addxp": { "done": "給予經驗 · 伺服器已確認", "label": "給予經驗", "description": "給予玩家經驗值", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "perk": { "label": "技能名稱", "placeholder": "例如 Woodwork" }, "amount": { "label": "經驗值" }, "multiplier": { "label": "套用經驗倍率" } } },
     "showoptions": {
       "label": "查看選項",
-      "description": "顯示目前伺服器設定"
+      "description": "顯示目前伺服器設定",
+      "done": "已取得伺服器選項。"
     },
     "reloadoptions": {
       "label": "重新載入選項",
-      "description": "從 INI 檔案重新載入伺服器選項"
+      "description": "從 INI 檔案重新載入伺服器選項",
+      "done": "已重新載入伺服器選項。"
     },
-    "changeoption": {
-      "label": "變更選項",
-      "description": "即時變更伺服器選項",
+    "changeoption": { "label": "變更選項", "description": "即時變更伺服器選項", "inputs": { "option": { "label": "選項名稱", "placeholder": "例如 MaxPlayers" }, "value": { "label": "新值", "placeholder": "新值" } }, "done": "伺服器已完成操作。" },
+    "quit": {
+      "label": "停止",
+      "description": "儲存並安全關閉",
+      "done": "伺服器開始關閉。"
+    },
+    "help": { "label": "指令說明", "description": "用法 help [<topic>]", "done": "已取得指令說明。", "inputs": { "topic": { "label": "查詢項目" } } },
+    "stats": { "label": "伺服器統計", "description": "用法 stats version / stats list / stats game all", "done": "已取得伺服器統計資料。", "inputs": { "topic": { "label": "查詢項目" }, "detail": { "label": "詳細項目" } } },
+    "list": { "label": "列出動物", "description": "用法 list animals", "done": "已取得動物清單。", "inputs": { "category": { "label": "類別" } } },
+    "checkModsNeedUpdate": { "label": "檢查模組更新", "description": "用法 checkModsNeedUpdate" },
+    "clear": { "label": "清除主控台", "description": "用法 clear", "done": "伺服器已完成操作。" },
+    "banip": { "label": "封鎖 IP 位址", "description": "用法 banip <address>", "done": "已封鎖 IP 位址。", "inputs": { "address": { "label": "IPv4 位址" } } },
+    "unbanip": { "label": "解除 IP 封鎖", "description": "用法 unbanip <address>", "done": "已解除 IP 位址封鎖。", "inputs": { "address": { "label": "IPv4 位址" } } },
+    "banid": { "label": "封鎖 Steam ID", "description": "用法 banid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 位）" } } },
+    "unbanid": { "label": "解除 Steam ID 封鎖", "description": "用法 unbanid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 位）" } } },
+    "addsteamid": { "label": "允許 Steam ID 加入", "description": "用法 addsteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 位）" } } },
+    "removesteamid": { "label": "從白名單移除 Steam ID", "description": "用法 removesteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 位）" } } },
+    "voiceban": { "done": "設定語音禁言 · 伺服器已確認", "label": "設定語音禁言", "description": "用法 voiceban <player> [-true/-false]", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "value": { "label": "啟用" } } },
+    "setpassword": { "label": "修改帳號密碼", "description": "用法 setpassword <username> <password>", "done": "已變更密碼。", "inputs": { "username": { "label": "用戶名", "placeholder": "帳戶用戶名" }, "password": { "label": "密碼", "placeholder": "帳戶密碼" } } },
+    "removeuserfromwhitelist": { "label": "從白名單移除玩家", "description": "用法 removeuserfromwhitelist <player>", "done": "已從允許清單移除帳號。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "grantadmin": { "label": "授予管理員權限", "description": "用法 grantadmin <player>", "done": "已授予管理員權限。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "removeadmin": { "label": "撤銷管理員權限", "description": "用法 removeadmin <player>", "done": "已撤銷管理員權限。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "debugplayer": { "done": "切換玩家偵錯模式 · 伺服器已確認", "label": "切換玩家偵錯模式", "description": "用法 debugplayer <player>", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "teleportplayer": { "done": "將玩家傳送至另一玩家 · 伺服器已確認", "label": "將玩家傳送至另一玩家", "description": "用法 teleportplayer <player> <target>", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "target": { "label": "目標", "placeholder": "目的地玩家" } } },
+    "godmod-self": { "label": "自身無敵模式", "description": "用法 godmod [-true/-false]", "inputs": { "value": { "label": "啟用" } } },
+    "godmodplayer": { "done": "玩家無敵模式 · 伺服器已確認", "label": "玩家無敵模式", "description": "用法 godmodplayer <player> [-true/-false]", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "value": { "label": "啟用" } } },
+    "invisible-self": { "label": "自身隱身模式", "description": "用法 invisible [-true/-false]", "inputs": { "value": { "label": "啟用" } } },
+    "invisibleplayer": { "done": "玩家隱身模式 · 伺服器已確認", "label": "玩家隱身模式", "description": "用法 invisibleplayer <player> [-true/-false]", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "value": { "label": "啟用" } } },
+    "noclip": { "label": "自身穿牆模式", "description": "用法 noclip [-true/-false]", "inputs": { "value": { "label": "啟用" } } },
+    "noclipplayer": { "done": "玩家穿牆模式 · 伺服器已確認", "label": "玩家穿牆模式", "description": "用法 noclipplayer <player> [-true/-false]", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "value": { "label": "啟用" } } },
+    "addkey": { "done": "給予鑰匙 · 伺服器已確認", "label": "給予鑰匙", "description": "用法 addkey <player> <key_id> [<key_name>]", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" }, "key_id": { "label": "鑰匙 ID" }, "key_name": { "label": "鑰匙名稱" } } },
+    "addvehicle": { "done": "生成車輛 · 伺服器已確認", "label": "生成車輛", "description": "用法 addvehicle <vehicle> <location>", "inputs": { "vehicle": { "label": "車輛 ID" }, "location": { "label": "玩家或座標（x,y,0）" } } },
+    "removeitem": { "label": "移除自己的物品", "description": "用法 removeitem <item> <count>", "inputs": { "item": { "label": "物品 ID", "placeholder": "例如 Base.Axe" }, "count": { "label": "殭屍數量" } } },
+    "addtosafehouse": { "done": "新增安全屋成員 · 伺服器已確認", "label": "新增安全屋成員", "description": "用法 addtosafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "安全屋名稱" }, "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "kickfromsafehouse": { "done": "移除安全屋成員 · 伺服器已確認", "label": "移除安全屋成員", "description": "用法 kickfromsafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "安全屋名稱" }, "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "releasesafehouse": { "done": "解除安全屋 · 伺服器已確認", "label": "解除安全屋", "description": "用法 releasesafehouse <safehouse>", "inputs": { "safehouse": { "label": "安全屋名稱" } } },
+    "removemapsymbolsforuser": { "label": "清除玩家地圖標記", "description": "用法 removemapsymbolsforuser <player>", "done": "已清理地圖符號。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "alarm": { "label": "觸發所在房間的警報", "description": "用法 alarm" },
+    "startstorm": { "label": "開始風暴", "description": "用法 startstorm [<duration>]", "done": "伺服器已完成操作。", "inputs": { "duration": { "label": "時間長度（遊戲小時）" } } },
+    "stopweather": { "label": "停止天氣事件", "description": "用法 stopweather", "done": "伺服器已完成操作。" },
+    "lightning": { "label": "在玩家附近觸發閃電", "description": "用法 lightning <player>", "done": "伺服器已完成操作。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "thunder": { "label": "在玩家附近觸發雷聲", "description": "用法 thunder <player>", "done": "伺服器已完成操作。", "inputs": { "player": { "label": "玩家名稱", "placeholder": "玩家用戶名" } } },
+    "setTimeSpeed": { "label": "設定時間倍率", "description": "用法 setTimeSpeed <speed>", "done": "已設定時間倍率。", "inputs": { "speed": { "label": "時間倍率" } } },
+    "createhorde2": {
+      "label": "在座標處生成屍群",
+      "description": "用法 createhorde2 -x X -y Y -z Z -radius R -count N …",
+      "done": "伺服器已完成操作。",
       "inputs": {
-        "option": {
-          "label": "選項名稱",
-          "placeholder": "例如 MaxPlayers"
+        "x": {
+          "label": "X 座標"
         },
-        "value": {
-          "label": "新值",
-          "placeholder": "新值"
+        "y": {
+          "label": "Y 座標"
+        },
+        "z": {
+          "label": "Z 座標"
+        },
+        "radius": {
+          "label": "半徑（格）"
+        },
+        "count": {
+          "label": "殭屍數量"
+        },
+        "outfit": {
+          "label": "服裝"
+        },
+        "crawler": {
+          "label": "爬行"
+        },
+        "isFallOnFront": {
+          "label": "向前倒地"
+        },
+        "isFakeDead": {
+          "label": "裝死"
+        },
+        "knockedDown": {
+          "label": "倒地"
+        },
+        "isInvulnerable": {
+          "label": "無敵"
+        },
+        "isSitting": {
+          "label": "坐姿"
+        },
+        "isRecordingAnims": {
+          "label": "記錄動畫"
+        },
+        "isRagdolling": {
+          "label": "啟用布娃娃效果"
+        },
+        "onFire": {
+          "label": "著火"
+        },
+        "isUseless": {
+          "label": "無法行動"
+        },
+        "health": {
+          "label": "生命值"
+        },
+        "heightOffset": {
+          "label": "高度偏移"
         }
       }
     },
-    "quit": {
-      "label": "停止",
-      "description": "儲存並安全關閉"
-    }
+    "removezombies": { "label": "移除指定範圍的殭屍", "description": "用法 removezombies -x X -y Y -z Z -radius R …", "done": "伺服器已完成操作。", "inputs": { "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "radius": { "label": "半徑（格）" }, "reanimated": { "label": "針對復活的玩家" }, "remove": { "label": "直接移除" } } },
+    "remove": { "label": "移除所選種類的所有物件", "description": "用法 remove animals/zombies/corpses/vehicles", "done": "伺服器已完成操作。", "inputs": { "category": { "label": "類別" } } },
+    "worldgen": { "label": "控制世界生成", "description": "用法 worldgen start [slow] / recheck / stop / status", "done": "已檢查地圖產生狀態。", "inputs": { "action": { "label": "操作" }, "mode": { "label": "模式" } } },
+    "reloadlua": { "label": "重新載入 Lua 檔案", "description": "用法 reloadlua <script>", "done": "已重新載入 Lua 檔案。", "inputs": { "script": { "label": "Lua 檔案" } } },
+    "reloadalllua": { "label": "重新載入所有 Lua 檔案", "description": "用法 reloadalllua", "done": "已重新載入所有 Lua 檔案。" },
+    "log": { "label": "設定記錄層級", "description": "用法 log General Warning / log save all", "done": "已套用記錄設定。", "inputs": { "category": { "label": "類別" }, "severity": { "label": "記錄層級" } } }
   },
   "errors": {
     "players_unavailable": "無法讀取玩家清單",
     "data_home_unavailable": "伺服器資料夾建立或開啟失敗。檢查資料夾位置與權限。",
     "settings_write_failed": "伺服器檔案已安裝，但所選設定儲存失敗：{{error}}",
-    "quote_not_allowed": "名稱和原因不可含雙引號 (\")",
+    "quote_not_allowed": "參數中不能包含雙引號。",
     "admin_password_required": "首次啟動需要管理員密碼。留空時伺服器會停在主控台等待輸入密碼。",
     "no_server_dir": "找不到伺服器安裝目錄。設定伺服器執行檔路徑。",
     "executable_not_found": "伺服器目錄中沒有伺服器執行檔（StartServer64.bat 或 start-server.sh）",
@@ -743,12 +834,16 @@
       "steamcmd_not_found": "從 https://developer.valvesoftware.com/wiki/SteamCMD 安裝 SteamCMD 並加入 PATH。"
     },
     "command_send_failed": "傳送指令失敗：{{error}}",
-    "backup_paths_failed": "無法讀取要備份的存檔資料夾：{{error}}"
+    "backup_paths_failed": "無法讀取要備份的存檔資料夾：{{error}}",
+    "version_unknown": "啟動記錄中找不到遊戲版本。",
+    "invalid_option": "請檢查 {{option}} 的類型與範圍。",
+    "option_not_saved": "已儲存的 {{option}} 與要求的值不同。",
+    "incompatible_save": "請另行安裝版本 42，以保留版本 41 的世界。",
+    "install_unverified": "SteamCMD 無法確認安裝的組建是否與要求的分支相符。"
   },
   "versions": {
     "public": "正式版（預設）",
-    "unstable": "不穩定版 (unstable)",
-    "legacy41": "舊版 Build 41 (legacy41)"
+    "pre-release": "預發行版 (pre-release)"
   },
   "messages": {
     "properties_updated": "伺服器設定已修改",

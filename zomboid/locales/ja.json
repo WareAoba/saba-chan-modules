@@ -25,6 +25,10 @@
       "label": "管理者パスワード",
       "description": "デフォルト管理者アカウントのパスワード（初回起動時に設定）"
     },
+    "debug_mode": {
+      "label": "サーバーのデバッグモード",
+      "description": "再起動時にサーバー全体のデバッグモードを有効にします。log コマンドにはこの設定が必要です。"
+    },
     "no_steam": {
       "label": "非Steamモード",
       "description": "Steam無しでサーバーを実行（GoGプレイヤー接続可能）"
@@ -105,10 +109,7 @@
       "label": "自動セーブ間隔",
       "description": "自動セーブ間隔（分）"
     },
-    "ping_limit": {
-      "label": "Ping制限",
-      "description": "Pingがこの値（ms）を超えたプレイヤーをキック（100 = 無効）"
-    },
+    "ping_limit": { "label": "Ping制限", "description": "許可する最大 Ping（ミリ秒）です。0 で制限を無効にします。" },
     "hours_for_loot_respawn": {
       "label": "ルートリスポーン時間",
       "description": "ルートリスポーンまでのゲーム内時間"
@@ -334,10 +335,7 @@
       "label": "Steamポート2",
       "description": "2つ目のSteamネットワークポート"
     },
-    "steam_scoreboard": {
-      "label": "Steamスコアボード",
-      "description": "プレイヤー一覧にSteam名とアバターを表示（true/false/admin）"
-    },
+    "steam_scoreboard": { "label": "Steamスコアボード", "description": "プレイヤー一覧に Steam 名とアバターを表示します。" },
     "upnp": {
       "label": "UPnP",
       "description": "ポート開放を自動で行うためにUPnPを有効化"
@@ -477,28 +475,78 @@
     "save_transaction_id": {
       "label": "セーブトランザクションID",
       "description": "デバッグ用にセーブのトランザクションIDを記録"
-    }
+    },
+    "pvp_log_tool_chat": { "label": "チャットにPvPを記録", "description": "INI キー PVPLogToolChat" },
+    "pvp_log_tool_file": { "label": "ファイルにPvPを記録", "description": "INI キー PVPLogToolFile" },
+    "username_disguises": { "label": "ユーザー名の偽装", "description": "INI キー UsernameDisguises" },
+    "hide_disguised_user_name": { "label": "変装中の名前を隠す", "description": "INI キー HideDisguisedUserName" },
+    "switch_zombies_ownership_each_update": { "label": "更新ごとにゾンビの制御を移す", "description": "INI キー SwitchZombiesOwnershipEachUpdate" },
+    "safety_disconnect_delay": { "label": "切断時の保護遅延（秒）", "description": "INI キー SafetyDisconnectDelay" },
+    "spawn_items": { "label": "初期アイテム", "description": "INI キー SpawnItems" },
+    "reset_id": { "label": "リセットID（キャラクター初期化の可能性）", "description": "INI キー ResetID" },
+    "safehouse_prevents_loot_respawn": { "label": "セーフハウスの物資再出現を停止", "description": "INI キー SafehousePreventsLootRespawn" },
+    "announce_animal_death": { "label": "動物の死亡通知", "description": "INI キー AnnounceAnimalDeath" },
+    "safehouse_allow_non_residential": { "label": "住宅以外のセーフハウスを許可", "description": "INI キー SafehouseAllowNonResidential" },
+    "safehouse_disable_disguises": { "label": "セーフハウスで変装を禁止", "description": "INI キー SafehouseDisableDisguises" },
+    "max_safezone_size": { "label": "安全地帯の最大サイズ", "description": "INI キー MaxSafezoneSize" },
+    "sledgehammer_only_in_safehouse": { "label": "ハンマーをセーフハウスに制限", "description": "INI キー SledgehammerOnlyInSafehouse" },
+    "war": { "label": "戦争を許可", "description": "INI キー War" },
+    "war_start_delay": { "label": "開戦までの時間（秒）", "description": "INI キー WarStartDelay" },
+    "war_duration": { "label": "戦争の継続時間（秒）", "description": "INI キー WarDuration" },
+    "war_safehouse_hit_points": { "label": "戦争中のセーフハウス耐久度", "description": "INI キー WarSafehouseHitPoints" },
+    "server_player_id": { "label": "サーバーのプレイヤーID（初期化の可能性）", "description": "INI キー ServerPlayerID" },
+    "discord_chat_channel": { "label": "Discordチャットチャンネル", "description": "INI キー DiscordChatChannel" },
+    "discord_log_channel": { "label": "Discordログチャンネル", "description": "INI キー DiscordLogChannel" },
+    "discord_command_channel": { "label": "Discordコマンドチャンネル", "description": "INI キー DiscordCommandChannel" },
+    "webhook_address": { "label": "Slack WebhookのURL", "description": "INI キー WebhookAddress" },
+    "allow_coop": { "label": "協力プレイを許可", "description": "INI キー AllowCoop" },
+    "knocked_down_allowed": { "label": "転倒を許可", "description": "INI キー KnockedDownAllowed" },
+    "sneak_mode_hide_from_other_players": { "label": "隠密中のプレイヤーを隠す", "description": "INI キー SneakModeHideFromOtherPlayers" },
+    "ultra_speed_doesnot_affect_to_animals": { "label": "動物に早送りを適用しない", "description": "INI キー UltraSpeedDoesnotAffectToAnimals" },
+    "login_queue_enabled": { "label": "ログイン待機列を使用", "description": "INI キー LoginQueueEnabled" },
+    "login_queue_connect_timeout": { "label": "接続待ち時間（秒）", "description": "INI キー LoginQueueConnectTimeout" },
+    "disable_safehouse_when_owner_connected": { "label": "所有者の接続中はセーフハウス保護を解除", "description": "INI キー DisableSafehouseWhenOwnerConnected" },
+    "client_action_logs": { "label": "記録するクライアント操作", "description": "INI キー ClientActionLogs" },
+    "perk_logs": { "label": "スキルの記録", "description": "INI キー PerkLogs" },
+    "map_remote_player_visibility": { "label": "マップ上の他プレイヤーの表示", "description": "INI キー MapRemotePlayerVisibility" },
+    "backups_count": { "label": "保持するバックアップ数", "description": "INI キー BackupsCount" },
+    "backups_on_start": { "label": "起動時にバックアップ", "description": "INI キー BackupsOnStart" },
+    "backups_on_version_change": { "label": "バージョン変更時にバックアップ", "description": "INI キー BackupsOnVersionChange" },
+    "backups_period": { "label": "バックアップ間隔（分）", "description": "INI キー BackupsPeriod" },
+    "disable_vehicle_towing": { "label": "車両の牽引を禁止", "description": "INI キー DisableVehicleTowing" },
+    "disable_trailer_towing": { "label": "トレーラーの牽引を禁止", "description": "INI キー DisableTrailerTowing" },
+    "disable_burnt_towing": { "label": "焼失車両の牽引を禁止", "description": "INI キー DisableBurntTowing" },
+    "bad_word_list_file": { "label": "禁止語ファイル", "description": "INI キー BadWordListFile" },
+    "good_word_list_file": { "label": "許可語ファイル", "description": "INI キー GoodWordListFile" },
+    "bad_word_policy": { "label": "禁止語の対処", "description": "INI キー BadWordPolicy" },
+    "bad_word_replacement": { "label": "禁止語の置換文字", "description": "INI キー BadWordReplacement" },
+    "multiplayer_statistics_period": { "label": "統計更新間隔（秒）", "description": "INI キー MultiplayerStatisticsPeriod" },
+    "disable_scoreboard": { "label": "スコアボードを無効化", "description": "INI キー DisableScoreboard" },
+    "hide_admins_in_player_list": { "label": "一覧から管理者を隠す", "description": "INI キー HideAdminsInPlayerList" },
+    "max_packets_per_second": { "label": "毎秒の最大パケット数", "description": "INI キー MaxPacketsPerSecond" },
+    "show_coordinates": { "label": "座標を表示", "description": "INI キー ShowCoordinates" },
+    "seed": { "label": "新規ワールドのシード", "description": "INI キー Seed" },
+    "use_physics_hit_reaction": { "label": "物理演算の被弾反応", "description": "INI キー UsePhysicsHitReaction" },
+    "chat_message_character_limit": { "label": "チャットの文字数上限", "description": "INI キー ChatMessageCharacterLimit" },
+    "chat_message_slow_mode_time": { "label": "チャット送信間隔（秒）", "description": "INI キー ChatMessageSlowModeTime" },
+    "anti_cheat_checksum": { "label": "不正防止 (Checksum)", "description": "INI キー AntiCheatChecksum" },
+    "anti_cheat_hit": { "label": "不正防止 (Hit)", "description": "INI キー AntiCheatHit" },
+    "anti_cheat_no_clip": { "label": "不正防止 (NoClip)", "description": "INI キー AntiCheatNoClip" },
+    "anti_cheat_packet_exception": { "label": "不正防止 (PacketException)", "description": "INI キー AntiCheatPacketException" },
+    "anti_cheat_packet_rate": { "label": "不正防止 (PacketRate)", "description": "INI キー AntiCheatPacketRate" },
+    "anti_cheat_permission": { "label": "不正防止 (Permission)", "description": "INI キー AntiCheatPermission" },
+    "anti_cheat_player": { "label": "不正防止 (Player)", "description": "INI キー AntiCheatPlayer" },
+    "anti_cheat_safehouse": { "label": "不正防止 (SafeHouse)", "description": "INI キー AntiCheatSafeHouse" },
+    "anti_cheat_safety": { "label": "不正防止 (Safety)", "description": "INI キー AntiCheatSafety" },
+    "anti_cheat_speed": { "label": "不正防止 (Speed)", "description": "INI キー AntiCheatSpeed" },
+    "anti_cheat_xp": { "label": "不正防止 (XP)", "description": "INI キー AntiCheatXP" }
   },
   "commands": {
-    "servermsg": {
-      "label": "お知らせ",
-      "description": "全プレイヤーにメッセージを送信",
-      "inputs": {
-        "message": {
-          "label": "メッセージ",
-          "placeholder": "送信するメッセージを入力"
-        }
-      }
-    },
-    "players": {
-      "label": "プレイヤー一覧",
-      "description": "接続中のプレイヤーを表示"
-    },
-    "save": {
-      "label": "ワールド保存",
-      "description": "現在のゲームワールドを保存"
-    },
+    "servermsg": { "label": "お知らせ", "description": "全プレイヤーにメッセージを送信", "inputs": { "message": { "label": "メッセージ", "placeholder": "送信するメッセージを入力" } }, "done": "サーバーがお知らせを送信しました。" },
+    "players": { "label": "プレイヤー一覧", "description": "接続中のプレイヤーを表示", "done": "接続人数 {{count}} 人" },
+    "save": { "label": "ワールド保存", "description": "現在のゲームワールドを保存", "done": "ワールドを保存しました。" },
     "kick": {
+      "done": "プレイヤーキック · サーバー応答を確認",
       "label": "プレイヤーキック",
       "description": "プレイヤーをサーバーからキック",
       "inputs": {
@@ -512,20 +560,7 @@
         }
       }
     },
-    "banuser": {
-      "label": "プレイヤーBAN",
-      "description": "プレイヤーをBANする",
-      "inputs": {
-        "player": {
-          "label": "プレイヤー名",
-          "placeholder": "プレイヤーのユーザー名"
-        },
-        "reason": {
-          "label": "理由",
-          "placeholder": "理由（任意）"
-        }
-      }
-    },
+    "banuser": { "label": "プレイヤーBAN", "description": "プレイヤーをBANする", "done": "プレイヤーをBANしました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "reason": { "label": "理由", "placeholder": "理由（任意）" }, "ip": { "label": "IP も禁止" } } },
     "unbanuser": {
       "label": "BAN解除",
       "description": "プレイヤーのBANを解除",
@@ -534,11 +569,13 @@
           "label": "プレイヤー名",
           "placeholder": "プレイヤーのユーザー名"
         }
-      }
+      },
+      "done": "プレイヤーのBANを解除しました。"
     },
     "adduser": {
       "label": "ユーザー追加",
       "description": "サーバーに新しいユーザーを追加",
+      "done": "アカウントを作成しました。",
       "inputs": {
         "username": {
           "label": "ユーザー名",
@@ -550,20 +587,9 @@
         }
       }
     },
-    "setaccesslevel": {
-      "label": "アクセスレベル設定",
-      "description": "プレイヤーのアクセスレベルを設定",
-      "inputs": {
-        "player": {
-          "label": "プレイヤー名",
-          "placeholder": "プレイヤーのユーザー名"
-        },
-        "level": {
-          "label": "アクセスレベル"
-        }
-      }
-    },
+    "setaccesslevel": { "label": "アクセスレベル設定", "description": "プレイヤーのアクセスレベルを設定", "done": "アクセス権限を変更しました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "level": { "label": "サーバーの役割（一般ユーザーは user）" } } },
     "teleport": {
+      "done": "テレポート · サーバー応答を確認",
       "label": "テレポート",
       "description": "プレイヤーを別のプレイヤーの位置へテレポート",
       "inputs": {
@@ -577,17 +603,9 @@
         }
       }
     },
-    "teleportto": {
-      "label": "座標テレポート",
-      "description": "指定した座標にテレポート",
-      "inputs": {
-        "coords": {
-          "label": "座標",
-          "placeholder": "x,y,z"
-        }
-      }
-    },
+    "teleportto": { "done": "座標テレポート · サーバー応答を確認", "label": "座標テレポート", "description": "指定した座標にテレポート", "inputs": { "coords": { "label": "座標", "placeholder": "x,y,z" }, "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
     "createhorde": {
+      "done": "ゾンビ群生成 · サーバー応答を確認",
       "label": "ゾンビ群生成",
       "description": "プレイヤー付近にゾンビ群を生成",
       "inputs": {
@@ -601,6 +619,7 @@
       }
     },
     "godmod": {
+      "done": "ゴッドモード · サーバー応答を確認",
       "label": "ゴッドモード",
       "description": "プレイヤーを無敵にする",
       "inputs": {
@@ -614,6 +633,7 @@
       }
     },
     "invisible": {
+      "done": "透明化 · サーバー応答を確認",
       "label": "透明化",
       "description": "ゾンビから見えなくする",
       "inputs": {
@@ -626,23 +646,16 @@
         }
       }
     },
-    "startrain": {
-      "label": "雨を降らせる",
-      "description": "サーバーで雨を開始"
-    },
-    "stoprain": {
-      "label": "雨を止める",
-      "description": "サーバーの雨を停止"
-    },
-    "chopper": {
-      "label": "ヘリコプターイベント",
-      "description": "ヘリコプターイベントを発生"
-    },
+    "startrain": { "label": "雨を降らせる", "description": "サーバーで雨を開始", "done": "サーバーが処理を完了しました。", "inputs": { "intensity": { "label": "強度（%）" } } },
+    "stoprain": { "label": "雨を止める", "description": "サーバーの雨を停止", "done": "サーバーが処理を完了しました。" },
+    "chopper": { "label": "ヘリコプターイベント", "description": "ヘリコプターイベントを発生", "done": "サーバーが処理を完了しました。", "inputs": { "action": { "label": "操作" } } },
     "gunshot": {
       "label": "銃声",
-      "description": "銃声を発生"
+      "description": "銃声を発生",
+      "done": "銃声を鳴らしました。"
     },
     "additem": {
+      "done": "アイテム付与 · サーバー応答を確認",
       "label": "アイテム付与",
       "description": "プレイヤーにアイテムを付与",
       "inputs": {
@@ -659,55 +672,133 @@
         }
       }
     },
-    "addxp": {
-      "label": "経験値付与",
-      "description": "プレイヤーに経験値を付与",
-      "inputs": {
-        "player": {
-          "label": "プレイヤー名",
-          "placeholder": "プレイヤーのユーザー名"
-        },
-        "perk": {
-          "label": "パーク名",
-          "placeholder": "例: Woodwork"
-        },
-        "amount": {
-          "label": "XP量"
-        }
-      }
-    },
+    "addxp": { "done": "経験値付与 · サーバー応答を確認", "label": "経験値付与", "description": "プレイヤーに経験値を付与", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "perk": { "label": "パーク名", "placeholder": "例: Woodwork" }, "amount": { "label": "XP量" }, "multiplier": { "label": "経験値倍率を適用" } } },
     "showoptions": {
       "label": "オプション表示",
-      "description": "現在のサーバー設定を表示"
+      "description": "現在のサーバー設定を表示",
+      "done": "サーバー設定を取得しました。"
     },
     "reloadoptions": {
       "label": "オプション再読み込み",
-      "description": "INIからサーバーオプションを再読み込み"
+      "description": "INIからサーバーオプションを再読み込み",
+      "done": "サーバー設定を再読み込みしました。"
     },
-    "changeoption": {
-      "label": "オプション変更",
-      "description": "サーバーオプションをリアルタイムで変更",
+    "changeoption": { "label": "オプション変更", "description": "サーバーオプションをリアルタイムで変更", "inputs": { "option": { "label": "オプション名", "placeholder": "例: MaxPlayers" }, "value": { "label": "新しい値", "placeholder": "新しい値" } }, "done": "サーバーが処理を完了しました。" },
+    "quit": {
+      "label": "停止",
+      "description": "保存して安全にシャットダウン",
+      "done": "サーバーの停止を開始しました。"
+    },
+    "help": { "label": "コマンドのヘルプ", "description": "使い方 help [<topic>]", "done": "ヘルプを取得しました。", "inputs": { "topic": { "label": "項目" } } },
+    "stats": { "label": "サーバー統計", "description": "使い方 stats version / stats list / stats game all", "done": "サーバー統計を取得しました。", "inputs": { "topic": { "label": "項目" }, "detail": { "label": "詳細項目" } } },
+    "list": { "label": "動物の一覧", "description": "使い方 list animals", "done": "動物の一覧を取得しました。", "inputs": { "category": { "label": "種類" } } },
+    "checkModsNeedUpdate": { "label": "Mod の更新を確認", "description": "使い方 checkModsNeedUpdate" },
+    "clear": { "label": "コンソールを消去", "description": "使い方 clear", "done": "サーバーが処理を完了しました。" },
+    "banip": { "label": "IP アドレスを禁止", "description": "使い方 banip <address>", "done": "IPアドレスをBANしました。", "inputs": { "address": { "label": "IPv4 アドレス" } } },
+    "unbanip": { "label": "IP 禁止を解除", "description": "使い方 unbanip <address>", "done": "IPアドレスのBANを解除しました。", "inputs": { "address": { "label": "IPv4 アドレス" } } },
+    "banid": { "label": "Steam ID を禁止", "description": "使い方 banid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 桁）" } } },
+    "unbanid": { "label": "Steam ID の禁止を解除", "description": "使い方 unbanid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 桁）" } } },
+    "addsteamid": { "label": "Steam ID を許可", "description": "使い方 addsteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 桁）" } } },
+    "removesteamid": { "label": "許可リストから Steam ID を削除", "description": "使い方 removesteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID（17 桁）" } } },
+    "voiceban": { "done": "ボイスチャット禁止を設定 · サーバー応答を確認", "label": "ボイスチャット禁止を設定", "description": "使い方 voiceban <player> [-true/-false]", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "value": { "label": "有効" } } },
+    "setpassword": { "label": "アカウントのパスワードを変更", "description": "使い方 setpassword <username> <password>", "done": "パスワードを変更しました。", "inputs": { "username": { "label": "ユーザー名", "placeholder": "アカウントのユーザー名" }, "password": { "label": "パスワード", "placeholder": "アカウントのパスワード" } } },
+    "removeuserfromwhitelist": { "label": "許可リストからプレイヤーを削除", "description": "使い方 removeuserfromwhitelist <player>", "done": "接続許可リストからアカウントを削除しました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "grantadmin": { "label": "管理者権限を付与", "description": "使い方 grantadmin <player>", "done": "管理者権限を付与しました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "removeadmin": { "label": "管理者権限を解除", "description": "使い方 removeadmin <player>", "done": "管理者権限を解除しました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "debugplayer": { "done": "プレイヤーのデバッグを切り替え · サーバー応答を確認", "label": "プレイヤーのデバッグを切り替え", "description": "使い方 debugplayer <player>", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "teleportplayer": { "done": "別のプレイヤーの位置へ移動 · サーバー応答を確認", "label": "別のプレイヤーの位置へ移動", "description": "使い方 teleportplayer <player> <target>", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "target": { "label": "対象", "placeholder": "移動先のプレイヤー" } } },
+    "godmod-self": { "label": "自分の無敵モード", "description": "使い方 godmod [-true/-false]", "inputs": { "value": { "label": "有効" } } },
+    "godmodplayer": { "done": "プレイヤーの無敵モード · サーバー応答を確認", "label": "プレイヤーの無敵モード", "description": "使い方 godmodplayer <player> [-true/-false]", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "value": { "label": "有効" } } },
+    "invisible-self": { "label": "自分の透明モード", "description": "使い方 invisible [-true/-false]", "inputs": { "value": { "label": "有効" } } },
+    "invisibleplayer": { "done": "プレイヤーの透明モード · サーバー応答を確認", "label": "プレイヤーの透明モード", "description": "使い方 invisibleplayer <player> [-true/-false]", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "value": { "label": "有効" } } },
+    "noclip": { "label": "自分のすり抜けモード", "description": "使い方 noclip [-true/-false]", "inputs": { "value": { "label": "有効" } } },
+    "noclipplayer": { "done": "プレイヤーのすり抜けモード · サーバー応答を確認", "label": "プレイヤーのすり抜けモード", "description": "使い方 noclipplayer <player> [-true/-false]", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "value": { "label": "有効" } } },
+    "addkey": { "done": "鍵を付与 · サーバー応答を確認", "label": "鍵を付与", "description": "使い方 addkey <player> <key_id> [<key_name>]", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" }, "key_id": { "label": "鍵の ID" }, "key_name": { "label": "鍵の名前" } } },
+    "addvehicle": { "done": "車両を生成 · サーバー応答を確認", "label": "車両を生成", "description": "使い方 addvehicle <vehicle> <location>", "inputs": { "vehicle": { "label": "車両 ID" }, "location": { "label": "プレイヤーまたは座標（x,y,0）" } } },
+    "removeitem": { "label": "自分のアイテムを削除", "description": "使い方 removeitem <item> <count>", "inputs": { "item": { "label": "アイテムID", "placeholder": "例: Base.Axe" }, "count": { "label": "ゾンビ数" } } },
+    "addtosafehouse": { "done": "セーフハウスにプレイヤーを追加 · サーバー応答を確認", "label": "セーフハウスにプレイヤーを追加", "description": "使い方 addtosafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "セーフハウス名" }, "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "kickfromsafehouse": { "done": "セーフハウスからプレイヤーを除外 · サーバー応答を確認", "label": "セーフハウスからプレイヤーを除外", "description": "使い方 kickfromsafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "セーフハウス名" }, "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "releasesafehouse": { "done": "セーフハウスを解除 · サーバー応答を確認", "label": "セーフハウスを解除", "description": "使い方 releasesafehouse <safehouse>", "inputs": { "safehouse": { "label": "セーフハウス名" } } },
+    "removemapsymbolsforuser": { "label": "プレイヤーの地図記号を削除", "description": "使い方 removemapsymbolsforuser <player>", "done": "マップ記号を整理しました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "alarm": { "label": "現在の部屋の警報を作動", "description": "使い方 alarm" },
+    "startstorm": { "label": "嵐を開始", "description": "使い方 startstorm [<duration>]", "done": "サーバーが処理を完了しました。", "inputs": { "duration": { "label": "持続時間（ゲーム内時間）" } } },
+    "stopweather": { "label": "気象イベントを終了", "description": "使い方 stopweather", "done": "サーバーが処理を完了しました。" },
+    "lightning": { "label": "プレイヤーの近くに雷を落とす", "description": "使い方 lightning <player>", "done": "サーバーが処理を完了しました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "thunder": { "label": "プレイヤーの近くで雷鳴を鳴らす", "description": "使い方 thunder <player>", "done": "サーバーが処理を完了しました。", "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのユーザー名" } } },
+    "setTimeSpeed": { "label": "ゲーム速度を設定", "description": "使い方 setTimeSpeed <speed>", "done": "時間の倍率を設定しました。", "inputs": { "speed": { "label": "時間倍率" } } },
+    "createhorde2": {
+      "label": "指定座標に群れを生成",
+      "description": "使い方 createhorde2 -x X -y Y -z Z -radius R -count N …",
+      "done": "サーバーが処理を完了しました。",
       "inputs": {
-        "option": {
-          "label": "オプション名",
-          "placeholder": "例: MaxPlayers"
+        "x": {
+          "label": "X 座標"
         },
-        "value": {
-          "label": "新しい値",
-          "placeholder": "新しい値"
+        "y": {
+          "label": "Y 座標"
+        },
+        "z": {
+          "label": "Z 座標"
+        },
+        "radius": {
+          "label": "半径（マス）"
+        },
+        "count": {
+          "label": "ゾンビ数"
+        },
+        "outfit": {
+          "label": "衣装"
+        },
+        "crawler": {
+          "label": "這いずり"
+        },
+        "isFallOnFront": {
+          "label": "うつ伏せに倒れる"
+        },
+        "isFakeDead": {
+          "label": "死んだふり"
+        },
+        "knockedDown": {
+          "label": "転倒"
+        },
+        "isInvulnerable": {
+          "label": "無敵"
+        },
+        "isSitting": {
+          "label": "座った状態"
+        },
+        "isRecordingAnims": {
+          "label": "アニメーションを記録"
+        },
+        "isRagdolling": {
+          "label": "ラグドールを有効化"
+        },
+        "onFire": {
+          "label": "炎上"
+        },
+        "isUseless": {
+          "label": "行動不能"
+        },
+        "health": {
+          "label": "体力"
+        },
+        "heightOffset": {
+          "label": "高さの補正"
         }
       }
     },
-    "quit": {
-      "label": "停止",
-      "description": "保存して安全にシャットダウン"
-    }
+    "removezombies": { "label": "指定範囲のゾンビを削除", "description": "使い方 removezombies -x X -y Y -z Z -radius R …", "done": "サーバーが処理を完了しました。", "inputs": { "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "radius": { "label": "半径（マス）" }, "reanimated": { "label": "再生したプレイヤーを対象" }, "remove": { "label": "直接削除" } } },
+    "remove": { "label": "選んだ種類をすべて削除", "description": "使い方 remove animals/zombies/corpses/vehicles", "done": "サーバーが処理を完了しました。", "inputs": { "category": { "label": "種類" } } },
+    "worldgen": { "label": "ワールド生成を制御", "description": "使い方 worldgen start [slow] / recheck / stop / status", "done": "マップ生成状況を確認しました。", "inputs": { "action": { "label": "操作" }, "mode": { "label": "モード" } } },
+    "reloadlua": { "label": "Lua ファイルを再読み込み", "description": "使い方 reloadlua <script>", "done": "Luaファイルを再読み込みしました。", "inputs": { "script": { "label": "Lua ファイル" } } },
+    "reloadalllua": { "label": "全 Lua ファイルを再読み込み", "description": "使い方 reloadalllua", "done": "すべてのLuaファイルを再読み込みしました。" },
+    "log": { "label": "ログレベルを設定", "description": "使い方 log General Warning / log save all", "done": "ログ設定を適用しました。", "inputs": { "category": { "label": "種類" }, "severity": { "label": "ログレベル" } } }
   },
   "errors": {
     "players_unavailable": "プレイヤー一覧を読み取れませんでした",
     "data_home_unavailable": "サーバーデータフォルダーの作成・オープン失敗。フォルダーの場所と権限を確認してください。",
     "settings_write_failed": "サーバーファイルはインストール済みですが、選択した設定の保存失敗: {{error}}",
-    "quote_not_allowed": "名前と理由に二重引用符(\")は使えません",
+    "quote_not_allowed": "引数の中に二重引用符は使えません。",
     "admin_password_required": "初回起動には管理者パスワードが必要です。空のままだと、サーバーがコンソールでパスワードを待って停止します。",
     "no_server_dir": "サーバーのインストールディレクトリなし。サーバー実行ファイルのパスを設定してください。",
     "executable_not_found": "サーバーディレクトリにサーバー実行ファイル(StartServer64.bat または start-server.sh)なし",
@@ -743,12 +834,16 @@
       "steamcmd_not_found": "https://developer.valvesoftware.com/wiki/SteamCMD から SteamCMD をインストールして PATH に追加してください。"
     },
     "command_send_failed": "コマンドの送信に失敗しました: {{error}}",
-    "backup_paths_failed": "バックアップ対象のセーブフォルダー読み込み失敗: {{error}}"
+    "backup_paths_failed": "バックアップ対象のセーブフォルダー読み込み失敗: {{error}}",
+    "version_unknown": "起動ログでゲームのバージョンを確認できません。",
+    "invalid_option": "{{option}} の形式と範囲を確認してください。",
+    "option_not_saved": "保存された {{option}} が指定した値と異なります。",
+    "incompatible_save": "ビルド 41 のワールドを保護するため、ビルド 42 は別のサーバーにインストールしてください。",
+    "install_unverified": "指定したブランチのビルドがインストールされたか SteamCMD で確認できません。"
   },
   "versions": {
     "public": "正式版（既定）",
-    "unstable": "不安定版 (unstable)",
-    "legacy41": "旧ビルド 41 (legacy41)"
+    "pre-release": "先行リリース (pre-release)"
   },
   "messages": {
     "properties_updated": "サーバー設定を更新しました",

@@ -4,11 +4,16 @@
 프로덕션에서 설정이 조용히 무시되는 사고가 발생한다. 이 테스트는
 "필드 이름 한 글자라도 drift하면 즉시 실패"하도록 강제한다.
 """
+import json
 import os
+from pathlib import Path
+import re
 import sys
 
 import pytest
 from unittest import mock
+
+from conformance.patterns import command_patterns
 
 try:
     import tomllib
@@ -24,7 +29,7 @@ def _load_module_toml():
         raw = f.read()
     if raw.startswith(b"\xef\xbb\xbf"):
         raw = raw[3:]
-    return tomllib.loads(raw.decode("utf-8"))
+    return command_patterns(tomllib.loads(raw.decode("utf-8")))
 
 
 # 1. module.toml 자체 무결성
@@ -54,7 +59,7 @@ def test_defaults_for_a_new_server_come_from_module_toml(tmp_path):
     from zomboid import lifecycle
     with mock.patch.object(lifecycle.IniManager, "get_ini_path", return_value=str(tmp_path / "servertest.ini")):
         props = lifecycle.read_properties({})["properties"]
-    assert props["max_players"] == 16
+    assert props["max_players"] == 32
     assert props["public_name"] == "My PZ Server"
     assert props["pvp"] is True
     assert props["speed_limit"] == 70
@@ -417,18 +422,18 @@ def test_commands_go_to_the_console():
     stdin.assert_called_once_with("z", "players")
 
 
-def test_kick_and_ban_show_what_the_server_answered():
-    """데몬은 module 명령의 답에서 message만 호출자에게 돌려준다 (saba-chan command.rs run_module_command).
-    없는 사용자를 추방해도 성공 문구만 보이지 않게, 서버가 콘솔에 찍은 답을 message로 준다"""
+def test_kick_and_ban_keep_the_server_reply_out_of_the_chat_message():
+    """서버 답은 거절 판정에만 넘긴다. 원문과 명령 인수를 채팅에 보내지 않는다."""
     from zomboid import lifecycle
     answered = {"success": True, "data": {"response": "User ghost doesn't exist.", "executed": 'kick "ghost"'}}
     with mock.patch.object(lifecycle, "daemon_stdin_command", return_value=answered):
         result = lifecycle.command({"command": "kick", "args": {"player": "ghost"}, "instance_id": "z"})
-    assert (result["success"], result["message"]) == (True, "User ghost doesn't exist.")
+    assert result["response"] == "User ghost doesn't exist."
+    assert "ghost" not in result.get("message", "") and "data" not in result
     # 서버가 아무 줄도 찍지 않으면(data가 null) 보냈다는 문구
     with mock.patch.object(lifecycle, "daemon_stdin_command", return_value={"success": True, "data": None}):
         result = lifecycle.command({"command": "banuser", "args": {"player": "rj"}, "instance_id": "z"})
-    assert 'banuser "rj"' in result["message"]
+    assert result["success"] and not result.get("response") and "rj" not in result.get("message", "")
 
 
 def test_a_quote_in_kick_input_is_refused_as_an_invalid_argument():
@@ -628,7 +633,7 @@ def test_a_new_server_starts_with_the_password_and_size_chosen_when_creating_it(
 
     home = tmp_path / "data"
     settings = {"cache_dir": str(home), "server_name": "srv", "password": "pw", "max_players": 4, "port": 16300, "ram": 4}
-    with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": True}):
+    with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": True, "verification": "matched"}):
         assert lifecycle.install_server({"install_dir": str(tmp_path / "server"), "settings": settings})["success"]
         ini = home / "Server" / "srv.ini"
         values = lifecycle.IniManager.read(str(ini))
@@ -656,8 +661,8 @@ def test_command_risks_follow_user_rule():
     with open(os.path.join(os.path.dirname(__file__), "module.toml"), "rb") as f:
         fields = {c["name"]: c for c in tomllib.load(f)["commands"]["fields"]}
     risks = {n: c.get("risk") for n, c in fields.items()}
-    expected = {"safe": ("servermsg", "players", "save", "showoptions", "startrain", "stoprain"),
-                "caution": ("teleport", "teleportto", "chopper", "gunshot", "additem", "addxp", "godmod", "invisible"),
+    expected = {"safe": ("players", "save", "showoptions", "startrain", "stoprain"),
+                "caution": ("servermsg", "teleport", "teleportto", "chopper", "gunshot", "additem", "addxp", "godmod", "invisible"),
                 "danger": ("kick", "banuser", "unbanuser", "adduser", "setaccesslevel", "createhorde",
                            "reloadoptions", "changeoption", "quit")}
     for risk, names in expected.items():
@@ -769,7 +774,7 @@ def test_first_install_fails_when_the_selected_settings_cannot_be_written(tmp_pa
     from zomboid import lifecycle
     import extensions.steamcmd
 
-    monkeypatch.setattr(extensions.steamcmd, "install_for_module", lambda *args, **kwargs: {"success": True})
+    monkeypatch.setattr(extensions.steamcmd, "install_for_module", lambda *args, **kwargs: {"success": True, "verification": "matched"})
     def denied(*args, **kwargs):
         raise PermissionError("denied")
 
@@ -786,7 +791,7 @@ def test_install_does_not_hide_a_profile_path_escape(tmp_path, monkeypatch):
     from zomboid import lifecycle
     import extensions.steamcmd
 
-    monkeypatch.setattr(extensions.steamcmd, "install_for_module", lambda *args, **kwargs: {"success": True})
+    monkeypatch.setattr(extensions.steamcmd, "install_for_module", lambda *args, **kwargs: {"success": True, "verification": "matched"})
     with pytest.raises(PathOutside):
         lifecycle.install_server({"install_dir": str(tmp_path / "server"), "settings": {"cache_dir": str(tmp_path / "data"), "server_name": "../other", "password": "private"}})
 
@@ -1047,7 +1052,7 @@ def test_install_reads_the_steam_app_from_module_toml(tmp_path):
     from zomboid import lifecycle
     with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": False}) as install:
         lifecycle.install_server({"install_dir": str(tmp_path / "server"), "use_beta": True})
-    install.assert_called_once_with(lifecycle.MODULE_DIR, str(tmp_path / "server"), beta=None, executable=mock.ANY)
+    install.assert_called_once_with(lifecycle.MODULE_DIR, str(tmp_path / "server"), beta="public", executable=mock.ANY)
     assert _load_module_toml()["install"]["app_id"] == 380870
 
 
@@ -1058,14 +1063,14 @@ def test_list_versions_offers_the_steam_branches():
     from zomboid import lifecycle
     result = lifecycle.list_versions({})
     assert result["success"] is True
-    assert [v["id"] for v in result["versions"]] == ["public", "unstable", "legacy41"]
+    assert [v["id"] for v in result["versions"]] == ["public", "pre-release"]
     assert result["latest"]["release"] == "public"
     assert lifecycle.FUNCTIONS["list_versions"] is lifecycle.list_versions
     locales = os.path.join(lifecycle.MODULE_DIR, "locales")
     for name in os.listdir(locales):
         with open(os.path.join(locales, name), encoding="utf-8") as f:
             names = json.load(f)["versions"]
-        assert set(names) == {"public", "unstable", "legacy41"} and all(names.values()), name
+        assert set(names) == {"public", "pre-release"} and all(names.values()), name
 
 
 def test_install_downloads_the_chosen_branch(tmp_path):
@@ -1073,7 +1078,7 @@ def test_install_downloads_the_chosen_branch(tmp_path):
     목록에 없는 브랜치는 SteamCMD를 부르지 않고 거절한다"""
     from zomboid import lifecycle
     server = str(tmp_path / "server")
-    for branch in ("unstable", "legacy41", "public"):
+    for branch in ("pre-release", "public"):
         with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": False}) as install:
             lifecycle.install_server({"install_dir": server, "version": branch})
         install.assert_called_once_with(lifecycle.MODULE_DIR, server, beta=branch, executable=mock.ANY)
@@ -1330,6 +1335,32 @@ def test_launch_puts_user_jvm_args_before_the_main_class_and_game_args_after(tmp
     assert args.index("-debug") > args.index("zombie.network.GameServer")
 
 
+def test_log_command_needs_an_opted_in_debug_profile(tmp_path, monkeypatch):
+    from zomboid import lifecycle
+    manifest = _load_module_toml()
+    setting = next(f for f in manifest["settings"]["fields"] if f["name"] == "debug_mode")
+    assert setting["default"] is False and setting["restart_required"]
+    field = next(f for f in manifest["commands"]["fields"] if f["name"] == "log")
+    assert field["visible_when"] == {"field": "debug_mode", "equals": True}
+    server = _launchable_server(tmp_path, monkeypatch)
+    config = {"working_dir": str(server), "preview": True}
+    assert "-Ddebug=true" not in lifecycle.get_launch_command(config)["args"]
+    config.update(debug_mode=True, extra_args=["-Ddebug", "-Ddebug=true", "-Ddebug.other=true"])
+    args = lifecycle.get_launch_command(config)["args"]
+    assert args.count("-Ddebug=true") == 1 and "-Ddebug" not in args
+    assert args.index("-Ddebug=true") < args.index("-cp")
+    args = lifecycle.get_launch_command({**config, "debug_mode": False})["args"]
+    assert "-Ddebug" not in args and "-Ddebug=true" not in args and "-Ddebug.other=true" in args
+
+
+def test_import_preserves_the_script_debug_profile_as_a_setting(tmp_path, monkeypatch):
+    from zomboid import lifecycle
+    server = _user_script_server(tmp_path, monkeypatch,
+                                 '".\\jre64\\bin\\java.exe" -Ddebug=true -cp java/ zombie.network.GameServer\n')
+    settings, extra = lifecycle._script_settings(str(server))
+    assert settings["debug_mode"] and "-Ddebug=true" not in extra
+
+
 def test_import_keeps_the_scripts_own_jvm_args_as_extra_args(tmp_path, monkeypatch):
     """Steam 업데이트가 StartServer64.bat을 공식 내용으로 되돌려도, 쓰던 스크립트에 더했던 JVM 인자(자바 모드 로더 등)가
     남도록 가져오기에서 추가 실행 인자로 옮긴다. 공식 스크립트의 인자와 사바쨩이 정하는 메모리·GC·데이터 폴더는 옮기지 않는다"""
@@ -1496,3 +1527,363 @@ def test_an_unreadable_ini_is_an_error_not_empty_settings(tmp_path, monkeypatch)
         lifecycle.read_properties({"cache_dir": str(tmp_path)})
 
 
+
+# B42.23.0 전용 서버의 활성 CommandBase 클래스 65개. help에 없는 네 관리 명령도 포함한다.
+def test_4223_server_commands_and_aliases():
+    expected = set("""
+        additem addkey addsteamid addtosafehouse adduser addvehicle addxp alarm banid banip banuser
+        changeoption checkModsNeedUpdate chopper clear createhorde createhorde2 debugplayer godmod
+        godmodplayer grantadmin gunshot help invisible invisibleplayer kick kickfromsafehouse lightning
+        list log noclip noclipplayer players quit releasesafehouse reloadalllua reloadlua reloadoptions
+        remove removeadmin removeitem removemapsymbolsforuser removesteamid removeuserfromwhitelist
+        removezombies save servermsg setTimeSpeed setaccesslevel setpassword showoptions startrain
+        startstorm stats stoprain stopweather teleport teleportplayer teleportto thunder unbanid
+        unbanip unbanuser voiceban worldgen
+    """.split())
+    manifest = _load_module_toml()
+    cmds = {c["name"]: c for c in manifest["commands"]["fields"]}
+    assert expected <= cmds.keys()
+    for name, alias in {"kick": "kickuser", "godmodplayer": "godmodeplayer", "teleport": "tp",
+                        "teleportplayer": "tpp", "teleportto": "tpto", "reloadalllua": "reloadluaall",
+                        "setTimeSpeed": "sts"}.items():
+        assert alias in manifest["aliases"]["commands"][name]["aliases"]
+    for name in ("adduser", "setpassword", "changeoption", "grantadmin", "removeadmin", "reloadlua", "worldgen"):
+        assert cmds[name]["risk"] == "danger" and not cmds[name]["remote"]
+    for name in ("adduser", "setpassword"):
+        assert cmds[name]["inputs"][1]["type"] == "password"
+    for name, count in (("additem", 100), ("createhorde", 500), ("startrain", 100)):
+        amount = next(i for i in cmds[name]["inputs"] if i["name"] in ("count", "intensity"))
+        assert (amount["type"], amount["min"], amount["max"]) == ("integer", 1, count)
+    role = cmds["setaccesslevel"]["inputs"][1]
+    assert role["type"] == "text" and re.fullmatch(role["pattern"], "user") and re.fullmatch(role["pattern"], "Host_2")
+    assert not re.fullmatch(role["pattern"], "user admin")
+    assert cmds["teleportto"]["inputs"][0]["name"] == "player"
+    assert cmds["teleportto"]["inputs"][0]["required"]
+    assert cmds["teleportto"]["inputs"][0]["syntax"] == "quoted"
+    coords = cmds["teleportto"]["inputs"][1]["pattern"]
+    assert re.fullmatch(coords, "10000,11000,-1") and not re.fullmatch(coords, "10000,11000,0,1")
+
+
+@pytest.mark.parametrize("name", ["godmod", "invisible"])
+@pytest.mark.parametrize("version,suffix", [("41.78.16", ""), ("42.23.0", "player"), (None, "player")])
+@pytest.mark.parametrize("enabled", ["true", "false"])
+def test_target_modes_use_the_installed_build(version, suffix, name, enabled, monkeypatch):
+    from zomboid import lifecycle
+    send = mock.Mock(return_value={"data": {}})
+    monkeypatch.setattr(lifecycle, "daemon_stdin_command", send)
+    result = lifecycle.command({"instance_id": "trial", "server_version": version, "command": name,
+                                "args": {"player": "Trial Guest", "value": enabled}})
+    assert result["success"]
+    send.assert_called_once_with("trial", f'{name}{suffix} "Trial Guest" -{enabled}')
+
+
+def test_player_and_world_commands_recognize_only_server_results():
+    commands = _load_module_toml()["commands"]
+    fields = {f["name"]: f for f in commands["fields"]}
+    head = "LOG  : General      f:0 st:58,865,426> "
+    for name, text in (
+        ("debugplayer", "debug on"), ("kick", "User Trial Guest kicked."),
+        ("voiceban", "User Trial Guest voice is unbanned."),
+        ("teleport", "teleported Trial Guest to Second Guest"),
+        ("teleportplayer", "teleported Trial Guest to Second Guest"),
+        ("teleportto", "Trial Guest teleported to 10000,11000,0 please wait two seconds to show the map around you."),
+        ("godmod", "User Trial Guest is now invincible."), ("godmodplayer", "User Trial Guest is no longer invincible."),
+        ("invisible", "User Trial Guest is now invisible."), ("invisibleplayer", "User Trial Guest is no longer invisible."),
+        ("noclipplayer", "User Trial Guest won't collide."),
+        ("additem", "Item Base.Axe Added in Trial Guest's inventory."),
+        ("addkey", "Key 1 Added in Trial Guest's inventory."),
+        ("addxp", "Added 1 Woodwork xp's to Trial Guest"),
+        ("addvehicle", "Vehicle spawned"),
+        ("addtosafehouse", "Player Trial Guest invited to safehouse Test House"),
+        ("kickfromsafehouse", "Player Trial Guest kicked from a safehouse Test House"),
+        ("releasesafehouse", "Safehouse Test House released"),
+        ("createhorde", "Horde spawned."),
+    ):
+        reply = re.compile(fields[name]["reply_pattern"])
+        assert reply.search(head + text) and reply.search(text), name
+        assert not reply.search(head + "<Alex> " + text), name
+        assert not any(re.search(p, head + text) for p in commands["failure_patterns"])
+    for answer in ("No connection for player Trial Guest", "This user can't be kicked.",
+                   "Item Base.Absent doesn't exist.", 'Unknown vehicle script "Base.Absent"',
+                   "ERROR: I can not spawn the vehicle. Invalid position. Try to change position.",
+                   "invalid outfit Absent", "Cannot find player with username Trial Guest",
+                   "Player Trial Guest not a member of safehouse Test House"):
+        assert any(re.search(p, head + answer) for p in commands["failure_patterns"]), answer
+        assert not any(re.search(p, head + "<Guest> " + answer) for p in commands["failure_patterns"])
+
+
+def test_4223_server_failure_and_save_evidence_excludes_echoes():
+    manifest = _load_module_toml()
+    head = "LOG  : General      f:0 st:58,865,426> "
+    failures = manifest["commands"]["failure_patterns"]
+    for answer in ("User Trial Guest not found.", "User Trial Guest doesn't exist.", "Can't find player Trial Guest",
+                   "Unknown command trial", "Invalid intensity value", "Invalid location 10000,11000,0",
+                   'Set log level. Use /log general "log severity"', "No such user", "Wrong arguments!",
+                   "Access Level '' unknown, list of access level: banned, user, priority, observer, gm, moderator, admin"):
+        for prefix in ("", head):
+            assert any(re.search(pattern, prefix + answer) for pattern in failures), answer
+    assert not any(re.search(pattern, head + 'command entered via server console (System.in): "kick Unknown command trial"')
+                   for pattern in failures)
+    failure = ("ERROR: General f:0 st:2,447,955> GameServer.main> Exception thrown\n"
+               "\tjava.lang.NullPointerException\n\tStack trace:\n"
+               "\t\tzombie.commands.serverCommands.LogCommand.process(LogCommand.java:66)")
+    assert any(re.search(p, failure) for p in failures)
+    warning = ("ERROR: General f:0 st:2,447,955> Lua(Vanilla).boulders.lua> Exception thrown\n"
+               "\tzombie.commands.serverCommands.ReloadAllLuaCommand.Command(ReloadAllLuaCommand.java:28)\n"
+               "Lua files reloaded")
+    assert not any(re.search(p, warning) for p in failures)
+    assert not any(re.search(p, head + "Translator.reportMissingArgumentsFromPastAbuse> Exception thrown") for p in failures)
+    done = manifest["backup"]["save_done_pattern"]
+    assert re.search(done, head + "Saving finish")
+    assert not re.search(done, head + "World saved")
+    assert not re.search(done, head + 'command entered via server console (System.in): "servermsg Saving finish"')
+
+
+def test_4223_console_and_rcon_settings_hide_private_values():
+    rules = _load_module_toml()["commands"]["redact_patterns"]
+    for key in ("WebhookAddress", "DiscordToken", "Password", "RCONPassword", "AdminPassword"):
+        for line in (f"* {key}=private value", f"LOG : General f:1> Option : {key} is now : private value"):
+            assert any(match.group("secret") == "private value" for p in rules if (match := re.search(p, line)))
+    assert not any(re.search(p, "* PVP=false") for p in rules)
+
+
+def test_4223_confirmed_command_output_stops_before_other_log_lines():
+    fields = {c["name"]: c for c in _load_module_toml()["commands"]["fields"]}
+    head = "LOG  : General      f:0 st:60,147,364> "
+    for name, answer in [
+        ("help", "Teleport to coordinates. Use /teleportto x,y,z. Example /teleportto 10000,11000,0"),
+        ("help", 'Give an item to a player. Count is optional. Use: /additem "username" "module.item"'),
+        ("help", "Use /lightning \"username\", username is optional except from the server console"),
+        ("help", "Save the current world"),
+        ("help", "List of server commands : \n* additem : Add an item\n* addxp : Add XP"),
+        ("help", "List all connected players"),
+        ("showoptions", "List of Server Options:\r\n* PVP=true\r\n* WebhookAddress=***"),
+        ("stats", "game, performance, pool, connection, network,"),
+        ("stats", "zombies-loaded: 0.0\nanimals-instances: 12.0"),
+        ("list", "Server animals list:"),
+        ("banuser", "System banned user Trial Guest"), ("unbanuser", "System unbanned user Trial Guest"),
+        ("banip", "System banned IP 192.0.2.92"), ("unbanip", "System unbanned IP 192.0.2.92"),
+        ("removemapsymbolsforuser", "removed 0 symbols"), ("gunshot", "Gunshot fired"),
+        ("setTimeSpeed", "Multiplier was set on the following value: 1.0"),
+        ("worldgen", "Generating map: 0/0 using 16 threads"), ("reloadoptions", "Options reloaded"),
+        ("reloadlua", "Lua file reloaded"), ("reloadalllua", "Lua files reloaded"),
+        ("log", 'Debug type "general" log level is set to "general"'), ("log", "DebugLog save succeeded"),
+        ("quit", "Quit"),
+    ]:
+        pattern = fields[name]["reply_pattern"]
+        assert re.search(pattern, head + answer + "\n" + head + "other activity").group() == head + answer
+        assert not re.search(pattern, head + 'command entered via server console (System.in): "servermsg '
+                             + answer.splitlines()[0] + '"')
+    for other in ("null", "Unknown command /TrialNoSuchCommand", "Player Trial entered /help", "Saving finish"):
+        assert not re.search(fields["help"]["reply_pattern"], head + other)
+
+
+def test_4223_options_use_the_server_keys_and_preserve_legacy_data(tmp_path):
+    from zomboid import lifecycle
+    from daemon_rcon import setting_file_keys
+    fields = {f.get("file_key"): f for f in _load_module_toml()["settings"]["fields"]}
+    assert fields["SteamScoreboard"]["type"] == "boolean"
+    for key, ceiling in (("SpeedLimit", 150), ("ItemNumbersLimitPerContainer", 9000),
+                         ("FastForwardMultiplier", 100), ("MaxPlayers", 254)):
+        assert fields[key]["max"] == ceiling
+    active = set(setting_file_keys(MODULE_DIR, version="42.23.0").values())
+    assert {"DiscordChatChannel", "DiscordLogChannel", "DiscordCommandChannel", "DisableSafehouseWhenOwnerConnected",
+            "SafehouseAllowTrepass", "BackupsPeriod", "AntiCheatXP", "MaxPacketsPerSecond"} <= active
+    assert not active.intersection({"RCONPassword", "RCONPort", "HoursForLootRespawn", "DiscordChannel", "DiscordChannelID"})
+    old = set(setting_file_keys(MODULE_DIR, version="41.78.16").values())
+    assert {"DiscordChannel", "DiscordChannelID"} <= old and "DiscordChatChannel" not in old
+    config = {"server_version": "42.23.0", "cache_dir": str(tmp_path)}
+    ini = tmp_path / "Server" / "servertest.ini"
+    ini.parent.mkdir()
+    ini.write_bytes(b"# existing\r\nDiscordChannel=legacy\r\nThirdPartyKey=preserve\r\nSteamScoreboard=false\r\n")
+    result = lifecycle.configure({**config, "settings": {"discord_channel": "skip", "discord_chat_channel": "test",
+                                                      "steam_scoreboard": True, "speed_limit": 130.5}})
+    assert result["success"]
+    assert b"DiscordChannel=legacy\r\nThirdPartyKey=preserve\r\n" in ini.read_bytes()
+    settings = lifecycle.read_properties(config)["properties"]
+    assert settings["steam_scoreboard"] is True and settings["speed_limit"] == 130.5
+    assert settings["discord_chat_channel"] == "test" and "discord_channel" not in settings
+    before = ini.read_bytes()
+    for item in ({"speed_limit": 151}, {"item_numbers_limit_per_container": 9001}, {"max_players": 3.5},
+                 {"fast_forward_multiplier": 101}, {"steam_scoreboard": "maybe"}):
+        assert not lifecycle.configure({**config, "settings": item})["success"]
+        assert ini.read_bytes() == before
+
+
+def test_a_write_without_matching_ini_readback_fails(tmp_path, monkeypatch):
+    from zomboid import lifecycle
+    monkeypatch.setattr(lifecycle.IniManager, "update", lambda *a: None)
+    result = lifecycle.configure({"cache_dir": str(tmp_path), "settings": {"max_players": 12}})
+    assert not result["success"]
+
+
+def test_4223_install_uses_the_startup_version_and_leaves_legacy_world_alone(tmp_path):
+    from zomboid import lifecycle
+    home = tmp_path / "instance"
+    home.mkdir()
+    config = {"cache_dir": str(home)}
+    assert not lifecycle.get_installed_version(config)["success"]
+    log = home / "server-console.txt"
+    log.write_text('LOG  : General      f:0 st:58,802,706> version=42.23.0 bda9fe80f6 integrity=pending demo=false\n')
+    assert lifecycle.get_installed_version(config)["version"] == "42.23.0"
+    log.write_text('LOG  : General      f:0 st:58,802,706> version=41.78.16 demo=false\n')
+    (home / "Saves" / "Multiplayer" / "servertest").mkdir(parents=True)
+    with mock.patch("extensions.steamcmd.install_for_module") as install:
+        result = lifecycle.install_server({"install_dir": str(tmp_path / "server"), "version": "public", "settings": config})
+    install.assert_not_called()
+    assert not result["success"]
+
+
+@pytest.mark.parametrize("branch", ["legacy41", "unstable", "legacy41backup"])
+def test_no_silent_fallback_from_a_retired_steam_branch(tmp_path, branch):
+    from zomboid import lifecycle
+    with mock.patch("extensions.steamcmd.install_for_module") as install:
+        result = lifecycle.install_server({"install_dir": str(tmp_path), "version": branch})
+    install.assert_not_called()
+    assert not result["success"]
+
+
+def test_no_settings_write_after_an_unverified_steam_install(tmp_path):
+    from zomboid import lifecycle
+    with mock.patch("extensions.steamcmd.install_for_module", return_value={"success": True, "verification": "mismatch"}):
+        result = lifecycle.install_server({"install_dir": str(tmp_path / "server"), "version": "pre-release",
+                                           "settings": {"cache_dir": str(tmp_path), "max_players": 10}})
+    assert not result["success"] and not (tmp_path / "Server").exists()
+
+
+def test_4223_runtime_options_follow_the_settings_whitelist(monkeypatch):
+    from zomboid import lifecycle
+    send = mock.Mock(return_value={"data": {"response": "Option : PVP is now : false"}})
+    monkeypatch.setattr(lifecycle, "daemon_stdin_command", send)
+    def change(option, value):
+        return lifecycle.command({"command": "changeoption", "instance_id": "trial", "server_version": "42.23.0",
+                                  "args": {"option": option, "value": value}})
+    for key, value in (("RCONPort", "27020"), ("RCONPassword", "x"), ("Password", "x"),
+                       ("DiscordToken", "x"), ("NoSuchOption", "1"), ("SpeedLimit", "151"), ("PVP", "maybe"),
+                       ("DiscordChannel", "old"), ("PublicName", 'test" extra'), ("MaxPlayers", "3.5")):
+        assert not change(key, value)["success"]
+    send.assert_not_called()
+    assert change("PVP", "false")["success"]
+    send.assert_called_once_with("trial", 'changeoption PVP "false"')
+
+
+def test_4223_optional_horde_flags_and_ban_ip(monkeypatch):
+    from zomboid import lifecycle
+    send = mock.Mock(return_value={"data": {}})
+    monkeypatch.setattr(lifecycle, "daemon_stdin_command", send)
+    args = {"x": 10000, "y": 11000, "z": 0, "radius": 5, "count": 1, "outfit": "Police", "crawler": False}
+    assert lifecycle.command({"command": "createhorde2", "instance_id": "trial", "args": args})["success"]
+    sent = send.call_args.args[1]
+    for part in ("-x 10000", "-y 11000", "-z 0", "-radius 5", "-count 1", '-outfit "Police"', "-crawler false"):
+        assert part in sent
+    assert "-health" not in sent
+    assert lifecycle.command({"command": "banuser", "instance_id": "trial",
+                              "args": {"player": "Trial Guest", "ip": True, "reason": "first test"}})["success"]
+    send.assert_called_with("trial", 'banuser "Trial Guest" -ip -r "first test"')
+    count = send.call_count
+    assert not lifecycle.command({"command": "createhorde2", "instance_id": "trial",
+                                  "args": {**args, "outfit": 'Police" -onFire true'}})["success"]
+    assert not lifecycle.command({"command": "kick", "instance_id": "trial", "args": {"player": "a\nquit"}})["success"]
+    assert send.call_count == count
+
+
+def test_4223_player_response_needs_the_server_log_prefix(monkeypatch):
+    lifecycle, _ = _players_reply(monkeypatch, 'LOG  : General      f:0 st:1> command entered via server console '
+                                             '(System.in): "servermsg Players connected (2):"\n'
+                                             'LOG  : General      f:0 st:2> Players connected (0):')
+    result = lifecycle.player_count({"instance_id": "trial", "players_detail": True})
+    assert result["online"] == 0 and result["players"] == []
+
+
+def test_account_and_option_console_echoes_hide_sensitive_values():
+    patterns = _load_module_toml()["commands"]["redact_patterns"]
+    for line in ('LOG  : General f:0 st:1> command entered via server console (System.in): "adduser "Trial guest" "synthetic value""',
+                 'setpassword trial "synthetic value"', 'changeoption DiscordToken "synthetic value"',
+                 'LOG  : General f:0 st:62,265,804> Your new password is synthetic value'):
+        matches = [m for pat in patterns if (m := re.search(pat, line))]
+        assert any("synthetic value" in m["secret"] for m in matches)
+    assert not any(re.search(pat, "help adduser") for pat in patterns)
+
+
+def test_avatar_only_forms_do_not_run_on_the_server():
+    cmds = {c["name"]: c for c in _load_module_toml()["commands"]["fields"]}
+    for name in ("godmod-self", "invisible-self", "noclip", "alarm", "removeitem"):
+        assert cmds[name]["method"] == "in_game" and cmds[name]["remote"] is False
+    for name in ("godmodplayer", "invisibleplayer", "noclipplayer", "teleportto"):
+        assert cmds[name]["method"] == "console" and cmds[name]["inputs"][0]["name"] == "player"
+
+
+def test_only_the_reply_confirms_execution_and_counts_are_safe():
+    fields = {c["name"]: c for c in _load_module_toml()["commands"]["fields"]}
+    head = "LOG  : General      f:0 st:60,147,364> "
+    assert any(re.search(p, head + "A user with this name already exists") for p in _load_module_toml()["commands"]["failure_patterns"])
+    for name, answer in (("adduser", "User QAAccount created with password"),
+                         ("setpassword", "Your new password is ***"),
+                         ("removeuserfromwhitelist", "User QAAccount removed from white list"),
+                         ("servermsg", "Message sent."), ("save", "Saving finish"), ("startrain", "Rain started"),
+                         ("changeoption", "Option : PVP is now : false"), ("stopweather", "Weather stopped")):
+        pattern = fields[name]["reply_pattern"]
+        assert re.search(pattern, head + answer)
+        assert not re.search(pattern, head + 'command entered via server console (System.in): "servermsg ' + answer + '"')
+    assert not re.search(fields["save"]["reply_pattern"], head + "World saved")
+    result = re.search(fields["players"]["reply_pattern"], head + "Players connected (0): ")
+    assert result.groupdict() == {"count": "0"}
+
+
+def test_all_registered_settings_and_commands_have_localized_labels():
+    manifest = _load_module_toml()
+    for filename in (Path(MODULE_DIR) / "locales").glob("*.json"):
+        locale = json.loads(filename.read_text(encoding="utf-8"))
+        for section in ("settings", "commands"):
+            for field in manifest[section]["fields"]:
+                label = locale[section][field["name"]]
+                assert label["label"], (filename, field["name"])
+                for arg in field.get("inputs", []):
+                    assert label["inputs"][arg["name"]]["label"], (filename, field["name"], arg)
+
+
+def test_update_keeps_the_selected_branch_and_rejects_retired_branches(tmp_path):
+    from zomboid import lifecycle
+    config = {"install_dir": str(tmp_path / "server"), "settings": {"cache_dir": str(tmp_path)}}
+    with mock.patch("extensions.steamcmd.install_for_module",
+                    return_value={"success": True, "verification": "matched"}) as install:
+        assert not lifecycle.install_server({**config, "install_branch": "unstable"})["success"]
+        install.assert_not_called()
+        assert lifecycle.install_server({**config, "install_branch": "pre-release"})["success"]
+        assert install.call_args.kwargs["beta"] == "pre-release"
+
+
+def test_revoke_admin_uses_the_role_the_server_accepts_and_recognizes_confirmation():
+    from zomboid import lifecycle
+    cfg = {"command": "removeadmin", "prepare_only": True, "server_version": "42.23.0",
+           "args": {"player": "Trial User"}}
+    assert lifecycle.command(cfg) == {"success": True, "line": 'setaccesslevel "Trial User" user'}
+    assert lifecycle.command({**cfg, "server_version": "41.78.16"})["line"] == 'removeadmin "Trial User"'
+    fields = {f["name"]: f for f in _load_module_toml()["commands"]["fields"]}
+    head = "LOG  : General      f:0 st:65,856,101> "
+    for command, level in (("removeadmin", "user"), ("grantadmin", "admin"), ("setaccesslevel", "moderator")):
+        reply = re.compile(fields[command]["reply_pattern"])
+        assert reply.search(head + f"User Trial User is now {level}")
+        assert not reply.search(head + f"command entered via server console (System.in): User Trial User is now {level}")
+
+
+def test_format_command_leaves_console_delivery_to_the_daemon():
+    from zomboid import lifecycle
+    cfg = {"command": "godmod", "prepare_only": True, "server_version": "42.23.0",
+           "args": {"player": "Trial User", "value": False}}
+    assert lifecycle.command(cfg) == {"success": True, "line": 'godmodplayer "Trial User" -false'}
+    cfg["args"]["player"] = 'in"valid'
+    assert lifecycle.command(cfg)["success"] is False
+
+
+def test_module_hook_rejects_unknown_commands_and_never_quotes_sensitive_input(monkeypatch):
+    from zomboid import lifecycle
+    send = mock.Mock(return_value={"data": {}})
+    monkeypatch.setattr(lifecycle, "daemon_stdin_command", send)
+    config = {"instance_id": "test"}
+    refused = lifecycle.command({**config, "command": "changeoption",
+                                 "args": {"option": "Password", "value": 'fake" test'}})
+    assert not refused["success"] and "fake" not in str(refused)
+    for name in ("not-known", "help\nquit", "godmod-self", "setpassword"):
+        assert not lifecycle.command({**config, "command": name})["success"]
+    send.assert_not_called()

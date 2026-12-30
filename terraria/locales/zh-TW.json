@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "說明",
+      "done": "主控台已顯示可用的命令。",
       "description": "列出伺服器指令"
     },
     "playing": {
       "label": "玩家清單",
+      "done": "{{summary}}",
       "description": "列出線上玩家"
     },
     "clear": {
       "label": "清除主控台",
       "description": "清除伺服器主控台"
     },
+    "fps": {
+      "label": "伺服器影格率",
+      "description": "在主控台顯示或隱藏伺服器影格率。"
+    },
     "save": {
       "label": "儲存世界",
       "description": "儲存世界"
     },
     "say": {
+      "done": "公告 · 伺服器已確認",
       "label": "公告",
       "description": "向所有玩家傳送訊息",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "版本",
+      "done": "版本為 {{value}}。",
       "description": "顯示伺服器版本"
     },
     "time": {
       "label": "遊戲時間",
+      "done": "遊戲時間為 {{value}}。",
       "description": "顯示遊戲時間"
     },
     "port": {
       "label": "連接埠",
+      "done": "連接埠為 {{value}}。",
       "description": "顯示監聽連接埠"
     },
     "maxplayers": {
       "label": "最大玩家數",
+      "done": "最大玩家數為 {{value}}。",
       "description": "顯示玩家上限"
     },
     "motd": {
       "label": "每日訊息",
-      "description": "顯示每日訊息"
+      "done": "每日訊息為 {{value}}。",
+      "description": "查看或修改今日訊息，修改內容在下次重新啟動前有效。",
+      "inputs": {
+        "message": {
+          "label": "新訊息"
+        }
+      }
     },
     "password": {
-      "label": "顯示密碼",
-      "description": "在伺服器主控台顯示密碼"
+      "done": "伺服器密碼 · 伺服器已確認",
+      "label": "伺服器密碼",
+      "description": "查詢或修改密碼，修改內容在下次重新啟動前有效。主控台回應已隱藏。",
+      "inputs": {
+        "password": {
+          "label": "新密碼"
+        }
+      }
     },
     "dawn": {
       "label": "黎明",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "穩定液體",
+      "done": "伺服器已開始穩定水流。",
       "description": "讓世界中的水全部穩定"
     },
     "kick": {
+      "done": "踢出玩家 · 伺服器已確認",
       "label": "踢出玩家",
       "description": "將玩家踢出伺服器",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "封鎖玩家 · 伺服器已確認",
       "label": "封鎖玩家",
       "description": "封鎖玩家（寫入封鎖清單）",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "顯示種子",
+      "done": "顯示種子為 {{value}}。",
       "description": "顯示目前世界種子"
     }
   },

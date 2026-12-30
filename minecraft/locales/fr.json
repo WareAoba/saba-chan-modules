@@ -39,6 +39,12 @@
     "enable_jmx_monitoring": { "label": "Surveillance JMX", "description": "Activer la surveillance JMX (expose un MBean)" },
     "enable_query": { "label": "Activer Query", "description": "Activer le protocole de requête GameSpy4" },
     "enable_status": { "label": "Afficher le statut", "description": "Afficher le serveur dans la liste des serveurs multijoueur" },
+    "enable_legacy_status": { "label": "Anciennes requêtes de statut", "description": "Autorise les requêtes de statut et le ping des clients antérieurs à la version 1.7." },
+    "status_contact_details": { "label": "Coordonnées publiques", "description": "Ces informations figurent dans la réponse de statut. Saisissez uniquement des coordonnées publiques." },
+    "allowed_connection_ids": { "label": "Identifiants de connexion autorisés", "description": "Séparez les identifiants par des virgules. Si cette liste est remplie, les requêtes de statut et les connexions exigent un identifiant correspondant." },
+    "key_rotation_period_seconds": { "label": "Renouvellement des clés (secondes)", "description": "Intervalle minimal entre les changements de clé pour les nouvelles connexions. Avec 0, chaque connexion utilise une nouvelle clé." },
+    "chat_spam_threshold_seconds": { "label": "Seuil de spam du chat (secondes)", "description": "Déconnecte le joueur lorsque le seuil de spam du chat est atteint. 0 désactive la limite." },
+    "command_spam_threshold_seconds": { "label": "Seuil de spam des commandes (secondes)", "description": "Déconnecte le joueur lorsque le seuil de spam des commandes est atteint. 0 désactive la limite." },
     "enforce_secure_profile": { "label": "Imposer le profil sécurisé", "description": "Exiger des joueurs une clé publique signée par Mojang" },
     "entity_broadcast_range_percentage": { "label": "Portée des entités %", "description": "Distance à laquelle les mobs et autres entités sont envoyés aux joueurs, en pourcentage de la valeur par défaut (10-1000)" },
     "force_gamemode": { "label": "Forcer le mode de jeu", "description": "Imposer le mode de jeu par défaut à la connexion d'un joueur" },
@@ -91,41 +97,48 @@
   },
   "commands": {
     "say": {
+      "done": "Annoncer · Confirmation du serveur",
       "label": "Annoncer",
       "description": "Envoyer un message à tous les joueurs",
       "inputs": { "message": { "label": "Message", "placeholder": "Entrez le message à envoyer" } }
     },
     "give": {
+      "done": "Donner un objet · Confirmation du serveur",
       "label": "Donner un objet",
       "description": "Donner un objet à un joueur",
       "inputs": { "player": { "label": "Nom du joueur", "placeholder": "Pseudo du joueur" }, "item": { "label": "ID de l'objet", "placeholder": "Ex: diamond, iron_ore" }, "amount": { "label": "Quantité" } }
     },
-    "save-all": { "label": "Sauvegarder le monde", "description": "Sauvegarder le monde du jeu" },
-    "save-flush": { "label": "Enregistrer sur le disque", "description": "Enregistre le monde et attend que tous les chunks soient écrits sur le disque" },
-    "save-off": { "label": "Suspendre la sauvegarde auto", "description": "Le serveur ne sauvegarde plus le monde automatiquement" },
-    "save-on": { "label": "Reprendre la sauvegarde auto", "description": "Le serveur sauvegarde de nouveau le monde automatiquement" },
-    "list": { "label": "Liste des joueurs", "description": "Voir la liste des joueurs connectés" },
+    "save-all": { "done": "Sauvegarder le monde · Confirmation du serveur", "label": "Sauvegarder le monde", "description": "Sauvegarder le monde du jeu" },
+    "save-flush": { "done": "Enregistrer sur le disque · Confirmation du serveur", "label": "Enregistrer sur le disque", "description": "Enregistre le monde et attend que tous les chunks soient écrits sur le disque" },
+    "save-off": { "done": "Suspendre la sauvegarde auto · Confirmation du serveur", "label": "Suspendre la sauvegarde auto", "description": "Le serveur ne sauvegarde plus le monde automatiquement" },
+    "save-on": { "done": "Reprendre la sauvegarde auto · Confirmation du serveur", "label": "Reprendre la sauvegarde auto", "description": "Le serveur sauvegarde de nouveau le monde automatiquement" },
+    "list": { "done": "Liste des joueurs · {{online}} / {{capacity}}", "label": "Liste des joueurs", "description": "Voir la liste des joueurs connectés", "inputs": { "format": { "label": "Format" } } },
     "weather": {
+      "done": "Changer la météo · Confirmation du serveur",
       "label": "Changer la météo",
-      "description": "Changer la météo du serveur",
-      "inputs": { "type": { "label": "Météo" }, "duration": { "label": "Durée (secondes)" } }
+      "description": "Changer la météo. Un nombre indique des secondes. Depuis la 1.19.4, s, t et d indiquent les secondes, ticks et jours de jeu.",
+      "inputs": { "type": { "label": "Météo" }, "duration": { "label": "Durée (secondes)", "placeholder": "60, 60s, 1200t, 1d" } }
     },
     "difficulty": {
-      "label": "Changer la difficulté",
-      "description": "Changer la difficulté du jeu",
+      "done": "Difficulté · {{level}}",
+      "label": "Difficulté",
+      "description": "Afficher la difficulté ou choisir un niveau pour la modifier.",
       "inputs": { "level": { "label": "Difficulté" } }
     },
     "gamemode": {
+      "done": "Changer le mode de jeu · Confirmation du serveur",
       "label": "Changer le mode de jeu",
       "description": "Changer le mode de jeu d'un joueur",
       "inputs": { "mode": { "label": "Mode de jeu" }, "player": { "label": "Nom du joueur" } }
     },
     "time": {
+      "done": "Régler l'heure · Confirmation du serveur",
       "label": "Régler l'heure",
       "description": "Changer l'heure du jour",
       "inputs": { "value": { "label": "Heure" } }
     },
     "gamerule": {
+      "done": "Règle de jeu · {{rule}} = {{value}}",
       "label": "Règle de jeu",
       "description": "Modifier une règle de jeu, ou afficher sa valeur actuelle dans la console du serveur si la valeur est vide",
       "inputs": {
@@ -134,56 +147,481 @@
       }
     },
     "tp": {
+      "done": "Téléporter · Confirmation du serveur",
       "label": "Téléporter",
       "description": "Téléporter un joueur",
       "inputs": { "player": { "label": "Joueur" }, "target": { "label": "Destination" } }
     },
     "kick": {
+      "done": "Expulser un joueur · Confirmation du serveur",
       "label": "Expulser un joueur",
       "description": "Expulser un joueur du serveur",
       "inputs": { "player": { "label": "Nom du joueur" }, "reason": { "label": "Raison" } }
     },
     "ban": {
+      "done": "Bannir un joueur · Confirmation du serveur",
       "label": "Bannir un joueur",
       "description": "Bannir un joueur du serveur",
       "inputs": { "player": { "label": "Nom du joueur" }, "reason": { "label": "Raison" } }
     },
     "pardon": {
+      "done": "Débannir un joueur · Confirmation du serveur",
       "label": "Débannir un joueur",
       "description": "Lever le bannissement d'un joueur",
       "inputs": { "player": { "label": "Nom du joueur" } }
     },
     "op": {
+      "done": "Donner OP au joueur · Confirmation du serveur",
       "label": "Donner OP au joueur",
       "description": "Accorder les permissions d'opérateur",
       "inputs": { "player": { "label": "Nom du joueur" } }
     },
     "deop": {
+      "done": "Retirer OP au joueur · Confirmation du serveur",
       "label": "Retirer OP au joueur",
       "description": "Retirer les permissions d'opérateur",
       "inputs": { "player": { "label": "Nom du joueur" } }
     },
     "whitelist": {
+      "done": "Liste blanche · Confirmation du serveur",
       "label": "Liste blanche",
       "description": "Gérer la liste blanche du serveur",
       "inputs": { "action": { "label": "Action" } }
     },
     "whitelist-add": {
+      "done": "Ajouter à la liste blanche · Confirmation du serveur",
       "label": "Ajouter à la liste blanche",
       "description": "Ajouter un joueur à la liste blanche",
       "inputs": { "player": { "label": "Nom du joueur" } }
     },
     "whitelist-remove": {
+      "done": "Retirer de la liste blanche · Confirmation du serveur",
       "label": "Retirer de la liste blanche",
       "description": "Retirer un joueur de la liste blanche",
       "inputs": { "player": { "label": "Nom du joueur" } }
     },
     "seed": { "label": "Afficher la graine", "description": "Afficher la graine du monde", "done": "Graine du monde : {{seed}}" },
-    "stop": { "label": "Arrêter", "description": "Arrêter le serveur proprement" }
+    "stop": { "done": "Arrêter · Confirmation du serveur", "label": "Arrêter", "description": "Arrêter le serveur proprement" },
+    "advancement": {
+      "done": "Progrès · Confirmation du serveur",
+      "label": "Progrès",
+      "description": "/advancement <Action> <Cibles> <Portée> [Progrès]",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Cibles" }, "scope": { "label": "Portée" }, "advancement": { "label": "Progrès" } }
+    },
+    "attribute": {
+      "done": "Attribut d’entité · Confirmation du serveur",
+      "label": "Attribut d’entité",
+      "description": "/attribute <Cible> <Attribut> <Action> [Arguments supplémentaires]",
+      "inputs": { "target": { "label": "Cible" }, "attribute": { "label": "Attribut" }, "action": { "label": "Action" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "ban-ip": {
+      "done": "Bannir une IP · Confirmation du serveur",
+      "label": "Bannir une IP",
+      "description": "/ban-ip <Cible> [Motif]",
+      "inputs": { "target": { "label": "Cible" }, "reason": { "label": "Motif" } }
+    },
+    "banlist": {
+      "done": "Liste des bannissements · Confirmation du serveur",
+      "label": "Liste des bannissements",
+      "description": "/banlist [Portée]",
+      "inputs": { "scope": { "label": "Portée" } }
+    },
+    "bossbar": {
+      "done": "Barres de boss · Confirmation du serveur",
+      "label": "Barres de boss",
+      "description": "/bossbar <Action> [Identifiant] [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "id": { "label": "Identifiant" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "clear": {
+      "done": "Vider l’inventaire · Confirmation du serveur",
+      "label": "Vider l’inventaire",
+      "description": "/clear <Cibles> [Objet] [Nombre]",
+      "inputs": { "targets": { "label": "Cibles" }, "item": { "label": "Objet" }, "count": { "label": "Nombre" } }
+    },
+    "clone": {
+      "done": "Cloner des blocs · Confirmation du serveur",
+      "label": "Cloner des blocs",
+      "description": "/clone <Coordonnée X1> <Coordonnée Y1> <Coordonnée Z1> <Coordonnée X2> <Coordonnée Y2> <Coordonnée Z2> <Coordonnée X> <Coordonnée Y> <Coordonnée Z> [Paramètres]",
+      "inputs": { "x1": { "label": "Coordonnée X1" }, "y1": { "label": "Coordonnée Y1" }, "z1": { "label": "Coordonnée Z1" }, "x2": { "label": "Coordonnée X2" }, "y2": { "label": "Coordonnée Y2" }, "z2": { "label": "Coordonnée Z2" }, "x": { "label": "Coordonnée X" }, "y": { "label": "Coordonnée Y" }, "z": { "label": "Coordonnée Z" }, "options": { "label": "Paramètres" } }
+    },
+    "compute": {
+      "done": "Calculer une valeur · {{result}}",
+      "label": "Calculer une valeur",
+      "description": "/compute <Contexte> <Fournisseur>",
+      "inputs": { "context": { "label": "Contexte" }, "provider": { "label": "Fournisseur" } }
+    },
+    "damage": {
+      "done": "Infliger des dégâts · Confirmation du serveur",
+      "label": "Infliger des dégâts",
+      "description": "/damage <Cible> <Quantité> [Type de dégâts] [Catégorie]",
+      "inputs": { "target": { "label": "Cible" }, "amount": { "label": "Quantité" }, "damage_type": { "label": "Type de dégâts" }, "source": { "label": "Catégorie" } }
+    },
+    "data": {
+      "done": "Données NBT · Confirmation du serveur",
+      "label": "Données NBT",
+      "description": "/data <Action> <Catégorie> <Cible> [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "source": { "label": "Catégorie" }, "target": { "label": "Cible" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "datapack": {
+      "done": "Packs de données · Confirmation du serveur",
+      "label": "Packs de données",
+      "description": "/datapack <Action> [Pack de données] [Paramètres]",
+      "inputs": { "action": { "label": "Action" }, "pack": { "label": "Pack de données" }, "options": { "label": "Paramètres" } }
+    },
+    "debug": {
+      "done": "Trace de débogage · Confirmation du serveur",
+      "label": "Trace de débogage",
+      "description": "/debug <Action> [Fonction]",
+      "inputs": { "action": { "label": "Action" }, "function": { "label": "Fonction" } }
+    },
+    "defaultgamemode": {
+      "done": "Mode de jeu par défaut · Confirmation du serveur",
+      "label": "Mode de jeu par défaut",
+      "description": "/defaultgamemode <Mode choisi>",
+      "inputs": { "mode": { "label": "Mode choisi" } }
+    },
+    "dialog": {
+      "done": "Boîtes de dialogue · Confirmation du serveur",
+      "label": "Boîtes de dialogue",
+      "description": "/dialog <Action> <Cibles> [Dialogue]",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Cibles" }, "dialog": { "label": "Dialogue" } }
+    },
+    "effect": {
+      "done": "Effets de statut · Confirmation du serveur",
+      "label": "Effets de statut",
+      "description": "/effect <Action> <Cibles> [Effet] [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Cibles" }, "effect": { "label": "Effet" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "enchant": {
+      "done": "Enchanter un objet · Confirmation du serveur",
+      "label": "Enchanter un objet",
+      "description": "/enchant <Cibles> <Enchantement> [Niveau]",
+      "inputs": { "targets": { "label": "Cibles" }, "enchantment": { "label": "Enchantement" }, "level": { "label": "Niveau" } }
+    },
+    "execute": {
+      "done": "Exécuter une commande · Confirmation du serveur",
+      "label": "Exécuter une commande",
+      "description": "/execute <Contexte> <Expression à exécuter>",
+      "inputs": { "context": { "label": "Contexte" }, "expression": { "label": "Expression à exécuter" } }
+    },
+    "experience": {
+      "done": "Expérience · Confirmation du serveur",
+      "label": "Expérience",
+      "description": "/experience <Action> <Cibles> <Valeur> [Unité]",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Cibles" }, "value": { "label": "Valeur" }, "unit": { "label": "Unité" } }
+    },
+    "fetchprofile": {
+      "done": "Récupérer un profil · Confirmation du serveur",
+      "label": "Récupérer un profil",
+      "description": "/fetchprofile <Catégorie> <Cible>",
+      "inputs": { "source": { "label": "Catégorie" }, "target": { "label": "Cible" } }
+    },
+    "fill": {
+      "done": "Remplir de blocs · Confirmation du serveur",
+      "label": "Remplir de blocs",
+      "description": "/fill <Coordonnée X1> <Coordonnée Y1> <Coordonnée Z1> <Coordonnée X2> <Coordonnée Y2> <Coordonnée Z2> <Bloc> [Mode choisi] [Filtre]",
+      "inputs": { "x1": { "label": "Coordonnée X1" }, "y1": { "label": "Coordonnée Y1" }, "z1": { "label": "Coordonnée Z1" }, "x2": { "label": "Coordonnée X2" }, "y2": { "label": "Coordonnée Y2" }, "z2": { "label": "Coordonnée Z2" }, "block": { "label": "Bloc" }, "mode": { "label": "Mode choisi" }, "filter": { "label": "Filtre" } }
+    },
+    "fillbiome": {
+      "done": "Changer le biome · Confirmation du serveur",
+      "label": "Changer le biome",
+      "description": "/fillbiome <Coordonnée X1> <Coordonnée Y1> <Coordonnée Z1> <Coordonnée X2> <Coordonnée Y2> <Coordonnée Z2> <Biome> [Filtre]",
+      "inputs": { "x1": { "label": "Coordonnée X1" }, "y1": { "label": "Coordonnée Y1" }, "z1": { "label": "Coordonnée Z1" }, "x2": { "label": "Coordonnée X2" }, "y2": { "label": "Coordonnée Y2" }, "z2": { "label": "Coordonnée Z2" }, "biome": { "label": "Biome" }, "filter": { "label": "Filtre" } }
+    },
+    "forceload": {
+      "done": "Forcer le chargement de tronçons · Confirmation du serveur",
+      "label": "Forcer le chargement de tronçons",
+      "description": "/forceload <Action> [Région]",
+      "inputs": { "action": { "label": "Action" }, "region": { "label": "Région" } }
+    },
+    "function": {
+      "done": "Exécuter une fonction · Confirmation du serveur",
+      "label": "Exécuter une fonction",
+      "description": "/function <Fonction> [Arguments supplémentaires]",
+      "inputs": { "function": { "label": "Fonction" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "help": {
+      "done": "Aide des commandes · Confirmation du serveur",
+      "label": "Aide des commandes",
+      "description": "/help [Commande]",
+      "inputs": { "command": { "label": "Commande" } }
+    },
+    "item": {
+      "done": "Emplacements d’inventaire · Confirmation du serveur",
+      "label": "Emplacements d’inventaire",
+      "description": "/item <Action> <Catégorie> <Cible> <Emplacements et objets>",
+      "inputs": { "action": { "label": "Action" }, "source": { "label": "Catégorie" }, "target": { "label": "Cible" }, "slots": { "label": "Emplacements et objets" } }
+    },
+    "jfr": {
+      "done": "Enregistrement de la JVM · Confirmation du serveur",
+      "label": "Enregistrement de la JVM",
+      "description": "/jfr <Action>",
+      "inputs": { "action": { "label": "Action" } }
+    },
+    "vanilla-kill": {
+      "done": "Tuer des entités · Confirmation du serveur",
+      "label": "Tuer des entités",
+      "description": "/kill <Cibles>",
+      "inputs": { "targets": { "label": "Cibles" } }
+    },
+    "locate": {
+      "done": "Localiser un élément · {{position}}",
+      "label": "Localiser un élément",
+      "description": "/locate <Catégorie> <Identifiant>",
+      "inputs": { "source": { "label": "Catégorie" }, "id": { "label": "Identifiant" } }
+    },
+    "loot": {
+      "done": "Générer du butin · Confirmation du serveur",
+      "label": "Générer du butin",
+      "description": "/loot <Destination> <Cible> <Catégorie>",
+      "inputs": { "destination": { "label": "Destination" }, "target": { "label": "Cible" }, "source": { "label": "Catégorie" } }
+    },
+    "vanilla-me": {
+      "done": "Message d’action · Confirmation du serveur",
+      "label": "Message d’action",
+      "description": "/me <Message>",
+      "inputs": { "message": { "label": "Message" } }
+    },
+    "vanilla-msg": {
+      "done": "Message privé · Confirmation du serveur",
+      "label": "Message privé",
+      "description": "/msg <Cibles> <Message>",
+      "inputs": { "targets": { "label": "Cibles" }, "message": { "label": "Message" } }
+    },
+    "pardon-ip": {
+      "done": "Débannir une IP · Confirmation du serveur",
+      "label": "Débannir une IP",
+      "description": "/pardon-ip <Adresse IP>",
+      "inputs": { "address": { "label": "Adresse IP" } }
+    },
+    "particle": {
+      "done": "Particules · Confirmation du serveur",
+      "label": "Particules",
+      "description": "/particle <Particule> [Arguments supplémentaires]",
+      "inputs": { "particle": { "label": "Particule" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "perf": {
+      "done": "Profil de performances · Confirmation du serveur",
+      "label": "Profil de performances",
+      "description": "/perf <Action>",
+      "inputs": { "action": { "label": "Action" } }
+    },
+    "place": {
+      "done": "Placer une structure · Confirmation du serveur",
+      "label": "Placer une structure",
+      "description": "/place <Catégorie> <Identifiant> [Arguments supplémentaires]",
+      "inputs": { "source": { "label": "Catégorie" }, "id": { "label": "Identifiant" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "playsound": {
+      "done": "Jouer un son · Confirmation du serveur",
+      "label": "Jouer un son",
+      "description": "/playsound <Son> <Catégorie> <Cibles> [Arguments supplémentaires]",
+      "inputs": { "sound": { "label": "Son" }, "source": { "label": "Catégorie" }, "targets": { "label": "Cibles" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "posteffect": {
+      "done": "Effets de post-traitement · Confirmation du serveur",
+      "label": "Effets de post-traitement",
+      "description": "/posteffect <Action> <Cibles> [Effet]",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Cibles" }, "effect": { "label": "Effet" } }
+    },
+    "random": {
+      "done": "Nombres aléatoires · Confirmation du serveur",
+      "label": "Nombres aléatoires",
+      "description": "/random <Action> <Plage ou séquence> [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "range": { "label": "Plage ou séquence" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "vanilla-recipe": {
+      "done": "Recettes · Confirmation du serveur",
+      "label": "Recettes",
+      "description": "/recipe <Action> <Cibles> <Recette>",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Cibles" }, "recipe": { "label": "Recette" } }
+    },
+    "reload": { "label": "Recharger les packs de données", "description": "/reload" },
+    "return": {
+      "label": "Retour de fonction",
+      "description": "/return <Valeur> [Commande]",
+      "inputs": { "value": { "label": "Valeur" }, "command": { "label": "Commande" } }
+    },
+    "ride": {
+      "done": "Monter ou descendre · Confirmation du serveur",
+      "label": "Monter ou descendre",
+      "description": "/ride <Cible> <Action> [Monture]",
+      "inputs": { "target": { "label": "Cible" }, "action": { "label": "Action" }, "vehicle": { "label": "Monture" } }
+    },
+    "rotate": {
+      "done": "Pivoter une entité · Confirmation du serveur",
+      "label": "Pivoter une entité",
+      "description": "/rotate <Cible> <Orientation>",
+      "inputs": { "target": { "label": "Cible" }, "rotation": { "label": "Orientation" } }
+    },
+    "schedule": {
+      "done": "Planifier une fonction · Confirmation du serveur",
+      "label": "Planifier une fonction",
+      "description": "/schedule <Action> <Fonction> [Durée] [Mode choisi]",
+      "inputs": { "action": { "label": "Action" }, "function": { "label": "Fonction" }, "duration": { "label": "Durée" }, "mode": { "label": "Mode choisi" } }
+    },
+    "scoreboard": {
+      "done": "Tableau de scores · Confirmation du serveur",
+      "label": "Tableau de scores",
+      "description": "/scoreboard <Catégorie> <Action> [Arguments supplémentaires]",
+      "inputs": { "source": { "label": "Catégorie" }, "action": { "label": "Action" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "setblock": {
+      "done": "Placer un bloc · Confirmation du serveur",
+      "label": "Placer un bloc",
+      "description": "/setblock <Coordonnée X> <Coordonnée Y> <Coordonnée Z> <Bloc> [Mode choisi]",
+      "inputs": { "x": { "label": "Coordonnée X" }, "y": { "label": "Coordonnée Y" }, "z": { "label": "Coordonnée Z" }, "block": { "label": "Bloc" }, "mode": { "label": "Mode choisi" } }
+    },
+    "setidletimeout": {
+      "done": "Délai d’inactivité · Confirmation du serveur",
+      "label": "Délai d’inactivité",
+      "description": "/setidletimeout <Durée en minutes>",
+      "inputs": { "minutes": { "label": "Durée en minutes" } }
+    },
+    "setworldspawn": {
+      "done": "Point d’apparition du monde · Confirmation du serveur",
+      "label": "Point d’apparition du monde",
+      "description": "/setworldspawn <Coordonnée X> <Coordonnée Y> <Coordonnée Z> [Orientation]",
+      "inputs": { "x": { "label": "Coordonnée X" }, "y": { "label": "Coordonnée Y" }, "z": { "label": "Coordonnée Z" }, "rotation": { "label": "Orientation" } }
+    },
+    "spawnpoint": {
+      "done": "Point de réapparition du joueur · Confirmation du serveur",
+      "label": "Point de réapparition du joueur",
+      "description": "/spawnpoint <Cibles> [Coordonnées]",
+      "inputs": { "targets": { "label": "Cibles" }, "position": { "label": "Coordonnées" } }
+    },
+    "spectate": {
+      "done": "Observer · Confirmation du serveur",
+      "label": "Observer",
+      "description": "/spectate <Cible> <Joueur>",
+      "inputs": { "target": { "label": "Cible" }, "player": { "label": "Joueur" } }
+    },
+    "spreadplayers": {
+      "done": "Répartir des joueurs · Confirmation du serveur",
+      "label": "Répartir des joueurs",
+      "description": "/spreadplayers <Coordonnée X> <Coordonnée Z> <Écart minimal> <Rayon> <Préserver les équipes> <Cibles>",
+      "inputs": { "x": { "label": "Coordonnée X" }, "z": { "label": "Coordonnée Z" }, "distance": { "label": "Écart minimal" }, "radius": { "label": "Rayon" }, "teams": { "label": "Préserver les équipes" }, "targets": { "label": "Cibles" } }
+    },
+    "stopsound": {
+      "done": "Arrêter un son · Confirmation du serveur",
+      "label": "Arrêter un son",
+      "description": "/stopsound <Cibles> [Catégorie] [Son]",
+      "inputs": { "targets": { "label": "Cibles" }, "source": { "label": "Catégorie" }, "sound": { "label": "Son" } }
+    },
+    "stopwatch": {
+      "done": "Chronomètre · Confirmation du serveur",
+      "label": "Chronomètre",
+      "description": "/stopwatch <Action> <Identifiant> [Échelle]",
+      "inputs": { "action": { "label": "Action" }, "id": { "label": "Identifiant" }, "scale": { "label": "Échelle" } }
+    },
+    "summon": {
+      "done": "Invoquer une entité · Confirmation du serveur",
+      "label": "Invoquer une entité",
+      "description": "/summon <Entité> [Coordonnées]",
+      "inputs": { "entity": { "label": "Entité" }, "position": { "label": "Coordonnées" } }
+    },
+    "swing": {
+      "done": "Balancer le bras · Confirmation du serveur",
+      "label": "Balancer le bras",
+      "description": "/swing <Cibles> [Main] [Mouvement du bras] [Durée]",
+      "inputs": { "targets": { "label": "Cibles" }, "hand": { "label": "Main" }, "animation": { "label": "Mouvement du bras" }, "duration": { "label": "Durée" } }
+    },
+    "tag": {
+      "done": "Étiquettes d’entité · Confirmation du serveur",
+      "label": "Étiquettes d’entité",
+      "description": "/tag <Cibles> <Action> [Étiquette]",
+      "inputs": { "targets": { "label": "Cibles" }, "action": { "label": "Action" }, "tag": { "label": "Étiquette" } }
+    },
+    "team": {
+      "done": "Équipes · Confirmation du serveur",
+      "label": "Équipes",
+      "description": "/team <Action> [Équipe] [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "team": { "label": "Équipe" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "teammsg": {
+      "label": "Message d’équipe",
+      "description": "/execute as <Joueur> run teammsg <Message>",
+      "inputs": { "player": { "label": "Joueur" }, "message": { "label": "Message" } }
+    },
+    "tellraw": {
+      "label": "Message mis en forme",
+      "description": "/tellraw <Cibles> <Message>",
+      "inputs": { "targets": { "label": "Cibles" }, "message": { "label": "Message" } }
+    },
+    "test": {
+      "done": "Tests du jeu · Confirmation du serveur",
+      "label": "Tests du jeu",
+      "description": "/test <Action> [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "tick": {
+      "done": "Contrôle des ticks · Confirmation du serveur",
+      "label": "Contrôle des ticks",
+      "description": "/tick <Action> [Valeur]",
+      "inputs": { "action": { "label": "Action" }, "value": { "label": "Valeur" } }
+    },
+    "time-add": {
+      "done": "Avancer le temps · Confirmation du serveur",
+      "label": "Avancer le temps",
+      "description": "/time add <Valeur>",
+      "inputs": { "value": { "label": "Valeur" } }
+    },
+    "time-query": {
+      "done": "Consulter l’heure · {{count}}",
+      "label": "Consulter l’heure",
+      "description": "/time query <Valeur>",
+      "inputs": { "value": { "label": "Valeur" } }
+    },
+    "time-pause": { "done": "Suspendre l’horloge · Confirmation du serveur", "label": "Suspendre l’horloge", "description": "/time pause" },
+    "time-resume": { "done": "Relancer l’horloge · Confirmation du serveur", "label": "Relancer l’horloge", "description": "/time resume" },
+    "time-rate": {
+      "done": "Vitesse de l’horloge · Confirmation du serveur",
+      "label": "Vitesse de l’horloge",
+      "description": "/time rate <Vitesse>",
+      "inputs": { "rate": { "label": "Vitesse" } }
+    },
+    "time-of": {
+      "done": "Choisir l’horloge · Confirmation du serveur",
+      "label": "Choisir l’horloge",
+      "description": "/time of <Horloge> <Action> [Valeur]",
+      "inputs": { "clock": { "label": "Horloge" }, "action": { "label": "Action" }, "value": { "label": "Valeur" } }
+    },
+    "title": {
+      "done": "Titre à l’écran · Confirmation du serveur",
+      "label": "Titre à l’écran",
+      "description": "/title <Cibles> <Action> [Message]",
+      "inputs": { "targets": { "label": "Cibles" }, "action": { "label": "Action" }, "message": { "label": "Message" } }
+    },
+    "transfer": {
+      "done": "Transférer des joueurs · Confirmation du serveur",
+      "label": "Transférer des joueurs",
+      "description": "/transfer <Hôte> <Port> <Joueurs>",
+      "inputs": { "host": { "label": "Hôte" }, "port": { "label": "Port" }, "players": { "label": "Joueurs" } }
+    },
+    "trigger": {
+      "done": "Déclencher un objectif · Confirmation du serveur",
+      "label": "Déclencher un objectif",
+      "description": "/execute as <Joueur> run trigger <Objectif> [Mode choisi] [Valeur]",
+      "inputs": { "player": { "label": "Joueur" }, "objective": { "label": "Objectif" }, "mode": { "label": "Mode choisi" }, "value": { "label": "Valeur" } }
+    },
+    "version": { "done": "Version du serveur · Confirmation du serveur", "label": "Version du serveur", "description": "/version" },
+    "waypoint": {
+      "done": "Points de repère · Confirmation du serveur",
+      "label": "Points de repère",
+      "description": "/waypoint <Action> [Cible] [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "target": { "label": "Cible" }, "parameters": { "label": "Arguments supplémentaires" } }
+    },
+    "worldborder": {
+      "done": "Bordure du monde · Confirmation du serveur",
+      "label": "Bordure du monde",
+      "description": "/worldborder <Action> [Arguments supplémentaires]",
+      "inputs": { "action": { "label": "Action" }, "parameters": { "label": "Arguments supplémentaires" } }
+    }
   },
   "errors": {
     "list_read_failed": "Échec de la lecture de {{file}} : {{error}}",
     "version_manifest_failed": "Échec de la récupération des informations de version depuis Mojang : {{error}}",
+    "invalid_weather_duration": "La durée doit être comprise entre un tick et 1 000 000 secondes. Avant la 1.19.4, utilisez des secondes entières.",
     "command_send_failed": "Échec de l'envoi de la commande : {{error}}",
     "backup_paths_failed": "Échec de la lecture du dossier des plugins à sauvegarder : {{error}}",
     "server_not_running": "Le serveur n'est pas démarré. Démarrez d'abord le serveur.",

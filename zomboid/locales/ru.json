@@ -77,6 +77,10 @@
       "label": "Предметы Workshop",
       "description": "ID Workshop, разделённые точкой с запятой"
     },
+    "debug_mode": {
+      "label": "Режим отладки сервера",
+      "description": "Включает отладку всего сервера после перезапуска. Для команды log нужен этот режим."
+    },
     "no_steam": {
       "label": "Режим без Steam",
       "description": "Запускать сервер без Steam (пускает игроков GOG)"
@@ -105,10 +109,7 @@
       "label": "Интервал автосохранения",
       "description": "Интервал автосохранения в минутах"
     },
-    "ping_limit": {
-      "label": "Лимит пинга",
-      "description": "Игроки с пингом выше этого значения (мс) исключаются (100 = отключено)"
-    },
+    "ping_limit": { "label": "Лимит пинга", "description": "Максимальный пинг в миллисекундах. 0 отключает ограничение." },
     "hours_for_loot_respawn": {
       "label": "Часы до появления лута",
       "description": "Игровые часы до повторного появления лута"
@@ -334,10 +335,7 @@
       "label": "Порт Steam 2",
       "description": "Второй сетевой порт Steam"
     },
-    "steam_scoreboard": {
-      "label": "Таблица игроков Steam",
-      "description": "Показывать имена и аватары Steam в списке игроков (true/false/admin)"
-    },
+    "steam_scoreboard": { "label": "Таблица игроков Steam", "description": "Показывать имена и аватары Steam в списке игроков." },
     "upnp": {
       "label": "UPnP",
       "description": "Включить UPnP для автоматической переадресации портов"
@@ -477,28 +475,78 @@
     "save_transaction_id": {
       "label": "ID транзакции сохранения",
       "description": "Сохранять ID транзакции для отладки"
-    }
+    },
+    "pvp_log_tool_chat": { "label": "Журнал PvP в чате", "description": "Ключ INI PVPLogToolChat" },
+    "pvp_log_tool_file": { "label": "Журнал PvP в файле", "description": "Ключ INI PVPLogToolFile" },
+    "username_disguises": { "label": "Маскировка имён", "description": "Ключ INI UsernameDisguises" },
+    "hide_disguised_user_name": { "label": "Скрывать имена в маскировке", "description": "Ключ INI HideDisguisedUserName" },
+    "switch_zombies_ownership_each_update": { "label": "Менять управление зомби при каждом обновлении", "description": "Ключ INI SwitchZombiesOwnershipEachUpdate" },
+    "safety_disconnect_delay": { "label": "Задержка защиты при выходе (с)", "description": "Ключ INI SafetyDisconnectDelay" },
+    "spawn_items": { "label": "Начальные предметы", "description": "Ключ INI SpawnItems" },
+    "reset_id": { "label": "ID сброса (возможен сброс персонажей)", "description": "Ключ INI ResetID" },
+    "safehouse_prevents_loot_respawn": { "label": "Не обновлять добычу в убежищах", "description": "Ключ INI SafehousePreventsLootRespawn" },
+    "announce_animal_death": { "label": "Сообщать о гибели животных", "description": "Ключ INI AnnounceAnimalDeath" },
+    "safehouse_allow_non_residential": { "label": "Разрешить нежилые убежища", "description": "Ключ INI SafehouseAllowNonResidential" },
+    "safehouse_disable_disguises": { "label": "Запретить маскировку в убежищах", "description": "Ключ INI SafehouseDisableDisguises" },
+    "max_safezone_size": { "label": "Размер безопасной зоны", "description": "Ключ INI MaxSafezoneSize" },
+    "sledgehammer_only_in_safehouse": { "label": "Кувалды только в убежищах", "description": "Ключ INI SledgehammerOnlyInSafehouse" },
+    "war": { "label": "Разрешить войны", "description": "Ключ INI War" },
+    "war_start_delay": { "label": "Задержка начала войны (с)", "description": "Ключ INI WarStartDelay" },
+    "war_duration": { "label": "Длительность войны (с)", "description": "Ключ INI WarDuration" },
+    "war_safehouse_hit_points": { "label": "Прочность убежища на войне", "description": "Ключ INI WarSafehouseHitPoints" },
+    "server_player_id": { "label": "ID игрока (возможен сброс персонажей)", "description": "Ключ INI ServerPlayerID" },
+    "discord_chat_channel": { "label": "Канал чата Discord", "description": "Ключ INI DiscordChatChannel" },
+    "discord_log_channel": { "label": "Канал журналов Discord", "description": "Ключ INI DiscordLogChannel" },
+    "discord_command_channel": { "label": "Канал команд Discord", "description": "Ключ INI DiscordCommandChannel" },
+    "webhook_address": { "label": "Адрес вебхука Slack", "description": "Ключ INI WebhookAddress" },
+    "allow_coop": { "label": "Разрешить кооператив", "description": "Ключ INI AllowCoop" },
+    "knocked_down_allowed": { "label": "Разрешить сбивание с ног", "description": "Ключ INI KnockedDownAllowed" },
+    "sneak_mode_hide_from_other_players": { "label": "Скрывать крадущихся игроков", "description": "Ключ INI SneakModeHideFromOtherPlayers" },
+    "ultra_speed_doesnot_affect_to_animals": { "label": "Не ускорять время для животных", "description": "Ключ INI UltraSpeedDoesnotAffectToAnimals" },
+    "login_queue_enabled": { "label": "Включить очередь входа", "description": "Ключ INI LoginQueueEnabled" },
+    "login_queue_connect_timeout": { "label": "Тайм-аут входа (с)", "description": "Ключ INI LoginQueueConnectTimeout" },
+    "disable_safehouse_when_owner_connected": { "label": "Отключать защиту при входе владельца", "description": "Ключ INI DisableSafehouseWhenOwnerConnected" },
+    "client_action_logs": { "label": "Действия клиента для записи", "description": "Ключ INI ClientActionLogs" },
+    "perk_logs": { "label": "Журнал навыков", "description": "Ключ INI PerkLogs" },
+    "map_remote_player_visibility": { "label": "Другие игроки на карте", "description": "Ключ INI MapRemotePlayerVisibility" },
+    "backups_count": { "label": "Количество резервных копий", "description": "Ключ INI BackupsCount" },
+    "backups_on_start": { "label": "Копия при запуске", "description": "Ключ INI BackupsOnStart" },
+    "backups_on_version_change": { "label": "Копия при смене версии", "description": "Ключ INI BackupsOnVersionChange" },
+    "backups_period": { "label": "Интервал копирования (мин)", "description": "Ключ INI BackupsPeriod" },
+    "disable_vehicle_towing": { "label": "Запретить буксировку машин", "description": "Ключ INI DisableVehicleTowing" },
+    "disable_trailer_towing": { "label": "Запретить буксировку прицепов", "description": "Ключ INI DisableTrailerTowing" },
+    "disable_burnt_towing": { "label": "Запретить буксировку сгоревших машин", "description": "Ключ INI DisableBurntTowing" },
+    "bad_word_list_file": { "label": "Файл запрещённых слов", "description": "Ключ INI BadWordListFile" },
+    "good_word_list_file": { "label": "Файл разрешённых слов", "description": "Ключ INI GoodWordListFile" },
+    "bad_word_policy": { "label": "Мера за запрещённые слова", "description": "Ключ INI BadWordPolicy" },
+    "bad_word_replacement": { "label": "Замена запрещённых слов", "description": "Ключ INI BadWordReplacement" },
+    "multiplayer_statistics_period": { "label": "Интервал статистики (с)", "description": "Ключ INI MultiplayerStatisticsPeriod" },
+    "disable_scoreboard": { "label": "Отключить таблицу игроков", "description": "Ключ INI DisableScoreboard" },
+    "hide_admins_in_player_list": { "label": "Скрыть администраторов в списке", "description": "Ключ INI HideAdminsInPlayerList" },
+    "max_packets_per_second": { "label": "Максимум пакетов в секунду", "description": "Ключ INI MaxPacketsPerSecond" },
+    "show_coordinates": { "label": "Показывать координаты", "description": "Ключ INI ShowCoordinates" },
+    "seed": { "label": "Сид нового мира", "description": "Ключ INI Seed" },
+    "use_physics_hit_reaction": { "label": "Физические реакции на удары", "description": "Ключ INI UsePhysicsHitReaction" },
+    "chat_message_character_limit": { "label": "Ограничение символов чата", "description": "Ключ INI ChatMessageCharacterLimit" },
+    "chat_message_slow_mode_time": { "label": "Интервал между сообщениями (с)", "description": "Ключ INI ChatMessageSlowModeTime" },
+    "anti_cheat_checksum": { "label": "Античит (Checksum)", "description": "Ключ INI AntiCheatChecksum" },
+    "anti_cheat_hit": { "label": "Античит (Hit)", "description": "Ключ INI AntiCheatHit" },
+    "anti_cheat_no_clip": { "label": "Античит (NoClip)", "description": "Ключ INI AntiCheatNoClip" },
+    "anti_cheat_packet_exception": { "label": "Античит (PacketException)", "description": "Ключ INI AntiCheatPacketException" },
+    "anti_cheat_packet_rate": { "label": "Античит (PacketRate)", "description": "Ключ INI AntiCheatPacketRate" },
+    "anti_cheat_permission": { "label": "Античит (Permission)", "description": "Ключ INI AntiCheatPermission" },
+    "anti_cheat_player": { "label": "Античит (Player)", "description": "Ключ INI AntiCheatPlayer" },
+    "anti_cheat_safehouse": { "label": "Античит (SafeHouse)", "description": "Ключ INI AntiCheatSafeHouse" },
+    "anti_cheat_safety": { "label": "Античит (Safety)", "description": "Ключ INI AntiCheatSafety" },
+    "anti_cheat_speed": { "label": "Античит (Speed)", "description": "Ключ INI AntiCheatSpeed" },
+    "anti_cheat_xp": { "label": "Античит (XP)", "description": "Ключ INI AntiCheatXP" }
   },
   "commands": {
-    "servermsg": {
-      "label": "Объявление",
-      "description": "Отправить сообщение всем",
-      "inputs": {
-        "message": {
-          "label": "Сообщение",
-          "placeholder": "Введите сообщение"
-        }
-      }
-    },
-    "players": {
-      "label": "Список игроков",
-      "description": "Показать подключённых игроков"
-    },
-    "save": {
-      "label": "Сохранить мир",
-      "description": "Сохранить текущий мир"
-    },
+    "servermsg": { "label": "Объявление", "description": "Отправить сообщение всем", "inputs": { "message": { "label": "Сообщение", "placeholder": "Введите сообщение" } }, "done": "Сервер отправил объявление." },
+    "players": { "label": "Список игроков", "description": "Показать подключённых игроков", "done": "Игроков онлайн {{count}}" },
+    "save": { "label": "Сохранить мир", "description": "Сохранить текущий мир", "done": "Мир сохранён." },
     "kick": {
+      "done": "Кикнуть игрока · Подтверждено сервером",
       "label": "Кикнуть игрока",
       "description": "Кикнуть игрока с сервера",
       "inputs": {
@@ -512,20 +560,7 @@
         }
       }
     },
-    "banuser": {
-      "label": "Забанить игрока",
-      "description": "Забанить игрока",
-      "inputs": {
-        "player": {
-          "label": "Игрок",
-          "placeholder": "Имя пользователя игрока"
-        },
-        "reason": {
-          "label": "Причина",
-          "placeholder": "Причина (необязательно)"
-        }
-      }
-    },
+    "banuser": { "label": "Забанить игрока", "description": "Забанить игрока", "done": "Игрок заблокирован.", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" }, "reason": { "label": "Причина", "placeholder": "Причина (необязательно)" }, "ip": { "label": "Также блокировать IP" } } },
     "unbanuser": {
       "label": "Разбанить игрока",
       "description": "Снять бан с игрока",
@@ -534,15 +569,18 @@
           "label": "Игрок",
           "placeholder": "Имя пользователя игрока"
         }
-      }
+      },
+      "done": "Блокировка игрока снята."
     },
     "quit": {
       "label": "Остановить",
-      "description": "Сохранить и безопасно выключить"
+      "description": "Сохранить и безопасно выключить",
+      "done": "Начато выключение сервера."
     },
     "adduser": {
       "label": "Добавить пользователя",
       "description": "Добавить нового пользователя на сервер",
+      "done": "Учётная запись создана.",
       "inputs": {
         "username": {
           "label": "Имя пользователя",
@@ -554,20 +592,9 @@
         }
       }
     },
-    "setaccesslevel": {
-      "label": "Задать уровень доступа",
-      "description": "Задать уровень доступа игрока",
-      "inputs": {
-        "player": {
-          "label": "Имя игрока",
-          "placeholder": "Имя пользователя игрока"
-        },
-        "level": {
-          "label": "Уровень доступа"
-        }
-      }
-    },
+    "setaccesslevel": { "label": "Задать уровень доступа", "description": "Задать уровень доступа игрока", "done": "Уровень доступа изменён.", "inputs": { "player": { "label": "Имя игрока", "placeholder": "Имя пользователя игрока" }, "level": { "label": "Роль (user для обычных игроков)" } } },
     "teleport": {
+      "done": "Телепорт · Подтверждено сервером",
       "label": "Телепорт",
       "description": "Телепортирует игрока к другому игроку",
       "inputs": {
@@ -581,17 +608,9 @@
         }
       }
     },
-    "teleportto": {
-      "label": "Телепорт по координатам",
-      "description": "Телепортироваться в заданные координаты",
-      "inputs": {
-        "coords": {
-          "label": "Координаты",
-          "placeholder": "x,y,z"
-        }
-      }
-    },
+    "teleportto": { "done": "Телепорт по координатам · Подтверждено сервером", "label": "Телепорт по координатам", "description": "Телепортироваться в заданные координаты", "inputs": { "coords": { "label": "Координаты", "placeholder": "x,y,z" }, "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
     "createhorde": {
+      "done": "Создать орду · Подтверждено сервером",
       "label": "Создать орду",
       "description": "Создать орду зомби рядом с игроком",
       "inputs": {
@@ -605,6 +624,7 @@
       }
     },
     "godmod": {
+      "done": "Режим бога · Подтверждено сервером",
       "label": "Режим бога",
       "description": "Сделать игрока неуязвимым",
       "inputs": {
@@ -618,6 +638,7 @@
       }
     },
     "invisible": {
+      "done": "Невидимость · Подтверждено сервером",
       "label": "Невидимость",
       "description": "Сделать игрока невидимым для зомби",
       "inputs": {
@@ -630,23 +651,16 @@
         }
       }
     },
-    "startrain": {
-      "label": "Включить дождь",
-      "description": "Включить дождь на сервере"
-    },
-    "stoprain": {
-      "label": "Выключить дождь",
-      "description": "Остановить дождь на сервере"
-    },
-    "chopper": {
-      "label": "Событие с вертолётом",
-      "description": "Запустить событие с вертолётом"
-    },
+    "startrain": { "label": "Включить дождь", "description": "Включить дождь на сервере", "done": "Сервер выполнил действие.", "inputs": { "intensity": { "label": "Интенсивность (%)" } } },
+    "stoprain": { "label": "Выключить дождь", "description": "Остановить дождь на сервере", "done": "Сервер выполнил действие." },
+    "chopper": { "label": "Событие с вертолётом", "description": "Запустить событие с вертолётом", "done": "Сервер выполнил действие.", "inputs": { "action": { "label": "Действие" } } },
     "gunshot": {
       "label": "Звук выстрела",
-      "description": "Создать звук выстрела"
+      "description": "Создать звук выстрела",
+      "done": "Воспроизведён звук выстрела."
     },
     "additem": {
+      "done": "Выдать предмет · Подтверждено сервером",
       "label": "Выдать предмет",
       "description": "Выдать игроку предмет",
       "inputs": {
@@ -664,6 +678,7 @@
       }
     },
     "addxp": {
+      "done": "Выдать опыт · Подтверждено сервером",
       "label": "Выдать опыт",
       "description": "Выдать игроку опыт",
       "inputs": {
@@ -677,37 +692,157 @@
         },
         "amount": {
           "label": "Количество опыта"
+        },
+        "multiplier": {
+          "label": "Применять множитель опыта"
         }
       }
     },
     "showoptions": {
       "label": "Показать параметры",
-      "description": "Показать текущие настройки сервера"
+      "description": "Показать текущие настройки сервера",
+      "done": "Настройки сервера получены."
     },
     "reloadoptions": {
       "label": "Перезагрузить параметры",
-      "description": "Перезагрузить параметры сервера из INI"
+      "description": "Перезагрузить параметры сервера из INI",
+      "done": "Настройки сервера перезагружены."
     },
-    "changeoption": {
-      "label": "Изменить параметр",
-      "description": "Изменить параметр сервера во время работы",
+    "changeoption": { "label": "Изменить параметр", "description": "Изменить параметр сервера во время работы", "inputs": { "option": { "label": "Имя параметра", "placeholder": "напр. MaxPlayers" }, "value": { "label": "Новое значение", "placeholder": "Новое значение" } }, "done": "Сервер выполнил действие." },
+    "help": { "label": "Справка по командам", "description": "Вызов help [<topic>]", "done": "Справка получена.", "inputs": { "topic": { "label": "Тема" } } },
+    "stats": { "label": "Статистика сервера", "description": "Вызов stats version / stats list / stats game all", "done": "Статистика сервера получена.", "inputs": { "topic": { "label": "Тема" }, "detail": { "label": "Показатель" } } },
+    "list": { "label": "Список животных", "description": "Вызов list animals", "done": "Список животных получен.", "inputs": { "category": { "label": "Категория" } } },
+    "checkModsNeedUpdate": { "label": "Проверить обновления модов", "description": "Вызов checkModsNeedUpdate" },
+    "clear": { "label": "Очистить консоль", "description": "Вызов clear", "done": "Сервер выполнил действие." },
+    "banip": { "label": "Заблокировать IP-адрес", "description": "Вызов banip <address>", "done": "IP-адрес заблокирован.", "inputs": { "address": { "label": "Адрес IPv4" } } },
+    "unbanip": { "label": "Разблокировать IP-адрес", "description": "Вызов unbanip <address>", "done": "Блокировка IP-адреса снята.", "inputs": { "address": { "label": "Адрес IPv4" } } },
+    "banid": { "label": "Заблокировать Steam ID", "description": "Вызов banid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 цифр)" } } },
+    "unbanid": { "label": "Разблокировать Steam ID", "description": "Вызов unbanid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 цифр)" } } },
+    "addsteamid": { "label": "Разрешить Steam ID", "description": "Вызов addsteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 цифр)" } } },
+    "removesteamid": { "label": "Убрать Steam ID из списка разрешённых", "description": "Вызов removesteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 цифр)" } } },
+    "voiceban": { "done": "Управление блокировкой голосового чата · Подтверждено сервером", "label": "Управление блокировкой голосового чата", "description": "Вызов voiceban <player> [-true/-false]", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" }, "value": { "label": "Включено" } } },
+    "setpassword": { "label": "Изменить пароль игрока", "description": "Вызов setpassword <username> <password>", "done": "Пароль изменён.", "inputs": { "username": { "label": "Имя пользователя", "placeholder": "Имя пользователя аккаунта" }, "password": { "label": "Пароль", "placeholder": "Пароль аккаунта" } } },
+    "removeuserfromwhitelist": { "label": "Убрать игрока из списка разрешённых", "description": "Вызов removeuserfromwhitelist <player>", "done": "Учётная запись удалена из списка разрешённых.", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "grantadmin": { "label": "Назначить администратором", "description": "Вызов grantadmin <player>", "done": "Права администратора предоставлены.", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "removeadmin": { "label": "Отозвать права администратора", "description": "Вызов removeadmin <player>", "done": "Права администратора отозваны.", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "debugplayer": { "done": "Переключить отладку игрока · Подтверждено сервером", "label": "Переключить отладку игрока", "description": "Вызов debugplayer <player>", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "teleportplayer": { "done": "Переместить игрока к другому · Подтверждено сервером", "label": "Переместить игрока к другому", "description": "Вызов teleportplayer <player> <target>", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" }, "target": { "label": "Цель", "placeholder": "Игрок-цель" } } },
+    "godmod-self": { "label": "Своя неуязвимость", "description": "Вызов godmod [-true/-false]", "inputs": { "value": { "label": "Включено" } } },
+    "godmodplayer": { "done": "Неуязвимость игрока · Подтверждено сервером", "label": "Неуязвимость игрока", "description": "Вызов godmodplayer <player> [-true/-false]", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" }, "value": { "label": "Включено" } } },
+    "invisible-self": { "label": "Своя невидимость", "description": "Вызов invisible [-true/-false]", "inputs": { "value": { "label": "Включено" } } },
+    "invisibleplayer": { "done": "Невидимость игрока · Подтверждено сервером", "label": "Невидимость игрока", "description": "Вызов invisibleplayer <player> [-true/-false]", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" }, "value": { "label": "Включено" } } },
+    "noclip": { "label": "Свой режим без столкновений", "description": "Вызов noclip [-true/-false]", "inputs": { "value": { "label": "Включено" } } },
+    "noclipplayer": { "done": "Режим игрока без столкновений · Подтверждено сервером", "label": "Режим игрока без столкновений", "description": "Вызов noclipplayer <player> [-true/-false]", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" }, "value": { "label": "Включено" } } },
+    "addkey": { "done": "Выдать ключ · Подтверждено сервером", "label": "Выдать ключ", "description": "Вызов addkey <player> <key_id> [<key_name>]", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" }, "key_id": { "label": "ID ключа" }, "key_name": { "label": "Название ключа" } } },
+    "addvehicle": { "done": "Создать транспорт · Подтверждено сервером", "label": "Создать транспорт", "description": "Вызов addvehicle <vehicle> <location>", "inputs": { "vehicle": { "label": "ID транспорта" }, "location": { "label": "Игрок или координаты (x,y,0)" } } },
+    "removeitem": { "label": "Удалить свои предметы", "description": "Вызов removeitem <item> <count>", "inputs": { "item": { "label": "ID предмета", "placeholder": "напр. Base.Axe" }, "count": { "label": "Количество зомби" } } },
+    "addtosafehouse": { "done": "Добавить игрока в убежище · Подтверждено сервером", "label": "Добавить игрока в убежище", "description": "Вызов addtosafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "Название убежища" }, "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "kickfromsafehouse": { "done": "Исключить игрока из убежища · Подтверждено сервером", "label": "Исключить игрока из убежища", "description": "Вызов kickfromsafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "Название убежища" }, "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "releasesafehouse": { "done": "Освободить убежище · Подтверждено сервером", "label": "Освободить убежище", "description": "Вызов releasesafehouse <safehouse>", "inputs": { "safehouse": { "label": "Название убежища" } } },
+    "removemapsymbolsforuser": { "label": "Удалить метки игрока на карте", "description": "Вызов removemapsymbolsforuser <player>", "done": "Символы карты очищены.", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "alarm": { "label": "Включить сигнализацию в комнате", "description": "Вызов alarm" },
+    "startstorm": { "label": "Начать грозу", "description": "Вызов startstorm [<duration>]", "done": "Сервер выполнил действие.", "inputs": { "duration": { "label": "Длительность в игровых часах" } } },
+    "stopweather": { "label": "Остановить погодное явление", "description": "Вызов stopweather", "done": "Сервер выполнил действие." },
+    "lightning": { "label": "Вызвать молнию рядом с игроком", "description": "Вызов lightning <player>", "done": "Сервер выполнил действие.", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "thunder": { "label": "Вызвать гром рядом с игроком", "description": "Вызов thunder <player>", "done": "Сервер выполнил действие.", "inputs": { "player": { "label": "Игрок", "placeholder": "Имя пользователя игрока" } } },
+    "setTimeSpeed": { "label": "Задать скорость игры", "description": "Вызов setTimeSpeed <speed>", "done": "Множитель времени задан.", "inputs": { "speed": { "label": "Множитель времени" } } },
+    "createhorde2": {
+      "label": "Создать орду по координатам",
+      "description": "Вызов createhorde2 -x X -y Y -z Z -radius R -count N …",
+      "done": "Сервер выполнил действие.",
       "inputs": {
-        "option": {
-          "label": "Имя параметра",
-          "placeholder": "напр. MaxPlayers"
+        "x": {
+          "label": "Координата X"
         },
-        "value": {
-          "label": "Новое значение",
-          "placeholder": "Новое значение"
+        "y": {
+          "label": "Координата Y"
+        },
+        "z": {
+          "label": "Координата Z"
+        },
+        "radius": {
+          "label": "Радиус в клетках"
+        },
+        "count": {
+          "label": "Количество зомби"
+        },
+        "outfit": {
+          "label": "Одежда"
+        },
+        "crawler": {
+          "label": "Ползущий"
+        },
+        "isFallOnFront": {
+          "label": "Упасть лицом вниз"
+        },
+        "isFakeDead": {
+          "label": "Притвориться мёртвым"
+        },
+        "knockedDown": {
+          "label": "Сбит с ног"
+        },
+        "isInvulnerable": {
+          "label": "Неуязвимый"
+        },
+        "isSitting": {
+          "label": "Сидящий"
+        },
+        "isRecordingAnims": {
+          "label": "Записать анимации"
+        },
+        "isRagdolling": {
+          "label": "Включить физику тела"
+        },
+        "onFire": {
+          "label": "Горит"
+        },
+        "isUseless": {
+          "label": "Бездействует"
+        },
+        "health": {
+          "label": "Здоровье"
+        },
+        "heightOffset": {
+          "label": "Смещение высоты"
         }
       }
-    }
+    },
+    "removezombies": {
+      "label": "Удалить зомби в радиусе",
+      "description": "Вызов removezombies -x X -y Y -z Z -radius R …",
+      "done": "Сервер выполнил действие.",
+      "inputs": {
+        "x": {
+          "label": "Координата X"
+        },
+        "y": {
+          "label": "Координата Y"
+        },
+        "z": {
+          "label": "Координата Z"
+        },
+        "radius": {
+          "label": "Радиус в клетках"
+        },
+        "reanimated": {
+          "label": "Выбрать оживших игроков"
+        },
+        "remove": {
+          "label": "Удалить сразу"
+        }
+      }
+    },
+    "remove": { "label": "Удалить все объекты выбранного типа", "description": "Вызов remove animals/zombies/corpses/vehicles", "done": "Сервер выполнил действие.", "inputs": { "category": { "label": "Категория" } } },
+    "worldgen": { "label": "Управлять генерацией мира", "description": "Вызов worldgen start [slow] / recheck / stop / status", "done": "Статус генерации карты проверен.", "inputs": { "action": { "label": "Действие" }, "mode": { "label": "Режим" } } },
+    "reloadlua": { "label": "Перезагрузить файл Lua", "description": "Вызов reloadlua <script>", "done": "Файл Lua перезагружен.", "inputs": { "script": { "label": "Файл Lua" } } },
+    "reloadalllua": { "label": "Перезагрузить все файлы Lua", "description": "Вызов reloadalllua", "done": "Все файлы Lua перезагружены." },
+    "log": { "label": "Задать уровень журнала", "description": "Вызов log General Warning / log save all", "done": "Настройки журналирования применены.", "inputs": { "category": { "label": "Категория" }, "severity": { "label": "Уровень журнала" } } }
   },
   "errors": {
     "players_unavailable": "Не удалось прочитать список игроков",
     "data_home_unavailable": "Не удалось создать или открыть папку данных сервера. Проверьте расположение и права папки.",
     "settings_write_failed": "Файлы сервера установлены, но не удалось сохранить выбранные настройки: {{error}}",
-    "quote_not_allowed": "В именах и причинах нельзя использовать двойные кавычки (\")",
+    "quote_not_allowed": "Аргументы не могут содержать двойные кавычки.",
     "admin_password_required": "Для первого запуска нужен пароль администратора. Без него сервер зависает в ожидании пароля в консоли.",
     "no_server_dir": "Каталог установки сервера не найден. Задайте путь к исполняемому файлу сервера.",
     "executable_not_found": "Исполняемый файл сервера (StartServer64.bat или start-server.sh) не найден в каталоге сервера",
@@ -743,12 +878,16 @@
       "steamcmd_not_found": "Установите SteamCMD с https://developer.valvesoftware.com/wiki/SteamCMD и добавьте в PATH."
     },
     "command_send_failed": "Не удалось отправить команду: {{error}}",
-    "backup_paths_failed": "Не удалось прочитать папку сохранений для резервной копии: {{error}}"
+    "backup_paths_failed": "Не удалось прочитать папку сохранений для резервной копии: {{error}}",
+    "version_unknown": "В журнале запуска нет версии игры.",
+    "invalid_option": "Проверьте тип и диапазон {{option}}.",
+    "option_not_saved": "Сохранённое значение {{option}} отличается от заданного.",
+    "incompatible_save": "Установите сборку 42 отдельно, чтобы сохранить мир сборки 41.",
+    "install_unverified": "SteamCMD не удалось подтвердить сборку для выбранной ветки."
   },
   "versions": {
     "public": "Стабильная (по умолчанию)",
-    "unstable": "Нестабильная (unstable)",
-    "legacy41": "Старая сборка 41 (legacy41)"
+    "pre-release": "Предварительная версия (pre-release)"
   },
   "messages": {
     "server_reset_complete": "Данные мира сервера сброшены",

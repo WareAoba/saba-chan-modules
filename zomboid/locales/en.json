@@ -10,6 +10,7 @@
     "java_gc": { "label": "Garbage Collector", "description": "ZGC is the game's official setting. Choose G1 if the server stutters or crashes over time, or on Windows versions that cannot run ZGC (e.g. Windows Server 2016).", "options": { "zgc": "ZGC", "g1": "G1" } },
     "server_name": { "label": "Server Profile Name", "description": "Name of the server profile (determines INI file name)" },
     "admin_password": { "label": "Admin Password", "description": "Default admin account password (set on first launch)" },
+    "debug_mode": { "label": "Server debug mode", "description": "Enable server-wide debug mode on restart. The log command requires this mode." },
     "no_steam": { "label": "No Steam Mode", "description": "Run server without Steam (allows GoG players)" },
     "public_name": { "label": "Server Name", "description": "Name displayed in the server browser" },
     "public_description": { "label": "Server Description", "description": "Server description visible in the browser" },
@@ -30,7 +31,7 @@
     "sleep_allowed": { "label": "Sleep Allowed", "description": "Allow players to sleep" },
     "sleep_needed": { "label": "Sleep Needed", "description": "Players need to sleep when exhausted" },
     "save_world_every_minutes": { "label": "Auto-Save Interval", "description": "Auto-save interval in minutes" },
-    "ping_limit": { "label": "Ping Limit", "description": "Players with a ping above this value (ms) are kicked (100 = disabled)" },
+    "ping_limit": { "label": "Ping Limit", "description": "Maximum ping in milliseconds. Set to 0 to disable the limit." },
     "hours_for_loot_respawn": { "label": "Loot Respawn Hours", "description": "In-game hours before loot respawn" },
     "max_items_for_loot_respawn": { "label": "Loot Respawn Threshold", "description": "Max items for loot respawn trigger" },
     "no_fire": { "label": "Disable Fire", "description": "Disable all fire except campfires" },
@@ -88,7 +89,7 @@
     "kick_fast_players": { "label": "Kick Speed Hackers", "description": "Kick players moving faster than possible (may be buggy)" },
     "steam_port1": { "label": "Steam Port 1", "description": "First Steam networking port" },
     "steam_port2": { "label": "Steam Port 2", "description": "Second Steam networking port" },
-    "steam_scoreboard": { "label": "Steam Scoreboard", "description": "Show Steam names/avatars in player list (true/false/admin)" },
+    "steam_scoreboard": { "label": "Steam Scoreboard", "description": "Show Steam names and avatars in the player list." },
     "upnp": { "label": "UPnP", "description": "Enable UPnP for automatic port forwarding" },
     "upnp_lease_time": { "label": "UPnP Lease Time", "description": "UPnP port mapping lease time in seconds" },
     "upnp_zero_lease_time_fallback": { "label": "UPnP Zero Lease Fallback", "description": "Fall back to zero lease time if specific lease fails" },
@@ -123,17 +124,78 @@
     "zombie_update_radius_low_priority": { "label": "Zombie Low Priority Radius", "description": "Radius for low-priority zombie updates" },
     "zombie_update_radius_high_priority": { "label": "Zombie High Priority Radius", "description": "Radius for high-priority zombie updates" },
     "ban_kick_global_sound": { "label": "Ban/Kick Sound", "description": "Play a global sound when a player is banned or kicked" },
-    "save_transaction_id": { "label": "Save Transaction ID", "description": "Save transaction ID for debugging" }
+    "save_transaction_id": { "label": "Save Transaction ID", "description": "Save transaction ID for debugging" },
+    "pvp_log_tool_chat": { "label": "Log PvP in chat", "description": "INI key PVPLogToolChat" },
+    "pvp_log_tool_file": { "label": "Log PvP to file", "description": "INI key PVPLogToolFile" },
+    "username_disguises": { "label": "Username disguises", "description": "INI key UsernameDisguises" },
+    "hide_disguised_user_name": { "label": "Hide disguised names", "description": "INI key HideDisguisedUserName" },
+    "switch_zombies_ownership_each_update": { "label": "Transfer zombie control each update", "description": "INI key SwitchZombiesOwnershipEachUpdate" },
+    "safety_disconnect_delay": { "label": "Safety disconnect delay (s)", "description": "INI key SafetyDisconnectDelay" },
+    "spawn_items": { "label": "Starting items", "description": "INI key SpawnItems" },
+    "reset_id": { "label": "World reset ID (may reset characters)", "description": "INI key ResetID" },
+    "safehouse_prevents_loot_respawn": { "label": "Prevent safehouse loot respawn", "description": "INI key SafehousePreventsLootRespawn" },
+    "announce_animal_death": { "label": "Announce animal deaths", "description": "INI key AnnounceAnimalDeath" },
+    "safehouse_allow_non_residential": { "label": "Allow non-residential safehouses", "description": "INI key SafehouseAllowNonResidential" },
+    "safehouse_disable_disguises": { "label": "Disable disguises in safehouses", "description": "INI key SafehouseDisableDisguises" },
+    "max_safezone_size": { "label": "Maximum safe zone size", "description": "INI key MaxSafezoneSize" },
+    "sledgehammer_only_in_safehouse": { "label": "Restrict sledgehammers to safehouses", "description": "INI key SledgehammerOnlyInSafehouse" },
+    "war": { "label": "Enable war", "description": "INI key War" },
+    "war_start_delay": { "label": "War start delay (s)", "description": "INI key WarStartDelay" },
+    "war_duration": { "label": "War duration (s)", "description": "INI key WarDuration" },
+    "war_safehouse_hit_points": { "label": "Safehouse health during war", "description": "INI key WarSafehouseHitPoints" },
+    "server_player_id": { "label": "Server player ID (may reset characters)", "description": "INI key ServerPlayerID" },
+    "discord_chat_channel": { "label": "Discord chat channel", "description": "INI key DiscordChatChannel" },
+    "discord_log_channel": { "label": "Discord log channel", "description": "INI key DiscordLogChannel" },
+    "discord_command_channel": { "label": "Discord command channel", "description": "INI key DiscordCommandChannel" },
+    "webhook_address": { "label": "Slack webhook URL", "description": "INI key WebhookAddress" },
+    "allow_coop": { "label": "Allow co-op", "description": "INI key AllowCoop" },
+    "knocked_down_allowed": { "label": "Allow knockdowns", "description": "INI key KnockedDownAllowed" },
+    "sneak_mode_hide_from_other_players": { "label": "Hide sneaking players", "description": "INI key SneakModeHideFromOtherPlayers" },
+    "ultra_speed_doesnot_affect_to_animals": { "label": "Exclude animals from fast-forward", "description": "INI key UltraSpeedDoesnotAffectToAnimals" },
+    "login_queue_enabled": { "label": "Enable login queue", "description": "INI key LoginQueueEnabled" },
+    "login_queue_connect_timeout": { "label": "Login queue timeout (s)", "description": "INI key LoginQueueConnectTimeout" },
+    "disable_safehouse_when_owner_connected": { "label": "Suspend safehouse protection while owner is online", "description": "INI key DisableSafehouseWhenOwnerConnected" },
+    "client_action_logs": { "label": "Client actions to log", "description": "INI key ClientActionLogs" },
+    "perk_logs": { "label": "Log skills", "description": "INI key PerkLogs" },
+    "map_remote_player_visibility": { "label": "Map visibility of other players", "description": "INI key MapRemotePlayerVisibility" },
+    "backups_count": { "label": "Backups to retain", "description": "INI key BackupsCount" },
+    "backups_on_start": { "label": "Back up on startup", "description": "INI key BackupsOnStart" },
+    "backups_on_version_change": { "label": "Back up on version change", "description": "INI key BackupsOnVersionChange" },
+    "backups_period": { "label": "Backup interval (min)", "description": "INI key BackupsPeriod" },
+    "disable_vehicle_towing": { "label": "Disable vehicle towing", "description": "INI key DisableVehicleTowing" },
+    "disable_trailer_towing": { "label": "Disable trailer towing", "description": "INI key DisableTrailerTowing" },
+    "disable_burnt_towing": { "label": "Disable towing burnt vehicles", "description": "INI key DisableBurntTowing" },
+    "bad_word_list_file": { "label": "Blocked words file", "description": "INI key BadWordListFile" },
+    "good_word_list_file": { "label": "Allowed words file", "description": "INI key GoodWordListFile" },
+    "bad_word_policy": { "label": "Blocked word action", "description": "INI key BadWordPolicy" },
+    "bad_word_replacement": { "label": "Blocked word replacement", "description": "INI key BadWordReplacement" },
+    "multiplayer_statistics_period": { "label": "Statistics interval (s)", "description": "INI key MultiplayerStatisticsPeriod" },
+    "disable_scoreboard": { "label": "Disable scoreboard", "description": "INI key DisableScoreboard" },
+    "hide_admins_in_player_list": { "label": "Hide admins from player list", "description": "INI key HideAdminsInPlayerList" },
+    "max_packets_per_second": { "label": "Maximum packets per second", "description": "INI key MaxPacketsPerSecond" },
+    "show_coordinates": { "label": "Show coordinates", "description": "INI key ShowCoordinates" },
+    "seed": { "label": "New world seed", "description": "INI key Seed" },
+    "use_physics_hit_reaction": { "label": "Physics-based hit reactions", "description": "INI key UsePhysicsHitReaction" },
+    "chat_message_character_limit": { "label": "Chat character limit", "description": "INI key ChatMessageCharacterLimit" },
+    "chat_message_slow_mode_time": { "label": "Chat cooldown (s)", "description": "INI key ChatMessageSlowModeTime" },
+    "anti_cheat_checksum": { "label": "Anti-cheat (Checksum)", "description": "INI key AntiCheatChecksum" },
+    "anti_cheat_hit": { "label": "Anti-cheat (Hit)", "description": "INI key AntiCheatHit" },
+    "anti_cheat_no_clip": { "label": "Anti-cheat (NoClip)", "description": "INI key AntiCheatNoClip" },
+    "anti_cheat_packet_exception": { "label": "Anti-cheat (PacketException)", "description": "INI key AntiCheatPacketException" },
+    "anti_cheat_packet_rate": { "label": "Anti-cheat (PacketRate)", "description": "INI key AntiCheatPacketRate" },
+    "anti_cheat_permission": { "label": "Anti-cheat (Permission)", "description": "INI key AntiCheatPermission" },
+    "anti_cheat_player": { "label": "Anti-cheat (Player)", "description": "INI key AntiCheatPlayer" },
+    "anti_cheat_safehouse": { "label": "Anti-cheat (SafeHouse)", "description": "INI key AntiCheatSafeHouse" },
+    "anti_cheat_safety": { "label": "Anti-cheat (Safety)", "description": "INI key AntiCheatSafety" },
+    "anti_cheat_speed": { "label": "Anti-cheat (Speed)", "description": "INI key AntiCheatSpeed" },
+    "anti_cheat_xp": { "label": "Anti-cheat (XP)", "description": "INI key AntiCheatXP" }
   },
   "commands": {
-    "servermsg": {
-      "label": "Announce",
-      "description": "Broadcast a message to all connected players",
-      "inputs": { "message": { "label": "Message", "placeholder": "Enter message to broadcast" } }
-    },
-    "players": { "label": "Player List", "description": "View list of connected players" },
-    "save": { "label": "Save World", "description": "Save the current game world" },
+    "servermsg": { "label": "Announce", "description": "Broadcast a message to all connected players", "inputs": { "message": { "label": "Message", "placeholder": "Enter message to broadcast" } }, "done": "The server broadcast the message." },
+    "players": { "label": "Player List", "description": "View list of connected players", "done": "Players online {{count}}" },
+    "save": { "label": "Save World", "description": "Save the current game world", "done": "The world is saved." },
     "kick": {
+      "done": "Kick Player · Server confirmed",
       "label": "Kick Player",
       "description": "Kick a player from the server",
       "inputs": {
@@ -141,36 +203,25 @@
         "reason": { "label": "Reason", "placeholder": "Optional reason" }
       }
     },
-    "banuser": {
-      "label": "Ban Player",
-      "description": "Ban a player from the server",
-      "inputs": {
-        "player": { "label": "Player Name", "placeholder": "Player username" },
-        "reason": { "label": "Reason", "placeholder": "Optional reason" }
-      }
-    },
+    "banuser": { "label": "Ban Player", "description": "Ban a player from the server", "done": "Banned the player.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "reason": { "label": "Reason", "placeholder": "Optional reason" }, "ip": { "label": "Ban IP too" } } },
     "unbanuser": {
       "label": "Unban Player",
       "description": "Unban a previously banned player",
-      "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } }
+      "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } },
+      "done": "Unbanned the player."
     },
     "adduser": {
       "label": "Add User",
       "description": "Add a new user to the server",
+      "done": "Account created.",
       "inputs": {
         "username": { "label": "Username", "placeholder": "Account username" },
         "password": { "label": "Password", "placeholder": "Account password" }
       }
     },
-    "setaccesslevel": {
-      "label": "Set Access Level",
-      "description": "Set a player's access level",
-      "inputs": {
-        "player": { "label": "Player Name", "placeholder": "Player username" },
-        "level": { "label": "Access Level" }
-      }
-    },
+    "setaccesslevel": { "label": "Set Access Level", "description": "Set a player's access level", "done": "Access level changed.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "level": { "label": "Role (user for regular access)" } } },
     "teleport": {
+      "done": "Teleport · Server confirmed",
       "label": "Teleport",
       "description": "Teleport a player to another player",
       "inputs": {
@@ -178,12 +229,9 @@
         "target": { "label": "Target", "placeholder": "Destination player" }
       }
     },
-    "teleportto": {
-      "label": "Teleport To Coords",
-      "description": "Teleport to specific coordinates",
-      "inputs": { "coords": { "label": "Coordinates", "placeholder": "x,y,z" } }
-    },
+    "teleportto": { "done": "Teleport To Coords · Server confirmed", "label": "Teleport To Coords", "description": "Teleport to specific coordinates", "inputs": { "coords": { "label": "Coordinates", "placeholder": "x,y,z" }, "player": { "label": "Player Name", "placeholder": "Player username" } } },
     "createhorde": {
+      "done": "Create Horde · Server confirmed",
       "label": "Create Horde",
       "description": "Spawn a zombie horde near a player",
       "inputs": {
@@ -192,6 +240,7 @@
       }
     },
     "godmod": {
+      "done": "God Mode · Server confirmed",
       "label": "God Mode",
       "description": "Make a player invincible",
       "inputs": {
@@ -200,6 +249,7 @@
       }
     },
     "invisible": {
+      "done": "Invisible · Server confirmed",
       "label": "Invisible",
       "description": "Make a player invisible to zombies",
       "inputs": {
@@ -207,11 +257,12 @@
         "value": { "label": "Enabled" }
       }
     },
-    "startrain": { "label": "Start Rain", "description": "Start raining on the server" },
-    "stoprain": { "label": "Stop Rain", "description": "Stop raining on the server" },
-    "chopper": { "label": "Helicopter Event", "description": "Trigger a helicopter event" },
-    "gunshot": { "label": "Gunshot Sound", "description": "Place a gunshot sound" },
+    "startrain": { "label": "Start Rain", "description": "Start raining on the server", "done": "The server completed the action.", "inputs": { "intensity": { "label": "Intensity (%)" } } },
+    "stoprain": { "label": "Stop Rain", "description": "Stop raining on the server", "done": "The server completed the action." },
+    "chopper": { "label": "Helicopter Event", "description": "Trigger a helicopter event", "done": "The server completed the action.", "inputs": { "action": { "label": "Action" } } },
+    "gunshot": { "label": "Gunshot Sound", "description": "Place a gunshot sound", "done": "Fired a gunshot." },
     "additem": {
+      "done": "Give Item · Server confirmed",
       "label": "Give Item",
       "description": "Give an item to a player",
       "inputs": {
@@ -220,33 +271,146 @@
         "count": { "label": "Count" }
       }
     },
-    "addxp": {
-      "label": "Give XP",
-      "description": "Give experience to a player",
+    "addxp": { "done": "Give XP · Server confirmed", "label": "Give XP", "description": "Give experience to a player", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "perk": { "label": "Perk Name", "placeholder": "e.g. Woodwork" }, "amount": { "label": "XP Amount" }, "multiplier": { "label": "Apply XP multiplier" } } },
+    "showoptions": { "label": "Show Options", "description": "Display current server settings", "done": "Fetched server options." },
+    "reloadoptions": { "label": "Reload Options", "description": "Reload server options from INI", "done": "Reloaded server options." },
+    "changeoption": { "label": "Change Option", "description": "Change a server option at runtime", "inputs": { "option": { "label": "Option Name", "placeholder": "e.g. MaxPlayers" }, "value": { "label": "New Value", "placeholder": "New value" } }, "done": "The server completed the action." },
+    "quit": { "label": "Stop", "description": "Save and gracefully shut down", "done": "Server shutdown started." },
+    "help": { "label": "Command help", "description": "Usage help [<topic>]", "done": "Fetched command help.", "inputs": { "topic": { "label": "Topic" } } },
+    "stats": { "label": "Server statistics", "description": "Usage stats version / stats list / stats game all", "done": "Fetched server statistics.", "inputs": { "topic": { "label": "Topic" }, "detail": { "label": "Detail" } } },
+    "list": { "label": "List animals", "description": "Usage list animals", "done": "Fetched the animal list.", "inputs": { "category": { "label": "Category" } } },
+    "checkModsNeedUpdate": { "label": "Check mod updates", "description": "Usage checkModsNeedUpdate" },
+    "clear": { "label": "Clear console", "description": "Usage clear", "done": "The server completed the action." },
+    "banip": { "label": "Ban IP address", "description": "Usage banip <address>", "done": "Banned the IP address.", "inputs": { "address": { "label": "IPv4 address" } } },
+    "unbanip": { "label": "Unban IP address", "description": "Usage unbanip <address>", "done": "Unbanned the IP address.", "inputs": { "address": { "label": "IPv4 address" } } },
+    "banid": { "label": "Ban Steam ID", "description": "Usage banid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 digits)" } } },
+    "unbanid": { "label": "Unban Steam ID", "description": "Usage unbanid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 digits)" } } },
+    "addsteamid": { "label": "Allow Steam ID", "description": "Usage addsteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 digits)" } } },
+    "removesteamid": { "label": "Remove Steam ID from allowlist", "description": "Usage removesteamid <steam_id>", "inputs": { "steam_id": { "label": "Steam ID (17 digits)" } } },
+    "voiceban": { "done": "Set voice chat ban · Server confirmed", "label": "Set voice chat ban", "description": "Usage voiceban <player> [-true/-false]", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "value": { "label": "Enabled" } } },
+    "setpassword": { "label": "Change account password", "description": "Usage setpassword <username> <password>", "done": "Password changed.", "inputs": { "username": { "label": "Username", "placeholder": "Account username" }, "password": { "label": "Password", "placeholder": "Account password" } } },
+    "removeuserfromwhitelist": { "label": "Remove player from allowlist", "description": "Usage removeuserfromwhitelist <player>", "done": "Account removed from the allowlist.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "grantadmin": { "label": "Grant administrator role", "description": "Usage grantadmin <player>", "done": "Administrator access granted.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "removeadmin": { "label": "Revoke administrator role", "description": "Usage removeadmin <player>", "done": "Administrator access revoked.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "debugplayer": { "done": "Toggle player debug mode · Server confirmed", "label": "Toggle player debug mode", "description": "Usage debugplayer <player>", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "teleportplayer": { "done": "Teleport player to player · Server confirmed", "label": "Teleport player to player", "description": "Usage teleportplayer <player> <target>", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "target": { "label": "Target", "placeholder": "Destination player" } } },
+    "godmod-self": { "label": "My invincibility", "description": "Usage godmod [-true/-false]", "inputs": { "value": { "label": "Enabled" } } },
+    "godmodplayer": { "done": "Player invincibility · Server confirmed", "label": "Player invincibility", "description": "Usage godmodplayer <player> [-true/-false]", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "value": { "label": "Enabled" } } },
+    "invisible-self": { "label": "My invisibility", "description": "Usage invisible [-true/-false]", "inputs": { "value": { "label": "Enabled" } } },
+    "invisibleplayer": { "done": "Player invisibility · Server confirmed", "label": "Player invisibility", "description": "Usage invisibleplayer <player> [-true/-false]", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "value": { "label": "Enabled" } } },
+    "noclip": { "label": "My no-clip mode", "description": "Usage noclip [-true/-false]", "inputs": { "value": { "label": "Enabled" } } },
+    "noclipplayer": { "done": "Player no-clip mode · Server confirmed", "label": "Player no-clip mode", "description": "Usage noclipplayer <player> [-true/-false]", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "value": { "label": "Enabled" } } },
+    "addkey": { "done": "Give key · Server confirmed", "label": "Give key", "description": "Usage addkey <player> <key_id> [<key_name>]", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" }, "key_id": { "label": "Key ID" }, "key_name": { "label": "Key name" } } },
+    "addvehicle": { "done": "Spawn vehicle · Server confirmed", "label": "Spawn vehicle", "description": "Usage addvehicle <vehicle> <location>", "inputs": { "vehicle": { "label": "Vehicle ID" }, "location": { "label": "Player or coordinates (x,y,0)" } } },
+    "removeitem": { "label": "Remove my items", "description": "Usage removeitem <item> <count>", "inputs": { "item": { "label": "Item ID", "placeholder": "e.g. Base.Axe" }, "count": { "label": "Zombie Count" } } },
+    "addtosafehouse": { "done": "Add player to safehouse · Server confirmed", "label": "Add player to safehouse", "description": "Usage addtosafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "Safehouse title" }, "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "kickfromsafehouse": { "done": "Remove player from safehouse · Server confirmed", "label": "Remove player from safehouse", "description": "Usage kickfromsafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "Safehouse title" }, "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "releasesafehouse": { "done": "Release safehouse · Server confirmed", "label": "Release safehouse", "description": "Usage releasesafehouse <safehouse>", "inputs": { "safehouse": { "label": "Safehouse title" } } },
+    "removemapsymbolsforuser": { "label": "Remove player map symbols", "description": "Usage removemapsymbolsforuser <player>", "done": "Processed map symbol removal.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "alarm": { "label": "Trigger room alarm", "description": "Usage alarm" },
+    "startstorm": { "label": "Start storm", "description": "Usage startstorm [<duration>]", "done": "The server completed the action.", "inputs": { "duration": { "label": "Duration (game hours)" } } },
+    "stopweather": { "label": "Stop weather event", "description": "Usage stopweather", "done": "The server completed the action." },
+    "lightning": { "label": "Trigger lightning near player", "description": "Usage lightning <player>", "done": "The server completed the action.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "thunder": { "label": "Trigger thunder near player", "description": "Usage thunder <player>", "done": "The server completed the action.", "inputs": { "player": { "label": "Player Name", "placeholder": "Player username" } } },
+    "setTimeSpeed": { "label": "Set game speed", "description": "Usage setTimeSpeed <speed>", "done": "Set the time multiplier.", "inputs": { "speed": { "label": "Time multiplier" } } },
+    "createhorde2": {
+      "label": "Spawn horde at coordinates",
+      "description": "Usage createhorde2 -x X -y Y -z Z -radius R -count N …",
+      "done": "The server completed the action.",
       "inputs": {
-        "player": { "label": "Player Name", "placeholder": "Player username" },
-        "perk": { "label": "Perk Name", "placeholder": "e.g. Woodwork" },
-        "amount": { "label": "XP Amount" }
+        "x": {
+          "label": "X coordinate"
+        },
+        "y": {
+          "label": "Y coordinate"
+        },
+        "z": {
+          "label": "Z coordinate"
+        },
+        "radius": {
+          "label": "Radius in tiles"
+        },
+        "count": {
+          "label": "Zombie Count"
+        },
+        "outfit": {
+          "label": "Outfit"
+        },
+        "crawler": {
+          "label": "Crawling"
+        },
+        "isFallOnFront": {
+          "label": "Fall face down"
+        },
+        "isFakeDead": {
+          "label": "Feign death"
+        },
+        "knockedDown": {
+          "label": "Knocked down"
+        },
+        "isInvulnerable": {
+          "label": "Invulnerable"
+        },
+        "isSitting": {
+          "label": "Sitting"
+        },
+        "isRecordingAnims": {
+          "label": "Record animations"
+        },
+        "isRagdolling": {
+          "label": "Enable ragdoll"
+        },
+        "onFire": {
+          "label": "On fire"
+        },
+        "isUseless": {
+          "label": "Inactive"
+        },
+        "health": {
+          "label": "Health"
+        },
+        "heightOffset": {
+          "label": "Height offset"
+        }
       }
     },
-    "showoptions": { "label": "Show Options", "description": "Display current server settings" },
-    "reloadoptions": { "label": "Reload Options", "description": "Reload server options from INI" },
-    "changeoption": {
-      "label": "Change Option",
-      "description": "Change a server option at runtime",
+    "removezombies": {
+      "label": "Remove zombies around coordinates",
+      "description": "Usage removezombies -x X -y Y -z Z -radius R …",
+      "done": "The server completed the action.",
       "inputs": {
-        "option": { "label": "Option Name", "placeholder": "e.g. MaxPlayers" },
-        "value": { "label": "New Value", "placeholder": "New value" }
+        "x": {
+          "label": "X coordinate"
+        },
+        "y": {
+          "label": "Y coordinate"
+        },
+        "z": {
+          "label": "Z coordinate"
+        },
+        "radius": {
+          "label": "Radius in tiles"
+        },
+        "reanimated": {
+          "label": "Target reanimated players"
+        },
+        "remove": {
+          "label": "Remove directly"
+        }
       }
     },
-    "quit": { "label": "Stop", "description": "Save and gracefully shut down" }
+    "remove": { "label": "Remove all of a kind", "description": "Usage remove animals/zombies/corpses/vehicles", "done": "The server completed the action.", "inputs": { "category": { "label": "Category" } } },
+    "worldgen": { "label": "Control world generation", "description": "Usage worldgen start [slow] / recheck / stop / status", "done": "Checked map generation status.", "inputs": { "action": { "label": "Action" }, "mode": { "label": "Mode" } } },
+    "reloadlua": { "label": "Reload Lua file", "description": "Usage reloadlua <script>", "done": "Reloaded the Lua file.", "inputs": { "script": { "label": "Lua file" } } },
+    "reloadalllua": { "label": "Reload all Lua files", "description": "Usage reloadalllua", "done": "Reloaded all Lua files." },
+    "log": { "label": "Set log level", "description": "Usage log General Warning / log save all", "done": "Applied the log settings.", "inputs": { "category": { "label": "Category" }, "severity": { "label": "Log level" } } }
   },
   "errors": {
     "players_unavailable": "Player list read failed",
     "data_home_unavailable": "Server data folder creation or opening failed. Check the folder location and permissions.",
     "settings_write_failed": "Server files installed, but saving the selected settings failed: {{error}}",
     "backup_paths_failed": "Backup save folder read failed: {{error}}",
-    "quote_not_allowed": "Double quotes (\") not allowed in names and reasons",
+    "quote_not_allowed": "Arguments cannot contain double quotes.",
     "admin_password_required": "Admin password required for the first launch. Without one, the server hangs waiting for a password in the console.",
     "no_server_dir": "Server installation directory not found. Set the server executable path.",
     "executable_not_found": "Server executable (StartServer64.bat or start-server.sh) not found in the server directory",
@@ -281,12 +445,16 @@
       "save_status": "Not an error, informational only. If saving fails, check disk space and file permissions.",
       "steamcmd_not_found": "Install SteamCMD from https://developer.valvesoftware.com/wiki/SteamCMD and add it to PATH."
     },
-    "command_send_failed": "Failed to send command: {{error}}"
+    "command_send_failed": "Failed to send command: {{error}}",
+    "version_unknown": "The startup log does not show the game version.",
+    "invalid_option": "Check the type and range of {{option}}.",
+    "option_not_saved": "The saved value of {{option}} differs from the requested value.",
+    "incompatible_save": "Install Build 42 separately to preserve the Build 41 world.",
+    "install_unverified": "SteamCMD could not verify the installed build for the requested branch."
   },
   "versions": {
     "public": "Stable (default)",
-    "unstable": "Unstable (unstable)",
-    "legacy41": "Legacy Build 41 (legacy41)"
+    "pre-release": "Preview (pre-release)"
   },
   "messages": {
     "properties_updated": "Server settings updated",

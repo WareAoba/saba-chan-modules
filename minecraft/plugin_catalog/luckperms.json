@@ -1367,6 +1367,7 @@
         },
         {
           "name": "value",
+          "syntax": "word",
           "type": "text",
           "label": "Value",
           "required": true,
@@ -1432,6 +1433,7 @@
         },
         {
           "name": "value",
+          "syntax": "word",
           "type": "text",
           "label": "Value",
           "required": true,
@@ -1516,6 +1518,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -1553,6 +1556,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -1590,6 +1594,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": false,
@@ -1627,6 +1632,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -1682,6 +1688,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -1737,6 +1744,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": false,
@@ -1774,6 +1782,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -1811,6 +1820,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -1848,6 +1858,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": false,
@@ -1885,6 +1896,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -1940,6 +1952,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -1995,6 +2008,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": false,
@@ -2631,6 +2645,7 @@
         },
         {
           "name": "value",
+          "syntax": "word",
           "type": "text",
           "label": "Value",
           "required": true,
@@ -2696,6 +2711,7 @@
         },
         {
           "name": "value",
+          "syntax": "word",
           "type": "text",
           "label": "Value",
           "required": true,
@@ -2780,6 +2796,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -2817,6 +2834,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -2854,6 +2872,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": false,
@@ -2891,6 +2910,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -2946,6 +2966,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": true,
@@ -3001,6 +3022,7 @@
         },
         {
           "name": "prefix",
+          "syntax": "word",
           "type": "text",
           "label": "Prefix",
           "required": false,
@@ -3038,6 +3060,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -3075,6 +3098,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -3112,6 +3136,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": false,
@@ -3149,6 +3174,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -3204,6 +3230,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": true,
@@ -3259,6 +3286,7 @@
         },
         {
           "name": "suffix",
+          "syntax": "word",
           "type": "text",
           "label": "Suffix",
           "required": false,
@@ -3511,6 +3539,7 @@
       "inputs": [
         {
           "name": "query",
+          "syntax": "word",
           "type": "text",
           "label": "Query",
           "required": true,

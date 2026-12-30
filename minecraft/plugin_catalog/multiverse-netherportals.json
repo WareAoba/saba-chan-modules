@@ -48,6 +48,7 @@
         },
         {
           "name": "from_world",
+          "syntax": "word",
           "type": "text",
           "label": "From world",
           "required": true,
@@ -55,6 +56,7 @@
         },
         {
           "name": "to_world",
+          "syntax": "word",
           "type": "text",
           "label": "To world",
           "required": true,
@@ -89,6 +91,7 @@
         },
         {
           "name": "from_world",
+          "syntax": "word",
           "type": "text",
           "label": "From world",
           "required": true,

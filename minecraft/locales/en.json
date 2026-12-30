@@ -46,6 +46,12 @@
     "enable_jmx_monitoring": { "label": "JMX Monitoring", "description": "Enable JMX monitoring (exposes MBean)" },
     "enable_query": { "label": "Enable Query", "description": "Enable the GameSpy4 query protocol" },
     "enable_status": { "label": "Enable Status", "description": "Show server in multiplayer server list" },
+    "enable_legacy_status": { "label": "Legacy status queries", "description": "Allow clients from before 1.7 to query the status and ping the server." },
+    "status_contact_details": { "label": "Public contact details", "description": "Shown in the server status response. Enter only information you want to make public." },
+    "allowed_connection_ids": { "label": "Allowed connection IDs", "description": "Separate IDs with commas. If set, both status requests and logins require a matching ID." },
+    "key_rotation_period_seconds": { "label": "Key rotation interval (seconds)", "description": "Minimum time before keys for new connections are renewed. A value of 0 uses a new key per connection." },
+    "chat_spam_threshold_seconds": { "label": "Chat spam threshold (seconds)", "description": "Disconnect players who reach this chat spam threshold. Set to 0 to disable the limit." },
+    "command_spam_threshold_seconds": { "label": "Command spam threshold (seconds)", "description": "Disconnect players who reach this command spam threshold. Set to 0 to disable the limit." },
     "enforce_secure_profile": { "label": "Enforce Secure Profile", "description": "Require Mojang-signed public key for players" },
     "entity_broadcast_range_percentage": { "label": "Entity Broadcast Range %", "description": "Distance at which mobs and other entities are sent to players, as a percentage of the default (10-1000)" },
     "force_gamemode": { "label": "Force Game Mode", "description": "Force default gamemode on player join" },
@@ -98,11 +104,13 @@
   },
   "commands": {
     "say": {
+      "done": "Announce · Server confirmed",
       "label": "Announce",
       "description": "Send a message to all players",
       "inputs": { "message": { "label": "Message", "placeholder": "Enter message to send" } }
     },
     "give": {
+      "done": "Give Item · Server confirmed",
       "label": "Give Item",
       "description": "Give an item to a player",
       "inputs": {
@@ -111,32 +119,37 @@
         "amount": { "label": "Amount" }
       }
     },
-    "save-all": { "label": "Save World", "description": "Save the game world" },
-    "save-flush": { "label": "Save World to Disk", "description": "Save the game world and wait until every chunk is written to disk" },
-    "save-off": { "label": "Pause Autosave", "description": "Stop the server from saving the world automatically" },
-    "save-on": { "label": "Resume Autosave", "description": "Let the server save the world automatically again" },
-    "list": { "label": "Player List", "description": "View list of connected players" },
+    "save-all": { "done": "Save World · Server confirmed", "label": "Save World", "description": "Save the game world" },
+    "save-flush": { "done": "Save World to Disk · Server confirmed", "label": "Save World to Disk", "description": "Save the game world and wait until every chunk is written to disk" },
+    "save-off": { "done": "Pause Autosave · Server confirmed", "label": "Pause Autosave", "description": "Stop the server from saving the world automatically" },
+    "save-on": { "done": "Resume Autosave · Server confirmed", "label": "Resume Autosave", "description": "Let the server save the world automatically again" },
+    "list": { "done": "Player List · {{online}} / {{capacity}}", "label": "Player List", "description": "View list of connected players", "inputs": { "format": { "label": "Format" } } },
     "weather": {
+      "done": "Change Weather · Server confirmed",
       "label": "Change Weather",
-      "description": "Change the server weather",
-      "inputs": { "type": { "label": "Weather" }, "duration": { "label": "Duration (seconds)" } }
+      "description": "Set weather. A number means seconds. From 1.19.4, s, t and d also specify seconds, ticks and game days.",
+      "inputs": { "type": { "label": "Weather" }, "duration": { "label": "Duration (seconds)", "placeholder": "60, 60s, 1200t, 1d" } }
     },
     "difficulty": {
-      "label": "Change Difficulty",
-      "description": "Change the game difficulty",
+      "done": "Difficulty · {{level}}",
+      "label": "Difficulty",
+      "description": "Read difficulty or select a level to change it.",
       "inputs": { "level": { "label": "Difficulty" } }
     },
     "gamemode": {
+      "done": "Change Game Mode · Server confirmed",
       "label": "Change Game Mode",
       "description": "Change a player's game mode",
       "inputs": { "mode": { "label": "Game Mode" }, "player": { "label": "Player Name" } }
     },
     "time": {
+      "done": "Set Time · Server confirmed",
       "label": "Set Time",
       "description": "Change the time of day",
       "inputs": { "value": { "label": "Time" } }
     },
     "gamerule": {
+      "done": "Game Rule · {{rule}} = {{value}}",
       "label": "Game Rule",
       "description": "Set a game rule, or print its current value to the server console when the value is empty",
       "inputs": {
@@ -145,56 +158,481 @@
       }
     },
     "tp": {
+      "done": "Teleport · Server confirmed",
       "label": "Teleport",
       "description": "Teleport a player",
       "inputs": { "player": { "label": "Player" }, "target": { "label": "Destination" } }
     },
     "kick": {
+      "done": "Kick Player · Server confirmed",
       "label": "Kick Player",
       "description": "Kick a player from the server",
       "inputs": { "player": { "label": "Player Name" }, "reason": { "label": "Reason" } }
     },
     "ban": {
+      "done": "Ban Player · Server confirmed",
       "label": "Ban Player",
       "description": "Ban a player from the server",
       "inputs": { "player": { "label": "Player Name" }, "reason": { "label": "Reason" } }
     },
     "pardon": {
+      "done": "Unban Player · Server confirmed",
       "label": "Unban Player",
       "description": "Remove a player's ban",
       "inputs": { "player": { "label": "Player Name" } }
     },
     "op": {
+      "done": "Op Player · Server confirmed",
       "label": "Op Player",
       "description": "Give operator permissions",
       "inputs": { "player": { "label": "Player Name" } }
     },
     "deop": {
+      "done": "Deop Player · Server confirmed",
       "label": "Deop Player",
       "description": "Remove operator permissions",
       "inputs": { "player": { "label": "Player Name" } }
     },
     "whitelist": {
+      "done": "Whitelist · Server confirmed",
       "label": "Whitelist",
       "description": "Manage the server whitelist",
       "inputs": { "action": { "label": "Action" } }
     },
     "whitelist-add": {
+      "done": "Whitelist Add · Server confirmed",
       "label": "Whitelist Add",
       "description": "Add a player to the whitelist",
       "inputs": { "player": { "label": "Player Name" } }
     },
     "whitelist-remove": {
+      "done": "Whitelist Remove · Server confirmed",
       "label": "Whitelist Remove",
       "description": "Remove a player from the whitelist",
       "inputs": { "player": { "label": "Player Name" } }
     },
     "seed": { "label": "Show Seed", "description": "Display the world seed", "done": "World seed: {{seed}}" },
-    "stop": { "label": "Stop", "description": "Gracefully stop the server" }
+    "stop": { "done": "Stop · Server confirmed", "label": "Stop", "description": "Gracefully stop the server" },
+    "advancement": {
+      "done": "Advancements · Server confirmed",
+      "label": "Advancements",
+      "description": "Grant or revoke advancements. Supply an advancement ID for every scope except everything.",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Targets" }, "scope": { "label": "Scope" }, "advancement": { "label": "Advancement ID" } }
+    },
+    "attribute": {
+      "done": "Entity attribute · Server confirmed",
+      "label": "Entity attribute",
+      "description": "Read an attribute or edit its base value or modifiers.",
+      "inputs": { "target": { "label": "Target" }, "attribute": { "label": "Attribute ID" }, "action": { "label": "Action" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "ban-ip": {
+      "done": "Ban IP · Server confirmed",
+      "label": "Ban IP",
+      "description": "Ban an IP address or the address of an online player.",
+      "inputs": { "target": { "label": "Target" }, "reason": { "label": "Reason" } }
+    },
+    "banlist": {
+      "done": "Ban list · Server confirmed",
+      "label": "Ban list",
+      "description": "List banned players or IP addresses.",
+      "inputs": { "scope": { "label": "Scope" } }
+    },
+    "bossbar": {
+      "done": "Boss bars · Server confirmed",
+      "label": "Boss bars",
+      "description": "List, create, remove or edit boss bars.",
+      "inputs": { "action": { "label": "Action" }, "id": { "label": "Identifier" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "clear": {
+      "done": "Clear inventory · Server confirmed",
+      "label": "Clear inventory",
+      "description": "Omitting the item clears the entire inventory. A count of 0 only checks it.",
+      "inputs": { "targets": { "label": "Targets" }, "item": { "label": "Item ID" }, "count": { "label": "Count" } }
+    },
+    "clone": {
+      "done": "Clone blocks · Server confirmed",
+      "label": "Clone blocks",
+      "description": "Copy a rectangular block region to the destination.",
+      "inputs": { "x1": { "label": "X1 coordinate" }, "y1": { "label": "Y1 coordinate" }, "z1": { "label": "Z1 coordinate" }, "x2": { "label": "X2 coordinate" }, "y2": { "label": "Y2 coordinate" }, "z2": { "label": "Z2 coordinate" }, "x": { "label": "X coordinate" }, "y": { "label": "Y coordinate" }, "z": { "label": "Z coordinate" }, "options": { "label": "Options" } }
+    },
+    "compute": {
+      "done": "Compute value · {{result}}",
+      "label": "Compute value",
+      "description": "Evaluate an integer or float provider with a default, block or entity context.",
+      "inputs": { "context": { "label": "Context" }, "provider": { "label": "Provider" } }
+    },
+    "damage": {
+      "done": "Damage entity · Server confirmed",
+      "label": "Damage entity",
+      "description": "Deal damage of the specified amount and type to one entity.",
+      "inputs": { "target": { "label": "Target" }, "amount": { "label": "Amount" }, "damage_type": { "label": "Damage type" }, "source": { "label": "Source type" } }
+    },
+    "data": {
+      "done": "NBT data · Server confirmed",
+      "label": "NBT data",
+      "description": "Read or modify NBT data on an entity, block or storage. For blocks, supply the remaining coordinates first.",
+      "inputs": { "action": { "label": "Action" }, "source": { "label": "Source type" }, "target": { "label": "Target" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "datapack": {
+      "done": "Data packs · Server confirmed",
+      "label": "Data packs",
+      "description": "Inspect, create or enable and order data packs.",
+      "inputs": { "action": { "label": "Action" }, "pack": { "label": "Data pack" }, "options": { "label": "Options" } }
+    },
+    "debug": {
+      "done": "Debug trace · Server confirmed",
+      "label": "Debug trace",
+      "description": "Record a performance profile or function trace on disk.",
+      "inputs": { "action": { "label": "Action" }, "function": { "label": "Function ID" } }
+    },
+    "defaultgamemode": {
+      "done": "Default game mode · Server confirmed",
+      "label": "Default game mode",
+      "description": "Set the default game mode for new players.",
+      "inputs": { "mode": { "label": "Mode" } }
+    },
+    "dialog": {
+      "done": "Dialogs · Server confirmed",
+      "label": "Dialogs",
+      "description": "Show or dismiss a dialog for selected players.",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Targets" }, "dialog": { "label": "Dialog" } }
+    },
+    "effect": {
+      "done": "Status effects · Server confirmed",
+      "label": "Status effects",
+      "description": "Apply or clear status effects on the targets.",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Targets" }, "effect": { "label": "Effect ID" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "enchant": {
+      "done": "Enchant item · Server confirmed",
+      "label": "Enchant item",
+      "description": "Enchant the item held by each target.",
+      "inputs": { "targets": { "label": "Targets" }, "enchantment": { "label": "Enchantment" }, "level": { "label": "Level" } }
+    },
+    "execute": {
+      "done": "Execute command · Server confirmed",
+      "label": "Execute command",
+      "description": "Run a nested command in a different context. Check its effects first.",
+      "inputs": { "context": { "label": "Context" }, "expression": { "label": "Expression" } }
+    },
+    "experience": {
+      "done": "Experience · Server confirmed",
+      "label": "Experience",
+      "description": "Read or change experience. For a query, enter levels or points as the value.",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Targets" }, "value": { "label": "Value" }, "unit": { "label": "Unit" } }
+    },
+    "fetchprofile": {
+      "done": "Fetch profile · Server confirmed",
+      "label": "Fetch profile",
+      "description": "Resolve a profile by name, UUID or entity.",
+      "inputs": { "source": { "label": "Source type" }, "target": { "label": "Target" } }
+    },
+    "fill": {
+      "done": "Fill blocks · Server confirmed",
+      "label": "Fill blocks",
+      "description": "Fill the region between two corners with a block.",
+      "inputs": { "x1": { "label": "X1 coordinate" }, "y1": { "label": "Y1 coordinate" }, "z1": { "label": "Z1 coordinate" }, "x2": { "label": "X2 coordinate" }, "y2": { "label": "Y2 coordinate" }, "z2": { "label": "Z2 coordinate" }, "block": { "label": "Block ID" }, "mode": { "label": "Mode" }, "filter": { "label": "Filter" } }
+    },
+    "fillbiome": {
+      "done": "Fill biome · Server confirmed",
+      "label": "Fill biome",
+      "description": "Replace the biome within a region.",
+      "inputs": { "x1": { "label": "X1 coordinate" }, "y1": { "label": "Y1 coordinate" }, "z1": { "label": "Z1 coordinate" }, "x2": { "label": "X2 coordinate" }, "y2": { "label": "Y2 coordinate" }, "z2": { "label": "Z2 coordinate" }, "biome": { "label": "Biome ID" }, "filter": { "label": "Filter" } }
+    },
+    "forceload": {
+      "done": "Force-load chunks · Server confirmed",
+      "label": "Force-load chunks",
+      "description": "Query, mark or unmark chunks for force loading.",
+      "inputs": { "action": { "label": "Action" }, "region": { "label": "Region" } }
+    },
+    "function": {
+      "done": "Run function · Server confirmed",
+      "label": "Run function",
+      "description": "Run a data pack function or tag, including every command it contains.",
+      "inputs": { "function": { "label": "Function ID" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "help": {
+      "done": "Command help · Server confirmed",
+      "label": "Command help",
+      "description": "Show all commands or usage for the specified command.",
+      "inputs": { "command": { "label": "Command" } }
+    },
+    "item": {
+      "done": "Inventory slots · Server confirmed",
+      "label": "Inventory slots",
+      "description": "Replace or modify items in specific block or entity slots.",
+      "inputs": { "action": { "label": "Action" }, "source": { "label": "Source type" }, "target": { "label": "Target" }, "slots": { "label": "Slots and items" } }
+    },
+    "jfr": {
+      "done": "Java Flight Recorder · Server confirmed",
+      "label": "Java Flight Recorder",
+      "description": "Start a JVM recording or stop it and write it to disk.",
+      "inputs": { "action": { "label": "Action" } }
+    },
+    "vanilla-kill": {
+      "done": "Kill entities · Server confirmed",
+      "label": "Kill entities",
+      "description": "Kill all selected entities.",
+      "inputs": { "targets": { "label": "Targets" } }
+    },
+    "locate": {
+      "done": "Locate feature · {{position}}",
+      "label": "Locate feature",
+      "description": "Find the nearest structure, biome or point of interest.",
+      "inputs": { "source": { "label": "Source type" }, "id": { "label": "Identifier" } }
+    },
+    "loot": {
+      "done": "Generate loot · Server confirmed",
+      "label": "Generate loot",
+      "description": "Generate loot for a player, position or slot.",
+      "inputs": { "destination": { "label": "Destination" }, "target": { "label": "Target" }, "source": { "label": "Source type" } }
+    },
+    "vanilla-me": {
+      "done": "Action message · Server confirmed",
+      "label": "Action message",
+      "description": "Send a server action message to chat.",
+      "inputs": { "message": { "label": "Message" } }
+    },
+    "vanilla-msg": {
+      "done": "Private message · Server confirmed",
+      "label": "Private message",
+      "description": "Send a private message to selected players.",
+      "inputs": { "targets": { "label": "Targets" }, "message": { "label": "Message" } }
+    },
+    "pardon-ip": {
+      "done": "Unban IP · Server confirmed",
+      "label": "Unban IP",
+      "description": "Remove an IP address from the ban list.",
+      "inputs": { "address": { "label": "IP address" } }
+    },
+    "particle": {
+      "done": "Particles · Server confirmed",
+      "label": "Particles",
+      "description": "Spawn particles with optional position, count and viewers.",
+      "inputs": { "particle": { "label": "Particle" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "perf": {
+      "done": "Performance profile · Server confirmed",
+      "label": "Performance profile",
+      "description": "Start or stop performance profiling and save the report.",
+      "inputs": { "action": { "label": "Action" } }
+    },
+    "place": {
+      "done": "Place structure · Server confirmed",
+      "label": "Place structure",
+      "description": "Place a feature, structure or template at a position.",
+      "inputs": { "source": { "label": "Source type" }, "id": { "label": "Identifier" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "playsound": {
+      "done": "Play sound · Server confirmed",
+      "label": "Play sound",
+      "description": "Play a game sound for selected players.",
+      "inputs": { "sound": { "label": "Sound" }, "source": { "label": "Source type" }, "targets": { "label": "Targets" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "posteffect": {
+      "done": "Post effects · Server confirmed",
+      "label": "Post effects",
+      "description": "List or edit client post-processing effects.",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Targets" }, "effect": { "label": "Effect ID" } }
+    },
+    "random": {
+      "done": "Random numbers · Server confirmed",
+      "label": "Random numbers",
+      "description": "Draw a random value from a range or reset a random sequence.",
+      "inputs": { "action": { "label": "Action" }, "range": { "label": "Range or sequence" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "vanilla-recipe": {
+      "done": "Recipes · Server confirmed",
+      "label": "Recipes",
+      "description": "Grant or remove recipes for selected players.",
+      "inputs": { "action": { "label": "Action" }, "targets": { "label": "Targets" }, "recipe": { "label": "Recipe" } }
+    },
+    "reload": { "label": "Reload data packs", "description": "Reload the active data packs." },
+    "return": {
+      "label": "Function return",
+      "description": "Return an integer, a failure or a nested command result from a function.",
+      "inputs": { "value": { "label": "Value" }, "command": { "label": "Command" } }
+    },
+    "ride": {
+      "done": "Mount or dismount · Server confirmed",
+      "label": "Mount or dismount",
+      "description": "Make an entity ride or dismount a vehicle.",
+      "inputs": { "target": { "label": "Target" }, "action": { "label": "Action" }, "vehicle": { "label": "Vehicle" } }
+    },
+    "rotate": {
+      "done": "Rotate entity · Server confirmed",
+      "label": "Rotate entity",
+      "description": "Turn an entity toward a rotation or position.",
+      "inputs": { "target": { "label": "Target" }, "rotation": { "label": "Rotation" } }
+    },
+    "schedule": {
+      "done": "Schedule function · Server confirmed",
+      "label": "Schedule function",
+      "description": "Schedule a data pack function or clear a pending run.",
+      "inputs": { "action": { "label": "Action" }, "function": { "label": "Function ID" }, "duration": { "label": "Duration" }, "mode": { "label": "Mode" } }
+    },
+    "scoreboard": {
+      "done": "Scoreboard · Server confirmed",
+      "label": "Scoreboard",
+      "description": "Inspect or edit scoreboard objectives and player scores.",
+      "inputs": { "source": { "label": "Source type" }, "action": { "label": "Action" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "setblock": {
+      "done": "Set block · Server confirmed",
+      "label": "Set block",
+      "description": "Replace the block at one position.",
+      "inputs": { "x": { "label": "X coordinate" }, "y": { "label": "Y coordinate" }, "z": { "label": "Z coordinate" }, "block": { "label": "Block ID" }, "mode": { "label": "Mode" } }
+    },
+    "setidletimeout": {
+      "done": "Idle timeout · Server confirmed",
+      "label": "Idle timeout",
+      "description": "Set the idle kick timeout in minutes. Zero disables it.",
+      "inputs": { "minutes": { "label": "Minutes" } }
+    },
+    "setworldspawn": {
+      "done": "World spawn · Server confirmed",
+      "label": "World spawn",
+      "description": "Set the default world spawn location and rotation.",
+      "inputs": { "x": { "label": "X coordinate" }, "y": { "label": "Y coordinate" }, "z": { "label": "Z coordinate" }, "rotation": { "label": "Rotation" } }
+    },
+    "spawnpoint": {
+      "done": "Player spawn · Server confirmed",
+      "label": "Player spawn",
+      "description": "Set the respawn location for selected players.",
+      "inputs": { "targets": { "label": "Targets" }, "position": { "label": "Position" } }
+    },
+    "spectate": {
+      "done": "Spectate · Server confirmed",
+      "label": "Spectate",
+      "description": "Select the entity a spectator player will watch.",
+      "inputs": { "target": { "label": "Target" }, "player": { "label": "Player" } }
+    },
+    "spreadplayers": {
+      "done": "Spread players · Server confirmed",
+      "label": "Spread players",
+      "description": "Scatter targets across random locations around a center.",
+      "inputs": { "x": { "label": "X coordinate" }, "z": { "label": "Z coordinate" }, "distance": { "label": "Distance" }, "radius": { "label": "Radius" }, "teams": { "label": "Keep teams together" }, "targets": { "label": "Targets" } }
+    },
+    "stopsound": {
+      "done": "Stop sound · Server confirmed",
+      "label": "Stop sound",
+      "description": "Stop a particular sound or all sounds for the selected players.",
+      "inputs": { "targets": { "label": "Targets" }, "source": { "label": "Source type" }, "sound": { "label": "Sound" } }
+    },
+    "stopwatch": {
+      "done": "Stopwatch · Server confirmed",
+      "label": "Stopwatch",
+      "description": "Create, query, restart or remove a named stopwatch.",
+      "inputs": { "action": { "label": "Action" }, "id": { "label": "Identifier" }, "scale": { "label": "Scale" } }
+    },
+    "summon": {
+      "done": "Summon entity · Server confirmed",
+      "label": "Summon entity",
+      "description": "Summon an entity with optional coordinates and NBT data.",
+      "inputs": { "entity": { "label": "Entity ID" }, "position": { "label": "Position" } }
+    },
+    "swing": {
+      "done": "Swing arm · Server confirmed",
+      "label": "Swing arm",
+      "description": "Display an arm swing for the selected entities.",
+      "inputs": { "targets": { "label": "Targets" }, "hand": { "label": "Hand" }, "animation": { "label": "Animation" }, "duration": { "label": "Duration" } }
+    },
+    "tag": {
+      "done": "Entity tags · Server confirmed",
+      "label": "Entity tags",
+      "description": "List, add or remove entity tags.",
+      "inputs": { "targets": { "label": "Targets" }, "action": { "label": "Action" }, "tag": { "label": "Tag" } }
+    },
+    "team": {
+      "done": "Teams · Server confirmed",
+      "label": "Teams",
+      "description": "Inspect or change teams and their membership.",
+      "inputs": { "action": { "label": "Action" }, "team": { "label": "Team name" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "teammsg": {
+      "label": "Team message",
+      "description": "Send a team message as the named player.",
+      "inputs": { "player": { "label": "Player" }, "message": { "label": "Message" } }
+    },
+    "tellraw": {
+      "label": "Formatted message",
+      "description": "Send a text component to players. It may include click actions.",
+      "inputs": { "targets": { "label": "Targets" }, "message": { "label": "Message" } }
+    },
+    "test": {
+      "done": "Game tests · Server confirmed",
+      "label": "Game tests",
+      "description": "Run game tests or manage their structures. This may change world blocks.",
+      "inputs": { "action": { "label": "Action" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "tick": {
+      "done": "Tick control · Server confirmed",
+      "label": "Tick control",
+      "description": "Query or adjust the server tick rate, freeze or advance simulation.",
+      "inputs": { "action": { "label": "Action" }, "value": { "label": "Value" } }
+    },
+    "time-add": {
+      "done": "Advance time · Server confirmed",
+      "label": "Advance time",
+      "description": "Advance the world clock by ticks, seconds or days.",
+      "inputs": { "value": { "label": "Value" } }
+    },
+    "time-query": {
+      "done": "Query time · {{count}}",
+      "label": "Query time",
+      "description": "Read ticks from a clock or timeline.",
+      "inputs": { "value": { "label": "Value" } }
+    },
+    "time-pause": { "done": "Pause clock · Server confirmed", "label": "Pause clock", "description": "Pause the current dimension clock." },
+    "time-resume": { "done": "Resume clock · Server confirmed", "label": "Resume clock", "description": "Resume the current dimension clock." },
+    "time-rate": {
+      "done": "Clock rate · Server confirmed",
+      "label": "Clock rate",
+      "description": "Change the world clock speed multiplier.",
+      "inputs": { "rate": { "label": "Rate" } }
+    },
+    "time-of": {
+      "done": "Select clock · Server confirmed",
+      "label": "Select clock",
+      "description": "Query or control a specific world clock.",
+      "inputs": { "clock": { "label": "Clock ID" }, "action": { "label": "Action" }, "value": { "label": "Value" } }
+    },
+    "title": {
+      "done": "Screen title · Server confirmed",
+      "label": "Screen title",
+      "description": "Show, configure or clear a title for players.",
+      "inputs": { "targets": { "label": "Targets" }, "action": { "label": "Action" }, "message": { "label": "Message" } }
+    },
+    "transfer": {
+      "done": "Transfer players · Server confirmed",
+      "label": "Transfer players",
+      "description": "Transfer the selected players to another server.",
+      "inputs": { "host": { "label": "Hostname" }, "port": { "label": "Port" }, "players": { "label": "Players" } }
+    },
+    "trigger": {
+      "done": "Trigger objective · Server confirmed",
+      "label": "Trigger objective",
+      "description": "Run an enabled trigger objective as the named player.",
+      "inputs": { "player": { "label": "Player" }, "objective": { "label": "Objective" }, "mode": { "label": "Mode" }, "value": { "label": "Value" } }
+    },
+    "version": { "done": "Server version · Server confirmed", "label": "Server version", "description": "Show the running server build and version." },
+    "waypoint": {
+      "done": "Waypoints · Server confirmed",
+      "label": "Waypoints",
+      "description": "List waypoints or change a waypoint color and style.",
+      "inputs": { "action": { "label": "Action" }, "target": { "label": "Target" }, "parameters": { "label": "Additional arguments" } }
+    },
+    "worldborder": {
+      "done": "World border · Server confirmed",
+      "label": "World border",
+      "description": "Read the border size or adjust its size, center, damage or warnings.",
+      "inputs": { "action": { "label": "Action" }, "parameters": { "label": "Additional arguments" } }
+    }
   },
   "errors": {
     "list_read_failed": "Failed to read {{file}}: {{error}}",
     "version_manifest_failed": "Failed to get version info from Mojang: {{error}}",
+    "invalid_weather_duration": "Weather duration must be between one tick and 1,000,000 seconds. Before 1.19.4, use whole seconds.",
     "command_send_failed": "Failed to send the command: {{error}}",
     "backup_paths_failed": "Backup plugin folder read failed: {{error}}",
     "server_not_running": "Server not running. Start the server first.",

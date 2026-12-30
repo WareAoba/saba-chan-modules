@@ -37,7 +37,7 @@ Windows PC가 없는 환경(클라우드 Linux 등)에서 잴 수 없는 관문�
 | 1 | **조사 표**가 있다. 모든 명령·설정·포트·경로·콘솔 문구에 출처가 붙고 "문서"와 "실측"이 구별돼 있다 | `new_module.py`가 만든 `RESEARCH.md`, `prior_art.py`(단서), `check.py` research | [research.md](references/research.md) |
 | 2 | **실물을 열어 봤다.** 배포물 항목 전체 목록, 동봉 기본 파일의 원래 바이트(인코딩·줄바꿈·주석 키)를 확인했다 | `inspect_dist.py` | research.md §실물 |
 | 3 | **서버를 실제로 띄웠다.** 데몬과 같은 방식으로 띄워 준비·정상 종료 줄 원문, `help` 출력, 저장 뒤 생긴 파일을 기록했다. 다른 OS 빌드밖에 못 돌려도 돌린다 | `probe_server.py` | research.md §실물 |
-| 4 | **명령은 `help`와 한 줄씩 맞다.** 서버가 모르는 명령이 없고, 아는 명령이 빠지지 않았다. 모든 명령에 `risk`·`description`이 있다 | `probe_server.py --send help`, `check.py --help-output` commands, `trial.py` help | [manifest.md](references/manifest.md) |
+| 4 | **명령은 [서버 도움말과 등록 정보](../conformance/README.md#명령-대조)에 맞다.** 서버가 모르는 명령이 없고, 아는 명령이 빠지지 않았다. 모든 명령에 `risk`·`description`이 있다 | `probe_server.py --send help`, `check.py --help-output <출력> [--server-dir <서버 폴더>]` commands, `trial.py` help | [manifest.md](references/manifest.md) |
 | 5 | **콘솔 입력이 먹는다.** 파이프 stdin으로 보낸 명령에 답하는지 봤다. 아니면 `[launch] console = "pty"`로 다시 쟀다 | `probe_server.py` ("답 없음") | research.md §실물 |
 | 6 | **실행 전제가 포터블이다.** 배포물 밖의 런타임을 찾았고, 고정 판을 받아 서버 폴더에 두며, 체크섬(없으면 서명 확인한 파일의 고정 SHA-256)으로 검증한다 | 직접 확인 | [lifecycle.md](references/lifecycle.md) §공통 |
 | 7 | **설치는 이 OS 것만 푼다.** 여러 OS 폴더가 든 배포물에서 OS 폴더 이름으로 고른다 | `inspect_dist.py` OS 폴더, `trial.py` install | lifecycle.md §설치 |

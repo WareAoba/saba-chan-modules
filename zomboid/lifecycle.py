@@ -10,6 +10,7 @@ Project Zomboid 서버 모듈 진입점. 데몬이 부르는 함수는 맨 아�
 import sys
 import os
 import re
+import math
 import sqlite3
 from pathlib import Path
 
@@ -20,9 +21,9 @@ from i18n import I18n
 
 import daemon_rcon
 from daemon_rcon import (COMPACT_OBJECT_HEADERS, PathOutside, safe_join, safe_name, daemon_stdin_command, enforce_remote_access,
-                         graceful_stop, java_heap, java_release_major, list_dir, load_extension, player_capacity, rcon_access,
+                         graceful_stop, java_heap, java_release_major, list_dir, load_extension, module_manifest, player_capacity, rcon_access,
                          read_key_values, remote_access_values, request_console, request_terminate,
-                         delete_paths, setting_default, setting_defaults_to_file, stop_command,
+                         delete_paths, setting_default, setting_defaults_to_file, setting_fields, stop_command,
                          settings_from_file, settings_to_file, update_key_values)
 
 i18n = I18n(MODULE_DIR)
@@ -514,7 +515,7 @@ def _enforce_rcon_policy(ini_path, config=None):
         enforce_remote_access(MODULE_DIR, config, IniManager.read(ini_path), lambda changes: IniManager.update(ini_path, changes))
     elif access:
         # 첫 시작: 서버가 만들 기본값 위에 RCON을 얹어 미리 만든다 (콘솔도 RCON도 없이 뜨지 않게)
-        IniManager.update(ini_path, {**setting_defaults_to_file(MODULE_DIR), **remote_access_values(MODULE_DIR, config)})
+        IniManager.update(ini_path, {**setting_defaults_to_file(MODULE_DIR, version=_file_version(config)), **remote_access_values(MODULE_DIR, config)})
     return access[1] if access else ""
 
 
@@ -667,6 +668,11 @@ def get_launch_command(config):
         main = args.index("-cp")
         args = args[:main] + user_jvm + args[main:] + user_game
     
+    # B42는 debug 속성의 존재만 확인한다. -Ddebug=false도 디버그 모드를 켠다.
+    if "debug_mode" in config:
+        args = [a for a in args if a.partition("=")[0] != "-Ddebug"]
+        if config["debug_mode"] is True:
+            args.insert(args.index("-cp"), "-Ddebug=true")
     args.extend(["-servername", server_name])
     if "no_steam" in config:
         steam = "0" if config["no_steam"] else "1"
@@ -729,9 +735,65 @@ def stop(config):
     return graceful_stop(config, lambda: _request_stop(config), i18n, module_dir=MODULE_DIR)
 
 
-def _ini_updates(settings):
-    """saba-chan 설정 키를 ini 키·값으로 (module.toml file_key가 없는 키는 뺀다)"""
-    return settings_to_file(MODULE_DIR, settings)
+def get_installed_version(config):
+    """게임을 시작할 때 출력한 버전을 읽는다. 콘솔에 명령을 보내지 않는다."""
+    pattern = re.compile(module_manifest(MODULE_DIR)["extensions"]["saba-core"]["version_pattern"])
+    try:
+        path = safe_join(_zomboid_home(config), "server-console.txt")
+        with path.open("rb") as stream:
+            lines = stream.read(64 * 1024).decode("utf-8-sig", "replace").splitlines()
+        for line in lines:
+            match = pattern.match(line)
+            if match:
+                return {"success": True, "version": match["version"]}
+    except FileNotFoundError:
+        pass
+    return {"success": False, "message": i18n.t("errors.version_unknown")}
+
+
+def _file_version(config):
+    version = config.get("server_version")
+    if re.match(r"^\d+", str(version or "")):
+        return version
+    if _cache_dir(config) or _legacy_config_dir(config) or config.get("data_home"):
+        found = get_installed_version(config).get("version")
+        if found:
+            return found
+    return "41" if version == "legacy41" else version
+
+
+def _valid_option(field, value):
+    """설정 저장과 changeoption에 같은 범위·형식을 적용한다."""
+    kind = field["type"]
+    if kind == "number":
+        try:
+            number = float(value)
+        except (ValueError, TypeError, OverflowError):
+            return False
+        return (math.isfinite(number) and field.get("min", -math.inf) <= number <= field.get("max", math.inf)
+                and (field.get("format") != "integer" or re.fullmatch(r"-?[0-9]+", value)))
+    if kind == "boolean":
+        return value.lower() in ("true", "false")
+    if kind == "select":
+        return value in field["options"]
+    return not field.get("pattern") or re.fullmatch(field["pattern"], value)
+
+
+def _ini_updates(settings, version=None):
+    updates = settings_to_file(MODULE_DIR, settings, version=version)
+    for field in setting_fields(MODULE_DIR, version=version):
+        key = field.get("file_key")
+        if key in updates and not _valid_option(field, updates[key]):
+            raise ValueError(i18n.t("errors.invalid_option", option=key))
+    return updates
+
+
+def _verify_ini(ini_path, updates):
+    """다음 시작 전에는 파일에 요청한 값이 실제로 기록됐는지만 확인할 수 있다."""
+    saved = IniManager.read(ini_path)
+    for key, value in updates.items():
+        if saved.get(key) != value:
+            raise ValueError(i18n.t("errors.option_not_saved", option=key))
 
 
 def configure(config):
@@ -745,7 +807,9 @@ def configure(config):
     
     ini_path = IniManager.get_ini_path(config)
     try:
-        updates = _ini_updates(settings)
+        updates = _ini_updates(settings, _file_version(config))
+    except PathOutside:
+        raise
     except ValueError as e:
         return {"success": False, "message": i18n.t("errors.properties_write_failed", error=str(e))}
     
@@ -754,6 +818,7 @@ def configure(config):
     
     try:
         IniManager.update(ini_path, updates)
+        _verify_ini(ini_path, updates)
         return {
             "success": True,
             "updated_keys": list(updates.keys()),
@@ -792,6 +857,8 @@ def _script_settings(server_dir):
     if ram:
         found["ram"] = ram
     for flag in info["jvm_flags"]:
+        if flag.partition("=")[0] == "-Ddebug":
+            found["debug_mode"] = True
         if flag.startswith("-Ddeployment.user.cachedir=") and not _UNRESOLVED_RE.search(flag):
             found["data_home"] = flag.split("=", 1)[1]
     args = _known_game_args(info["extra_args"])  # 실행할 때 입력받던 값(%NAME%)은 가져오지 않는다
@@ -806,7 +873,8 @@ def _script_settings(server_dir):
     if found.get("data_home"):
         found["data_home"] = os.path.normpath(os.path.join(server_dir, os.path.expanduser(found["data_home"])))
     # Steam 업데이트 뒤에도 쓰던 모드 로더 등은 추가 실행 인자로 남긴다.
-    extra = [a for a in info["jvm_flags"] if not _managed_jvm_arg(a) and not _UNRESOLVED_RE.search(a)]
+    extra = [a for a in info["jvm_flags"] if a.partition("=")[0] != "-Ddebug"
+             and not _managed_jvm_arg(a) and not _UNRESOLVED_RE.search(a)]
     return found, extra
 
 
@@ -868,68 +936,119 @@ def config_files(config):
 def read_properties(config):
     """서버 INI → {설정 이름: 값}. 설정 화면에 없는 키는 돌려주지 않는다. INI가 없으면 module.toml 기본값"""
     ini_path = IniManager.get_ini_path(config)
+    version = _file_version(config)
     if not os.path.exists(ini_path):
         return {
             "success": True,
-            "properties": settings_from_file(MODULE_DIR, setting_defaults_to_file(MODULE_DIR)),
+            "properties": settings_from_file(MODULE_DIR, setting_defaults_to_file(MODULE_DIR, version=version), version=version),
             "message": i18n.t("messages.properties_using_defaults"),
         }
-    return {"success": True, "properties": settings_from_file(MODULE_DIR, IniManager.read(ini_path))}
+    return {"success": True, "properties": settings_from_file(MODULE_DIR, IniManager.read(ini_path), version=version)}
 
 
-# 이유(-r)가 선택인 명령. 서버는 빈 인자를 받지 않아(CommandBase 인자 규칙 `(.+)`) `kick "이름" -r ""`는 명령 전체를 거절한다.
-# 콘솔 템플릿은 빈 자리의 따옴표를 남기므로, 이유가 있을 때만 -r을 붙여 여기서 한 줄을 만든다
-_REASON_COMMANDS = ("kick", "banuser")
+def _invalid_argument(field, rule="pattern"):
+    return {"success": False, "error_code": "invalid_argument", "field": field, "rule": rule,
+            "message": i18n.t("errors.invalid_option", option=field)}
 
 
-def _reason_command_line(name, args):
-    """`kick "이름"` 또는 `kick "이름" -r "이유"`"""
-    player = str(args.get("player") or "").strip()
-    reason = str(args.get("reason") or "").strip()
-    line = f'{name} "{player}"'
-    return f'{line} -r "{reason}"' if reason else line
+def _runtime_option(args, version):
+    key = str(args.get("option") or "")
+    value = str(args.get("value", ""))
+    field = next((f for f in setting_fields(MODULE_DIR, version=version) if f.get("file_key") == key), None)
+    # RCON은 데몬이 소유한다. 자격 증명·경로·포트도 콘솔에 노출하지 않는다.
+    if (not field or field["type"] == "password" or field.get("format") == "path"
+            or field.get("port") or key in ("ServerPlayerID", "ResetID")):
+        return _invalid_argument("option")
+    if not _valid_option(field, value):
+        return _invalid_argument("value")
+    return f'changeoption {key} "{value}"'
 
 
-def _quote_refusal(args):
-    """값에 따옴표가 있으면 거절 답 (서버가 따옴표로 인자를 가른다). 데몬이 콘솔 템플릿의 따옴표 자리에 주는
-    거절(invalid_argument, rule = quote)과 같은 코드·칸·규칙이라 화면과 디스코드가 같은 문구로 알린다"""
-    for field in ("player", "reason"):
-        value = str(args.get(field) or "")
+def _command_line(name, args, version):
+    # 공통 검사는 데몬이 한다. 모듈에서 직접 조립하는 값에도 인자 경계를 적용한다.
+    fields = module_manifest(MODULE_DIR)["commands"]["fields"]
+    spec = next((c for c in fields if c["name"] == name), None)
+    if not spec or spec["method"] != "module" and (args or spec.get("console_template") != name):
+        return _invalid_argument("command")
+    for field, raw in args.items():
+        value = str(raw)
+        if any(c in value for c in "\r\n\0"):
+            return _invalid_argument(field, "line_break")
         if '"' in value:
-            return {"success": False, "message": i18n.t("errors.quote_not_allowed"), "error_code": "invalid_argument",
-                    "field": field, "rule": "quote", "params": {"value": value}}
-    return None
+            error = _invalid_argument(field, "quote")
+            error["message"] = i18n.t("errors.quote_not_allowed")
+            if not spec.get("sensitive"):
+                error["params"] = {"value": value}
+            return error
+    if name == "changeoption":
+        return _runtime_option(args, version)
+    if name in ("createhorde2", "removezombies"):
+        # 서버의 -이름 값 쌍은 순서가 자유롭다. 거짓과 0은 유효한 값이다.
+        pairs = [name]
+        for field in spec["inputs"]:
+            key = field["name"]
+            value = args.get(key)
+            if value is None or value == "":
+                if field.get("required"):
+                    return _invalid_argument(key, "missing")
+                continue
+            if field["type"] == "boolean":
+                value = str(value).lower()
+            if field.get("syntax") == "quoted":
+                value = f'"{value}"'
+            pairs.extend((f"-{key}", str(value)))
+        return " ".join(pairs)
+    if name in ("kick", "banuser", "godmod", "invisible", "removeadmin"):
+        player = str(args.get("player") or "").strip()
+        if not player:
+            return _invalid_argument("player", "missing")
+        legacy = re.match(r"^(?:41(?:\.|$)|legacy41)", str(version))
+        if name == "removeadmin":
+            # B42의 옛 명령은 빈 권한을 지정해 서버가 거절한다.
+            return f'removeadmin "{player}"' if legacy else f'setaccesslevel "{player}" user'
+        if name in ("godmod", "invisible"):
+            state = str(args.get("value", "")).lower()
+            if state not in ("true", "false"):
+                return _invalid_argument("value", "not_option")
+            suffix = "" if legacy else "player"
+            return f'{name}{suffix} "{player}" -{state}'
+        reason = str(args.get("reason") or "").strip()
+        line = f'{name} "{player}"'
+        if name == "banuser" and str(args.get("ip", "")).lower() == "true":
+            line += " -ip"
+        return f'{line} -r "{reason}"' if reason else line
+    return name
 
 
 def command(config):
-    """Send a command to the server console (stdin) through the daemon."""
-    cmd_name = config.get("command", "")
-    instance_id = config.get("instance_id", "")
-    actual_cmd = cmd_name
-    if cmd_name in _REASON_COMMANDS:
-        args = config.get("args") or {}
-        refusal = _quote_refusal(args)
-        if refusal:
-            return refusal
-        actual_cmd = _reason_command_line(cmd_name, args)
-    if not actual_cmd:
+    """전송 결과와 게임의 답을 분리한다. 채팅에는 명령 인수와 서버 로그를 보내지 않는다."""
+    name = config.get("command", "")
+    if not name:
         return {"success": False, "message": i18n.t("errors.no_command")}
-    if not instance_id:
+    instance_id = config.get("instance_id", "")
+    if not instance_id and not config.get("prepare_only"):
         return {"success": False, "message": i18n.t("errors.server_not_running")}
+    line = _command_line(name, config.get("args") or {}, _file_version(config))
+    if isinstance(line, dict):
+        return line
+    if config.get("prepare_only"):
+        return {"success": True, "line": line}
     try:
-        result = daemon_stdin_command(instance_id, actual_cmd)
+        result = daemon_stdin_command(instance_id, line)
     except PathOutside:
         raise
     except Exception as e:
-        return {"success": False, "message": i18n.t("errors.command_send_failed", error=str(e))}
-    # 데몬은 module 명령의 답에서 message만 호출자에게 돌려준다: 서버가 콘솔에 찍은 답이 있으면 그것을 문구로 준다
-    data = result.get("data") if isinstance(result, dict) else None
+        return {"success": False, "error_code": getattr(e, "error_code", None),
+                "message": i18n.t("errors.command_send_failed", error=type(e).__name__)}
+    if not isinstance(result, dict) or result.get("success") is False:
+        return {"success": False, "message": i18n.t("errors.server_not_running")}
+    data = result.get("data") or {}
     answer = str(data.get("response") or "").strip() if isinstance(data, dict) else ""
-    return {"success": True, "message": answer or i18n.t("messages.command_sent", command=actual_cmd), "data": result}
+    return {"success": True, "response": answer, "message": i18n.t("messages.command_sent", command=name)}
 
 
-# 콘솔·RCON `players`의 답: "Players connected (N): " 다음 줄마다 "-이름" (서버 소스 PlayersCommand, PC 실측 필요)
-_PLAYERS_HEAD_RE = re.compile(r"Players connected \((\d+)\)")
+# 콘솔·RCON `players`의 답: "Players connected (N): " 다음 줄마다 "-이름" (B42.23.0 Windows 실측)
+_PLAYERS_HEAD_RE = re.compile(r"^(?:LOG\s*:\s+General\s+[^>]*>\s*)?Players connected \((\d+)\):?\s*$")
 
 
 def player_count(config):
@@ -975,8 +1094,8 @@ def diagnose_log(config):
 
 
 # 서버마다 고를 수 있는 Steam 브랜치 (첫 항목이 기본). 이름은 locales `versions.<id>`.
-# public·unstable·legacy41: projectzomboid.com 42.20 공지 (Build 41로 남을 서버 주인은 legacy41 베타 채널을 고른다)
-STEAM_BRANCHES = ("public", "unstable", "legacy41")
+# 42.23 공개 채널만 제공한다. 암호가 필요한 보관용 빌드로 자동 전환하지 않는다.
+STEAM_BRANCHES = ("public", "pre-release")
 
 
 def list_versions(config):
@@ -995,12 +1114,18 @@ def install_server(config):
     (Steam app and anonymous login come from module.toml [install]).
     `version`: 받을 Steam 브랜치(`list_versions`의 id). 없으면 module.toml [install]의 브랜치(없으면 정식).
     """
-    branch = config.get("version") or None
-    if branch is not None and branch not in STEAM_BRANCHES:
+    branch = config.get("version") or config.get("install_branch") or STEAM_BRANCHES[0]
+    if branch not in STEAM_BRANCHES:
         return {"success": False, "message": i18n.t("errors.unknown_branch", branch=branch)}
     install_dir = config.get("install_dir", "")
     if not install_dir:
         return {"success": False, "message": i18n.t("errors.no_install_dir")}
+
+    previous = {**config, **(config.get("settings") or {})}
+    version = str(_file_version(previous) or "")
+    if (version.startswith("41.") or version in ("41", "legacy41")
+            or str(config.get("install_branch") or "").startswith("legacy41")):
+        return {"success": False, "error_code": "incompatible_save", "message": i18n.t("errors.incompatible_save")}
 
     # app_id는 module.toml [install]. 익스텐션이 없거나 꺼져 있으면(import 가드) 데몬이 켜기를 안내하게 답한다
     steamcmd, missing = load_extension(i18n, "steamcmd")
@@ -1011,6 +1136,8 @@ def install_server(config):
                                          executable="StartServer64.bat" if sys.platform == "win32" else "start-server.sh")
 
     if result.get("success"):
+        if result.get("verification") != "matched":
+            return {"success": False, "error_code": "install_unverified", "message": i18n.t("errors.install_unverified")}
         settings_error = _write_initial_ini(config)
         if settings_error:
             return settings_error
@@ -1025,10 +1152,11 @@ def _write_initial_ini(config):
     if os.path.exists(ini_path):
         return
     try:
-        updates = _ini_updates(settings)
+        updates = _ini_updates(settings, "42")
         if not updates:
             return
         IniManager.write(ini_path, updates)
+        _verify_ini(ini_path, updates)
     except PathOutside:
         raise
     except Exception as e:
@@ -1188,6 +1316,7 @@ FUNCTIONS = {
     "read_properties":    read_properties,
     "diagnose_log":       diagnose_log,
     "list_versions":      list_versions,
+    "get_installed_version": get_installed_version,
     "install_server":     install_server,
     "reset_server":       reset_server,
     "reset_preview":      reset_preview,

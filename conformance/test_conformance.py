@@ -29,6 +29,8 @@ import warnings
 import jsonschema
 import pytest
 
+from conformance.patterns import command_patterns
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("saba_translations", REPO / "conformance" / "translations.py")
 translations = importlib.util.module_from_spec(_spec)
@@ -284,7 +286,7 @@ def reply_problems(manifest, locales):
     """`reply_pattern`이 있는 명령: 모든 언어 파일에 `commands.<이름>.done`이 있고, 그 `{{자리}}`가 패턴의 이름 있는 그룹이다"""
     import re
     problems = []
-    for c in (manifest.get("commands") or {}).get("fields", []):
+    for c in (command_patterns(manifest).get("commands") or {}).get("fields", []):
         pattern = c.get("reply_pattern")
         if not pattern:
             continue
@@ -312,6 +314,10 @@ def test_kit_catches_a_reply_without_text():
     assert reply_problems(manifest, {"en": {"commands": {"seed": {"done": "Seed {{seed}}"}}}}) == []
     assert reply_problems(manifest, {"ko": {}}) == ["ko: commands.seed.done 없음"]
     assert reply_problems(manifest, {"ko": {"commands": {"seed": {"done": "{{x}}"}}}}) == ["ko: commands.seed.done의 ['x']는 reply_pattern 그룹이 아니다"]
+    manifest["patterns"] = {"result": r"(?P<value>\d+)"}
+    manifest["commands"]["fields"][0]["reply_pattern"] = r"Result: {result}"
+    assert not reply_problems(manifest, {"ko": {"commands": {"seed": {"done": "{{value}}"}}}})
+
 
 
 def test_kit_catches_command_without_risk():

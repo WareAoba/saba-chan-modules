@@ -65,6 +65,12 @@
     "enable_jmx_monitoring": { "label": "JMX 모니터링", "description": "JMX 모니터링을 활성화합니다 (MBean 노출)" },
     "enable_query": { "label": "Query 활성화", "description": "GameSpy4 쿼리 프로토콜을 활성화합니다" },
     "enable_status": { "label": "상태 표시", "description": "멀티플레이어 서버 목록에 표시합니다" },
+    "enable_legacy_status": { "label": "구버전 상태 조회", "description": "1.7 이전 클라이언트의 서버 상태 조회와 핑 요청을 허용합니다." },
+    "status_contact_details": { "label": "공개 연락처", "description": "서버 상태를 조회하는 사람에게 보입니다. 공개할 수 있는 정보만 입력하세요." },
+    "allowed_connection_ids": { "label": "허용할 연결 ID", "description": "여러 ID는 쉼표로 구분합니다. 값을 입력하면 일치하는 ID로만 상태를 조회하거나 접속할 수 있습니다." },
+    "key_rotation_period_seconds": { "label": "연결 키 교체 주기(초)", "description": "새 연결에 쓰는 키를 교체하기 전까지의 최소 시간입니다. 0이면 연결마다 새 키를 사용합니다." },
+    "chat_spam_threshold_seconds": { "label": "채팅 도배 제한(초)", "description": "채팅 도배 누적 시간이 이 값에 이르면 플레이어의 접속을 끊습니다. 0이면 제한을 끕니다." },
+    "command_spam_threshold_seconds": { "label": "명령 도배 제한(초)", "description": "명령 도배 누적 시간이 이 값에 이르면 플레이어의 접속을 끊습니다. 0이면 제한을 끕니다." },
     "enforce_secure_profile": { "label": "보안 프로필 강제", "description": "모장이 서명한 공개 키가 없는 플레이어는 접속할 수 없습니다" },
     "entity_broadcast_range_percentage": { "label": "엔티티 표시 범위 %", "description": "몹 같은 엔티티가 플레이어에게 보이는 범위. 기본값 대비 비율 (10-1000)" },
     "force_gamemode": { "label": "게임 모드 강제", "description": "플레이어 접속 시 기본 게임 모드를 강제로 적용합니다" },
@@ -117,11 +123,13 @@
   },
   "commands": {
     "say": {
+      "done": "공지 · 서버 응답 확인",
       "label": "공지",
       "description": "서버의 모든 플레이어에게 메시지를 보냅니다",
       "inputs": { "message": { "label": "메시지", "placeholder": "전송할 메시지를 입력하세요" } }
     },
     "give": {
+      "done": "아이템 지급 · 서버 응답 확인",
       "label": "아이템 지급",
       "description": "플레이어에게 아이템을 지급합니다",
       "inputs": {
@@ -130,32 +138,37 @@
         "amount": { "label": "개수" }
       }
     },
-    "save-all": { "label": "월드 저장", "description": "게임 월드를 저장합니다" },
-    "save-flush": { "label": "디스크에 저장", "description": "월드를 저장하고 모든 청크를 디스크에 다 쓸 때까지 기다립니다" },
-    "save-off": { "label": "자동 저장 끄기", "description": "서버가 월드를 자동으로 저장하지 않게 합니다" },
-    "save-on": { "label": "자동 저장 켜기", "description": "서버가 월드를 다시 자동으로 저장합니다" },
-    "list": { "label": "플레이어 목록", "description": "접속 중인 플레이어 목록을 조회합니다" },
+    "save-all": { "done": "월드 저장 · 서버 응답 확인", "label": "월드 저장", "description": "게임 월드를 저장합니다" },
+    "save-flush": { "done": "디스크에 저장 · 서버 응답 확인", "label": "디스크에 저장", "description": "월드를 저장하고 모든 청크를 디스크에 다 쓸 때까지 기다립니다" },
+    "save-off": { "done": "자동 저장 끄기 · 서버 응답 확인", "label": "자동 저장 끄기", "description": "서버가 월드를 자동으로 저장하지 않게 합니다" },
+    "save-on": { "done": "자동 저장 켜기 · 서버 응답 확인", "label": "자동 저장 켜기", "description": "서버가 월드를 다시 자동으로 저장합니다" },
+    "list": { "done": "플레이어 목록 · {{online}} / {{capacity}}", "label": "플레이어 목록", "description": "접속 중인 플레이어 목록을 조회합니다", "inputs": { "format": { "label": "표시 형식" } } },
     "weather": {
+      "done": "날씨 변경 · 서버 응답 확인",
       "label": "날씨 변경",
-      "description": "서버의 날씨를 변경합니다",
-      "inputs": { "type": { "label": "날씨" }, "duration": { "label": "지속 시간 (초)" } }
+      "description": "날씨를 바꿉니다. 숫자는 초 단위입니다. 1.19.4 이상은 s(초)·t(틱)·d(게임 내 하루)도 지원합니다.",
+      "inputs": { "type": { "label": "날씨" }, "duration": { "label": "지속 시간 (초)", "placeholder": "60, 60s, 1200t, 1d" } }
     },
     "difficulty": {
-      "label": "난이도 변경",
-      "description": "게임 난이도를 변경합니다",
+      "done": "난이도 조회·변경 · {{level}}",
+      "label": "난이도 조회·변경",
+      "description": "난이도를 조회합니다. 값을 고르면 난이도를 바꿉니다.",
       "inputs": { "level": { "label": "난이도" } }
     },
     "gamemode": {
+      "done": "게임 모드 변경 · 서버 응답 확인",
       "label": "게임 모드 변경",
       "description": "플레이어의 게임 모드를 변경합니다",
       "inputs": { "mode": { "label": "게임 모드" }, "player": { "label": "플레이어 이름" } }
     },
     "time": {
+      "done": "시간 설정 · 서버 응답 확인",
       "label": "시간 설정",
       "description": "하루 중 시간을 변경합니다",
       "inputs": { "value": { "label": "시간" } }
     },
     "gamerule": {
+      "done": "게임 규칙 · {{rule}} = {{value}}",
       "label": "게임 규칙",
       "description": "게임 규칙을 바꿉니다. 값을 비우면 지금 값이 서버 콘솔에 나옵니다",
       "inputs": {
@@ -164,56 +177,481 @@
       }
     },
     "tp": {
+      "done": "텔레포트 · 서버 응답 확인",
       "label": "텔레포트",
       "description": "플레이어를 이동시킵니다",
       "inputs": { "player": { "label": "플레이어" }, "target": { "label": "목적지" } }
     },
     "kick": {
+      "done": "플레이어 추방 · 서버 응답 확인",
       "label": "플레이어 추방",
       "description": "서버에서 플레이어를 추방합니다",
       "inputs": { "player": { "label": "플레이어 이름" }, "reason": { "label": "사유" } }
     },
     "ban": {
+      "done": "플레이어 차단 · 서버 응답 확인",
       "label": "플레이어 차단",
       "description": "서버에서 플레이어를 차단합니다",
       "inputs": { "player": { "label": "플레이어 이름" }, "reason": { "label": "사유" } }
     },
     "pardon": {
+      "done": "차단 해제 · 서버 응답 확인",
       "label": "차단 해제",
       "description": "플레이어의 차단을 해제합니다",
       "inputs": { "player": { "label": "플레이어 이름" } }
     },
     "op": {
+      "done": "관리자 지정 · 서버 응답 확인",
       "label": "관리자 지정",
       "description": "관리자 권한을 부여합니다",
       "inputs": { "player": { "label": "플레이어 이름" } }
     },
     "deop": {
+      "done": "관리자 해제 · 서버 응답 확인",
       "label": "관리자 해제",
       "description": "관리자 권한을 제거합니다",
       "inputs": { "player": { "label": "플레이어 이름" } }
     },
     "whitelist": {
+      "done": "화이트리스트 · 서버 응답 확인",
       "label": "화이트리스트",
       "description": "서버 화이트리스트를 관리합니다",
       "inputs": { "action": { "label": "작업" } }
     },
     "whitelist-add": {
+      "done": "화이트리스트 추가 · 서버 응답 확인",
       "label": "화이트리스트 추가",
       "description": "플레이어를 화이트리스트에 추가합니다",
       "inputs": { "player": { "label": "플레이어 이름" } }
     },
     "whitelist-remove": {
+      "done": "화이트리스트 제거 · 서버 응답 확인",
       "label": "화이트리스트 제거",
       "description": "플레이어를 화이트리스트에서 뺍니다",
       "inputs": { "player": { "label": "플레이어 이름" } }
     },
     "seed": { "label": "시드 확인", "description": "월드 시드를 표시합니다", "done": "월드 시드: {{seed}}" },
-    "stop": { "label": "정지", "description": "월드를 저장하고 서버를 정지합니다" }
+    "stop": { "done": "정지 · 서버 응답 확인", "label": "정지", "description": "월드를 저장하고 서버를 정지합니다" },
+    "advancement": {
+      "done": "발전 과제 · 서버 응답 확인",
+      "label": "발전 과제",
+      "description": "대상에게 발전 과제를 부여하거나 회수합니다. 전체 외의 범위에는 과제 ID를 입력하세요.",
+      "inputs": { "action": { "label": "작업" }, "targets": { "label": "대상" }, "scope": { "label": "범위" }, "advancement": { "label": "발전 과제 ID" } }
+    },
+    "attribute": {
+      "done": "개체 속성 · 서버 응답 확인",
+      "label": "개체 속성",
+      "description": "개체의 속성값을 조회하거나 기본값과 보정치를 바꿉니다.",
+      "inputs": { "target": { "label": "대상" }, "attribute": { "label": "속성 ID" }, "action": { "label": "작업" }, "parameters": { "label": "추가 인자" } }
+    },
+    "ban-ip": {
+      "done": "IP 차단 · 서버 응답 확인",
+      "label": "IP 차단",
+      "description": "IP 주소나 접속 중인 플레이어의 주소를 차단합니다.",
+      "inputs": { "target": { "label": "대상" }, "reason": { "label": "사유" } }
+    },
+    "banlist": {
+      "done": "차단 목록 · 서버 응답 확인",
+      "label": "차단 목록",
+      "description": "차단된 플레이어나 IP 주소 목록을 조회합니다.",
+      "inputs": { "scope": { "label": "범위" } }
+    },
+    "bossbar": {
+      "done": "보스 바 · 서버 응답 확인",
+      "label": "보스 바",
+      "description": "보스 바를 조회·생성·삭제하거나 표시 값을 바꿉니다.",
+      "inputs": { "action": { "label": "작업" }, "id": { "label": "ID" }, "parameters": { "label": "추가 인자" } }
+    },
+    "clear": {
+      "done": "인벤토리 비우기 · 서버 응답 확인",
+      "label": "인벤토리 비우기",
+      "description": "아이템을 비우면 대상의 인벤토리 전체를 지웁니다. 수량 0은 조회만 합니다.",
+      "inputs": { "targets": { "label": "대상" }, "item": { "label": "아이템 ID" }, "count": { "label": "수량" } }
+    },
+    "clone": {
+      "done": "영역 복제 · 서버 응답 확인",
+      "label": "영역 복제",
+      "description": "두 모서리로 지정한 블록 영역을 대상 위치로 복사합니다.",
+      "inputs": { "x1": { "label": "X1 좌표" }, "y1": { "label": "Y1 좌표" }, "z1": { "label": "Z1 좌표" }, "x2": { "label": "X2 좌표" }, "y2": { "label": "Y2 좌표" }, "z2": { "label": "Z2 좌표" }, "x": { "label": "X 좌표" }, "y": { "label": "Y 좌표" }, "z": { "label": "Z 좌표" }, "options": { "label": "옵션" } }
+    },
+    "compute": {
+      "done": "값 계산 · {{result}}",
+      "label": "값 계산",
+      "description": "기본·블록·개체 문맥에서 정수 또는 실수 공급자의 값을 구합니다.",
+      "inputs": { "context": { "label": "실행 조건" }, "provider": { "label": "값 공급자" } }
+    },
+    "damage": {
+      "done": "피해 입히기 · 서버 응답 확인",
+      "label": "피해 입히기",
+      "description": "개체에 지정한 양과 유형의 피해를 입힙니다.",
+      "inputs": { "target": { "label": "대상" }, "amount": { "label": "피해량" }, "damage_type": { "label": "피해 유형" }, "source": { "label": "유형" } }
+    },
+    "data": {
+      "done": "NBT 데이터 · 서버 응답 확인",
+      "label": "NBT 데이터",
+      "description": "개체·블록·저장소의 NBT 데이터를 읽거나 수정합니다. 블록은 좌표를 차례로 입력하세요.",
+      "inputs": { "action": { "label": "작업" }, "source": { "label": "유형" }, "target": { "label": "대상" }, "parameters": { "label": "추가 인자" } }
+    },
+    "datapack": {
+      "done": "데이터 팩 · 서버 응답 확인",
+      "label": "데이터 팩",
+      "description": "데이터 팩을 조회하거나 만들고 활성 상태와 순서를 관리합니다.",
+      "inputs": { "action": { "label": "작업" }, "pack": { "label": "데이터 팩" }, "options": { "label": "옵션" } }
+    },
+    "debug": {
+      "done": "디버그 기록 · 서버 응답 확인",
+      "label": "디버그 기록",
+      "description": "서버 성능이나 함수 실행 기록을 파일에 저장합니다.",
+      "inputs": { "action": { "label": "작업" }, "function": { "label": "함수 ID" } }
+    },
+    "defaultgamemode": {
+      "done": "기본 게임 모드 · 서버 응답 확인",
+      "label": "기본 게임 모드",
+      "description": "새 플레이어에게 적용할 기본 게임 모드를 설정합니다.",
+      "inputs": { "mode": { "label": "모드" } }
+    },
+    "dialog": {
+      "done": "대화 상자 · 서버 응답 확인",
+      "label": "대화 상자",
+      "description": "플레이어에게 대화 상자를 표시하거나 닫습니다.",
+      "inputs": { "action": { "label": "작업" }, "targets": { "label": "대상" }, "dialog": { "label": "대화 상자" } }
+    },
+    "effect": {
+      "done": "상태 효과 · 서버 응답 확인",
+      "label": "상태 효과",
+      "description": "대상에게 상태 효과를 부여하거나 제거합니다.",
+      "inputs": { "action": { "label": "작업" }, "targets": { "label": "대상" }, "effect": { "label": "효과 ID" }, "parameters": { "label": "추가 인자" } }
+    },
+    "enchant": {
+      "done": "마법 부여 · 서버 응답 확인",
+      "label": "마법 부여",
+      "description": "대상이 손에 든 아이템에 마법을 부여합니다.",
+      "inputs": { "targets": { "label": "대상" }, "enchantment": { "label": "마법 ID" }, "level": { "label": "레벨" } }
+    },
+    "execute": {
+      "done": "조건부 실행 · 서버 응답 확인",
+      "label": "조건부 실행",
+      "description": "조건이나 실행 주체를 지정해 다른 명령을 실행합니다. 중첩 명령의 영향을 먼저 확인하세요.",
+      "inputs": { "context": { "label": "실행 조건" }, "expression": { "label": "실행할 구문" } }
+    },
+    "experience": {
+      "done": "경험치 관리 · 서버 응답 확인",
+      "label": "경험치 관리",
+      "description": "경험치를 조회하거나 변경합니다. 조회할 때 값에 levels 또는 points를 입력하세요.",
+      "inputs": { "action": { "label": "작업" }, "targets": { "label": "대상" }, "value": { "label": "값" }, "unit": { "label": "단위" } }
+    },
+    "fetchprofile": {
+      "done": "프로필 조회 · 서버 응답 확인",
+      "label": "프로필 조회",
+      "description": "이름·UUID·개체로 프로필을 조회합니다.",
+      "inputs": { "source": { "label": "유형" }, "target": { "label": "대상" } }
+    },
+    "fill": {
+      "done": "영역 채우기 · 서버 응답 확인",
+      "label": "영역 채우기",
+      "description": "두 모서리 사이를 지정한 블록으로 채웁니다.",
+      "inputs": { "x1": { "label": "X1 좌표" }, "y1": { "label": "Y1 좌표" }, "z1": { "label": "Z1 좌표" }, "x2": { "label": "X2 좌표" }, "y2": { "label": "Y2 좌표" }, "z2": { "label": "Z2 좌표" }, "block": { "label": "블록 ID" }, "mode": { "label": "모드" }, "filter": { "label": "필터" } }
+    },
+    "fillbiome": {
+      "done": "생물 군계 변경 · 서버 응답 확인",
+      "label": "생물 군계 변경",
+      "description": "두 모서리 사이의 생물 군계를 바꿉니다.",
+      "inputs": { "x1": { "label": "X1 좌표" }, "y1": { "label": "Y1 좌표" }, "z1": { "label": "Z1 좌표" }, "x2": { "label": "X2 좌표" }, "y2": { "label": "Y2 좌표" }, "z2": { "label": "Z2 좌표" }, "biome": { "label": "생물 군계 ID" }, "filter": { "label": "필터" } }
+    },
+    "forceload": {
+      "done": "청크 강제 로드 · 서버 응답 확인",
+      "label": "청크 강제 로드",
+      "description": "항상 불러올 청크를 조회·추가·해제합니다.",
+      "inputs": { "action": { "label": "작업" }, "region": { "label": "영역" } }
+    },
+    "function": {
+      "done": "함수 실행 · 서버 응답 확인",
+      "label": "함수 실행",
+      "description": "데이터 팩 함수나 함수 태그를 실행합니다. 함수 안의 모든 명령이 적용됩니다.",
+      "inputs": { "function": { "label": "함수 ID" }, "parameters": { "label": "추가 인자" } }
+    },
+    "help": {
+      "done": "명령어 도움말 · 서버 응답 확인",
+      "label": "명령어 도움말",
+      "description": "전체 목록이나 지정한 명령의 사용법을 봅니다.",
+      "inputs": { "command": { "label": "명령어" } }
+    },
+    "item": {
+      "done": "슬롯 아이템 · 서버 응답 확인",
+      "label": "슬롯 아이템",
+      "description": "블록이나 개체의 지정 슬롯에 있는 아이템을 교체·수정합니다.",
+      "inputs": { "action": { "label": "작업" }, "source": { "label": "유형" }, "target": { "label": "대상" }, "slots": { "label": "슬롯과 아이템" } }
+    },
+    "jfr": {
+      "done": "JVM 기록 · 서버 응답 확인",
+      "label": "JVM 기록",
+      "description": "JVM 실행 기록을 시작하거나 파일로 저장합니다.",
+      "inputs": { "action": { "label": "작업" } }
+    },
+    "vanilla-kill": {
+      "done": "개체 처치 · 서버 응답 확인",
+      "label": "개체 처치",
+      "description": "선택한 개체를 모두 처치합니다.",
+      "inputs": { "targets": { "label": "대상" } }
+    },
+    "locate": {
+      "done": "위치 찾기 · {{position}}",
+      "label": "위치 찾기",
+      "description": "가장 가까운 구조물·생물 군계·관심 지점의 위치를 찾습니다.",
+      "inputs": { "source": { "label": "유형" }, "id": { "label": "ID" } }
+    },
+    "loot": {
+      "done": "전리품 생성 · 서버 응답 확인",
+      "label": "전리품 생성",
+      "description": "대상 플레이어·위치·슬롯에 전리품을 생성합니다.",
+      "inputs": { "destination": { "label": "목적지" }, "target": { "label": "대상" }, "source": { "label": "유형" } }
+    },
+    "vanilla-me": {
+      "done": "행동 메시지 · 서버 응답 확인",
+      "label": "행동 메시지",
+      "description": "서버의 행동을 나타내는 문장을 채팅에 보냅니다.",
+      "inputs": { "message": { "label": "메시지" } }
+    },
+    "vanilla-msg": {
+      "done": "귓속말 · 서버 응답 확인",
+      "label": "귓속말",
+      "description": "선택한 플레이어에게만 메시지를 보냅니다.",
+      "inputs": { "targets": { "label": "대상" }, "message": { "label": "메시지" } }
+    },
+    "pardon-ip": {
+      "done": "IP 차단 해제 · 서버 응답 확인",
+      "label": "IP 차단 해제",
+      "description": "목록에서 IP 주소를 제거합니다.",
+      "inputs": { "address": { "label": "IP 주소" } }
+    },
+    "particle": {
+      "done": "입자 표시 · 서버 응답 확인",
+      "label": "입자 표시",
+      "description": "입자 효과를 생성합니다. 위치와 개수, 표시 대상을 지정할 수 있습니다.",
+      "inputs": { "particle": { "label": "입자 ID" }, "parameters": { "label": "추가 인자" } }
+    },
+    "perf": {
+      "done": "성능 분석 · 서버 응답 확인",
+      "label": "성능 분석",
+      "description": "서버 성능 측정을 시작하거나 마치고 보고서를 저장합니다.",
+      "inputs": { "action": { "label": "작업" } }
+    },
+    "place": {
+      "done": "구조물 배치 · 서버 응답 확인",
+      "label": "구조물 배치",
+      "description": "지형지물·구조물·템플릿을 배치합니다.",
+      "inputs": { "source": { "label": "유형" }, "id": { "label": "ID" }, "parameters": { "label": "추가 인자" } }
+    },
+    "playsound": {
+      "done": "소리 재생 · 서버 응답 확인",
+      "label": "소리 재생",
+      "description": "대상에게 게임의 소리를 재생합니다.",
+      "inputs": { "sound": { "label": "소리 ID" }, "source": { "label": "유형" }, "targets": { "label": "대상" }, "parameters": { "label": "추가 인자" } }
+    },
+    "posteffect": {
+      "done": "후처리 효과 · 서버 응답 확인",
+      "label": "후처리 효과",
+      "description": "클라이언트의 화면 효과를 조회하거나 바꿉니다.",
+      "inputs": { "action": { "label": "작업" }, "targets": { "label": "대상" }, "effect": { "label": "효과 ID" } }
+    },
+    "random": {
+      "done": "난수 · 서버 응답 확인",
+      "label": "난수",
+      "description": "구간에서 난수를 뽑거나 지정한 난수열을 초기화합니다.",
+      "inputs": { "action": { "label": "작업" }, "range": { "label": "범위 또는 난수열" }, "parameters": { "label": "추가 인자" } }
+    },
+    "vanilla-recipe": {
+      "done": "제작법 관리 · 서버 응답 확인",
+      "label": "제작법 관리",
+      "description": "선택한 플레이어에게 제작법을 지급하거나 회수합니다.",
+      "inputs": { "action": { "label": "작업" }, "targets": { "label": "대상" }, "recipe": { "label": "제작법 ID" } }
+    },
+    "reload": { "label": "데이터 팩 다시 로드", "description": "활성 데이터 팩의 변경 사항을 서버에 다시 불러옵니다." },
+    "return": {
+      "label": "함수 반환",
+      "description": "정수나 하위 명령의 결과를 함수의 반환값으로 씁니다.",
+      "inputs": { "value": { "label": "값" }, "command": { "label": "명령어" } }
+    },
+    "ride": {
+      "done": "탑승 관리 · 서버 응답 확인",
+      "label": "탑승 관리",
+      "description": "개체를 탈것에 태우거나 내립니다.",
+      "inputs": { "target": { "label": "대상" }, "action": { "label": "작업" }, "vehicle": { "label": "탈것" } }
+    },
+    "rotate": {
+      "done": "개체 회전 · 서버 응답 확인",
+      "label": "개체 회전",
+      "description": "개체의 방향을 각도나 바라볼 위치로 지정합니다.",
+      "inputs": { "target": { "label": "대상" }, "rotation": { "label": "회전" } }
+    },
+    "schedule": {
+      "done": "함수 예약 · 서버 응답 확인",
+      "label": "함수 예약",
+      "description": "데이터 팩 함수의 실행을 예약하거나 예약을 취소합니다.",
+      "inputs": { "action": { "label": "작업" }, "function": { "label": "함수 ID" }, "duration": { "label": "지속 시간" }, "mode": { "label": "모드" } }
+    },
+    "scoreboard": {
+      "done": "점수판 · 서버 응답 확인",
+      "label": "점수판",
+      "description": "점수판 목표와 플레이어의 점수를 조회·수정합니다.",
+      "inputs": { "source": { "label": "유형" }, "action": { "label": "작업" }, "parameters": { "label": "추가 인자" } }
+    },
+    "setblock": {
+      "done": "블록 변경 · 서버 응답 확인",
+      "label": "블록 변경",
+      "description": "지정한 위치의 블록 하나를 바꿉니다.",
+      "inputs": { "x": { "label": "X 좌표" }, "y": { "label": "Y 좌표" }, "z": { "label": "Z 좌표" }, "block": { "label": "블록 ID" }, "mode": { "label": "모드" } }
+    },
+    "setidletimeout": {
+      "done": "자리 비움 제한 · 서버 응답 확인",
+      "label": "자리 비움 제한",
+      "description": "접속을 종료할 유휴 시간을 분 단위로 지정합니다. 0은 제한을 해제합니다.",
+      "inputs": { "minutes": { "label": "시간(분)" } }
+    },
+    "setworldspawn": {
+      "done": "월드 스폰 · 서버 응답 확인",
+      "label": "월드 스폰",
+      "description": "월드의 기본 스폰 위치와 방향을 정합니다.",
+      "inputs": { "x": { "label": "X 좌표" }, "y": { "label": "Y 좌표" }, "z": { "label": "Z 좌표" }, "rotation": { "label": "회전" } }
+    },
+    "spawnpoint": {
+      "done": "플레이어 스폰 · 서버 응답 확인",
+      "label": "플레이어 스폰",
+      "description": "대상 플레이어의 부활 위치를 지정합니다.",
+      "inputs": { "targets": { "label": "대상" }, "position": { "label": "위치" } }
+    },
+    "spectate": {
+      "done": "관전 대상 · 서버 응답 확인",
+      "label": "관전 대상",
+      "description": "관전자 모드 플레이어가 바라볼 대상을 지정합니다.",
+      "inputs": { "target": { "label": "대상" }, "player": { "label": "플레이어" } }
+    },
+    "spreadplayers": {
+      "done": "플레이어 분산 · 서버 응답 확인",
+      "label": "플레이어 분산",
+      "description": "선택한 대상을 중심 주변의 무작위 위치로 이동합니다.",
+      "inputs": { "x": { "label": "X 좌표" }, "z": { "label": "Z 좌표" }, "distance": { "label": "거리" }, "radius": { "label": "반경" }, "teams": { "label": "팀 유지" }, "targets": { "label": "대상" } }
+    },
+    "stopsound": {
+      "done": "소리 중지 · 서버 응답 확인",
+      "label": "소리 중지",
+      "description": "대상 플레이어가 듣는 소리의 일부 또는 전부를 중지합니다.",
+      "inputs": { "targets": { "label": "대상" }, "source": { "label": "유형" }, "sound": { "label": "소리 ID" } }
+    },
+    "stopwatch": {
+      "done": "초시계 · 서버 응답 확인",
+      "label": "초시계",
+      "description": "이름을 지정한 초시계를 생성·조회·재시작·삭제합니다.",
+      "inputs": { "action": { "label": "작업" }, "id": { "label": "ID" }, "scale": { "label": "배율" } }
+    },
+    "summon": {
+      "done": "개체 소환 · 서버 응답 확인",
+      "label": "개체 소환",
+      "description": "지정한 위치에 개체를 소환하고 선택한 데이터를 적용합니다.",
+      "inputs": { "entity": { "label": "개체 ID" }, "position": { "label": "위치" } }
+    },
+    "swing": {
+      "done": "팔 휘두르기 · 서버 응답 확인",
+      "label": "팔 휘두르기",
+      "description": "지정한 개체가 팔을 휘두르는 동작을 표시합니다.",
+      "inputs": { "targets": { "label": "대상" }, "hand": { "label": "사용할 손" }, "animation": { "label": "동작" }, "duration": { "label": "지속 시간" } }
+    },
+    "tag": {
+      "done": "개체 태그 · 서버 응답 확인",
+      "label": "개체 태그",
+      "description": "개체의 태그를 조회·추가·제거합니다.",
+      "inputs": { "targets": { "label": "대상" }, "action": { "label": "작업" }, "tag": { "label": "태그" } }
+    },
+    "team": {
+      "done": "팀 관리 · 서버 응답 확인",
+      "label": "팀 관리",
+      "description": "팀과 소속 플레이어를 조회하거나 변경합니다.",
+      "inputs": { "action": { "label": "작업" }, "team": { "label": "팀" }, "parameters": { "label": "추가 인자" } }
+    },
+    "teammsg": {
+      "label": "팀 메시지",
+      "description": "지정한 플레이어 이름으로 소속 팀에 메시지를 보냅니다.",
+      "inputs": { "player": { "label": "플레이어" }, "message": { "label": "메시지" } }
+    },
+    "tellraw": {
+      "label": "서식 메시지",
+      "description": "대상에게 텍스트 구성 요소를 보냅니다. 클릭 동작도 전달될 수 있습니다.",
+      "inputs": { "targets": { "label": "대상" }, "message": { "label": "메시지" } }
+    },
+    "test": {
+      "done": "게임 테스트 · 서버 응답 확인",
+      "label": "게임 테스트",
+      "description": "게임 테스트를 실행하거나 테스트 구조물을 관리합니다. 월드가 바뀔 수 있습니다.",
+      "inputs": { "action": { "label": "작업" }, "parameters": { "label": "추가 인자" } }
+    },
+    "tick": {
+      "done": "틱 제어 · 서버 응답 확인",
+      "label": "틱 제어",
+      "description": "서버 틱 속도를 조회하거나 조정하고 진행을 일시 정지합니다.",
+      "inputs": { "action": { "label": "작업" }, "value": { "label": "값" } }
+    },
+    "time-add": {
+      "done": "시간 더하기 · 서버 응답 확인",
+      "label": "시간 더하기",
+      "description": "틱·초·일 단위로 시간을 더합니다.",
+      "inputs": { "value": { "label": "값" } }
+    },
+    "time-query": {
+      "done": "시간 조회 · {{count}}",
+      "label": "시간 조회",
+      "description": "현재 시계나 타임라인의 틱 수를 조회합니다.",
+      "inputs": { "value": { "label": "값" } }
+    },
+    "time-pause": { "done": "시간 멈춤 · 서버 응답 확인", "label": "시간 멈춤", "description": "현재 차원의 시계를 멈춥니다." },
+    "time-resume": { "done": "시간 재개 · 서버 응답 확인", "label": "시간 재개", "description": "멈춘 시계를 다시 진행합니다." },
+    "time-rate": {
+      "done": "시간 배속 · 서버 응답 확인",
+      "label": "시간 배속",
+      "description": "월드 시계의 진행 배율을 설정합니다.",
+      "inputs": { "rate": { "label": "배율" } }
+    },
+    "time-of": {
+      "done": "시계 지정 · 서버 응답 확인",
+      "label": "시계 지정",
+      "description": "특정 월드 시계를 지정해 조회하거나 조작합니다.",
+      "inputs": { "clock": { "label": "시계 ID" }, "action": { "label": "작업" }, "value": { "label": "값" } }
+    },
+    "title": {
+      "done": "화면 제목 · 서버 응답 확인",
+      "label": "화면 제목",
+      "description": "선택한 플레이어의 화면에 제목을 표시하거나 지웁니다.",
+      "inputs": { "targets": { "label": "대상" }, "action": { "label": "작업" }, "message": { "label": "메시지" } }
+    },
+    "transfer": {
+      "done": "서버 이동 · 서버 응답 확인",
+      "label": "서버 이동",
+      "description": "선택한 플레이어의 접속을 다른 서버로 넘깁니다.",
+      "inputs": { "host": { "label": "호스트 이름" }, "port": { "label": "포트" }, "players": { "label": "플레이어" } }
+    },
+    "trigger": {
+      "done": "트리거 실행 · 서버 응답 확인",
+      "label": "트리거 실행",
+      "description": "지정한 플레이어의 활성 트리거 목표를 실행합니다.",
+      "inputs": { "player": { "label": "플레이어" }, "objective": { "label": "목표" }, "mode": { "label": "모드" }, "value": { "label": "값" } }
+    },
+    "version": { "done": "서버 버전 · 서버 응답 확인", "label": "서버 버전", "description": "현재 서버의 빌드와 버전을 조회합니다." },
+    "waypoint": {
+      "done": "경유지 표시 · 서버 응답 확인",
+      "label": "경유지 표시",
+      "description": "경유지를 조회하거나 색상과 모양을 변경합니다.",
+      "inputs": { "action": { "label": "작업" }, "target": { "label": "대상" }, "parameters": { "label": "추가 인자" } }
+    },
+    "worldborder": {
+      "done": "월드 경계 · 서버 응답 확인",
+      "label": "월드 경계",
+      "description": "월드 경계의 크기·중심·피해량·경고를 조회하거나 설정합니다.",
+      "inputs": { "action": { "label": "작업" }, "parameters": { "label": "추가 인자" } }
+    }
   },
   "errors": {
     "list_read_failed": "{{file}} 읽기 실패: {{error}}",
     "version_manifest_failed": "Mojang 버전 정보 받기 실패: {{error}}",
+    "invalid_weather_duration": "날씨 지속 시간은 1틱에서 1,000,000초 사이여야 합니다. 1.19.4 미만은 정수 초만 지원합니다.",
     "command_send_failed": "명령 전송 실패: {{error}}",
     "backup_paths_failed": "백업할 플러그인 폴더 읽기 실패: {{error}}",
     "server_not_running": "서버 실행 중 아님. 먼저 서버를 시작해 주세요.",

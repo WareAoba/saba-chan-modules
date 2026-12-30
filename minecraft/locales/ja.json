@@ -42,6 +42,12 @@
     "enable_jmx_monitoring": { "label": "JMX監視", "description": "JMX監視を有効にする（MBeanを公開）" },
     "enable_query": { "label": "Queryを有効化", "description": "GameSpy4クエリプロトコルを有効にする" },
     "enable_status": { "label": "ステータス表示", "description": "マルチプレイのサーバーリストに表示する" },
+    "enable_legacy_status": { "label": "旧式のステータス照会", "description": "1.7 より前のクライアントによるステータス照会と ping を許可します。" },
+    "status_contact_details": { "label": "公開連絡先", "description": "サーバーのステータス応答に表示されます。公開できる情報のみ入力してください。" },
+    "allowed_connection_ids": { "label": "許可する接続 ID", "description": "複数の ID はカンマで区切ります。指定すると、照会とログインには一致する ID が必要です。" },
+    "key_rotation_period_seconds": { "label": "接続キーの更新間隔（秒）", "description": "新規接続用のキーを更新する最短間隔です。0 にすると接続ごとに新しいキーを使います。" },
+    "chat_spam_threshold_seconds": { "label": "チャット連投の上限（秒）", "description": "チャットの連投が上限に達するとプレイヤーを切断します。0 で無効になります。" },
+    "command_spam_threshold_seconds": { "label": "コマンド連投の上限（秒）", "description": "コマンドの連投が上限に達するとプレイヤーを切断します。0 で無効になります。" },
     "enforce_secure_profile": { "label": "セキュアプロファイルを強制", "description": "Mojangが署名した公開鍵をプレイヤーに要求する" },
     "entity_broadcast_range_percentage": { "label": "エンティティの送信範囲 %", "description": "モブなどのエンティティがプレイヤーに送信される距離。既定値に対する割合（10-1000）" },
     "force_gamemode": { "label": "ゲームモードを強制", "description": "プレイヤー参加時に既定のゲームモードを強制する" },
@@ -94,41 +100,48 @@
   },
   "commands": {
     "say": {
+      "done": "お知らせ · サーバー応答を確認",
       "label": "お知らせ",
       "description": "サーバーのすべてのプレイヤーにメッセージを送信します",
       "inputs": { "message": { "label": "メッセージ", "placeholder": "送信するメッセージを入力" } }
     },
     "give": {
+      "done": "アイテム付与 · サーバー応答を確認",
       "label": "アイテム付与",
       "description": "プレイヤーにアイテムを付与します",
       "inputs": { "player": { "label": "プレイヤー名", "placeholder": "プレイヤーのニックネーム" }, "item": { "label": "アイテムID", "placeholder": "例: diamond, iron_ore" }, "amount": { "label": "個数" } }
     },
-    "save-all": { "label": "ワールド保存", "description": "ゲームワールドを保存します" },
-    "save-flush": { "label": "ディスクに保存", "description": "ワールドを保存し、すべてのチャンクがディスクに書き込まれるまで待ちます" },
-    "save-off": { "label": "自動保存を止める", "description": "サーバーがワールドを自動で保存しないようにします" },
-    "save-on": { "label": "自動保存を再開", "description": "サーバーが再びワールドを自動で保存します" },
-    "list": { "label": "プレイヤー一覧", "description": "接続中のプレイヤー一覧を表示します" },
+    "save-all": { "done": "ワールド保存 · サーバー応答を確認", "label": "ワールド保存", "description": "ゲームワールドを保存します" },
+    "save-flush": { "done": "ディスクに保存 · サーバー応答を確認", "label": "ディスクに保存", "description": "ワールドを保存し、すべてのチャンクがディスクに書き込まれるまで待ちます" },
+    "save-off": { "done": "自動保存を止める · サーバー応答を確認", "label": "自動保存を止める", "description": "サーバーがワールドを自動で保存しないようにします" },
+    "save-on": { "done": "自動保存を再開 · サーバー応答を確認", "label": "自動保存を再開", "description": "サーバーが再びワールドを自動で保存します" },
+    "list": { "done": "プレイヤー一覧 · {{online}} / {{capacity}}", "label": "プレイヤー一覧", "description": "接続中のプレイヤー一覧を表示します", "inputs": { "format": { "label": "表示形式" } } },
     "weather": {
+      "done": "天気変更 · サーバー応答を確認",
       "label": "天気変更",
-      "description": "サーバーの天気を変更します",
-      "inputs": { "type": { "label": "天気" }, "duration": { "label": "持続時間（秒）" } }
+      "description": "天候を変更します。数字だけなら秒です。1.19.4 以降は s（秒）、t（ティック）、d（ゲーム内の日数）も使用できます。",
+      "inputs": { "type": { "label": "天気" }, "duration": { "label": "持続時間（秒）", "placeholder": "60, 60s, 1200t, 1d" } }
     },
     "difficulty": {
-      "label": "難易度変更",
-      "description": "ゲームの難易度を変更します",
+      "done": "難易度 · {{level}}",
+      "label": "難易度",
+      "description": "難易度を確認します。レベルを選ぶと変更します。",
       "inputs": { "level": { "label": "難易度" } }
     },
     "gamemode": {
+      "done": "ゲームモード変更 · サーバー応答を確認",
       "label": "ゲームモード変更",
       "description": "プレイヤーのゲームモードを変更します",
       "inputs": { "mode": { "label": "ゲームモード" }, "player": { "label": "プレイヤー名" } }
     },
     "time": {
+      "done": "時間設定 · サーバー応答を確認",
       "label": "時間設定",
       "description": "時刻を変更します",
       "inputs": { "value": { "label": "時間" } }
     },
     "gamerule": {
+      "done": "ゲームルール · {{rule}} = {{value}}",
       "label": "ゲームルール",
       "description": "ゲームルールを変更します。値が空なら現在の値をサーバーコンソールに表示します",
       "inputs": {
@@ -137,56 +150,481 @@
       }
     },
     "tp": {
+      "done": "テレポート · サーバー応答を確認",
       "label": "テレポート",
       "description": "プレイヤーをテレポートします",
       "inputs": { "player": { "label": "プレイヤー" }, "target": { "label": "移動先" } }
     },
     "kick": {
+      "done": "プレイヤーをキック · サーバー応答を確認",
       "label": "プレイヤーをキック",
       "description": "プレイヤーをサーバーからキックします",
       "inputs": { "player": { "label": "プレイヤー名" }, "reason": { "label": "理由" } }
     },
     "ban": {
+      "done": "プレイヤーをBAN · サーバー応答を確認",
       "label": "プレイヤーをBAN",
       "description": "プレイヤーをサーバーからBANします",
       "inputs": { "player": { "label": "プレイヤー名" }, "reason": { "label": "理由" } }
     },
     "pardon": {
+      "done": "BAN解除 · サーバー応答を確認",
       "label": "BAN解除",
       "description": "プレイヤーのBANを解除します",
       "inputs": { "player": { "label": "プレイヤー名" } }
     },
     "op": {
+      "done": "OP権限付与 · サーバー応答を確認",
       "label": "OP権限付与",
       "description": "オペレーター権限を付与します",
       "inputs": { "player": { "label": "プレイヤー名" } }
     },
     "deop": {
+      "done": "OP権限剥奪 · サーバー応答を確認",
       "label": "OP権限剥奪",
       "description": "オペレーター権限を剥奪します",
       "inputs": { "player": { "label": "プレイヤー名" } }
     },
     "whitelist": {
+      "done": "ホワイトリスト · サーバー応答を確認",
       "label": "ホワイトリスト",
       "description": "サーバーのホワイトリストを管理します",
       "inputs": { "action": { "label": "操作" } }
     },
     "whitelist-add": {
+      "done": "ホワイトリストに追加 · サーバー応答を確認",
       "label": "ホワイトリストに追加",
       "description": "プレイヤーをホワイトリストに追加します",
       "inputs": { "player": { "label": "プレイヤー名" } }
     },
     "whitelist-remove": {
+      "done": "ホワイトリストから削除 · サーバー応答を確認",
       "label": "ホワイトリストから削除",
       "description": "プレイヤーをホワイトリストから削除します",
       "inputs": { "player": { "label": "プレイヤー名" } }
     },
     "seed": { "label": "シード表示", "description": "ワールドのシード値を表示します", "done": "ワールドシード: {{seed}}" },
-    "stop": { "label": "停止", "description": "サーバーを正常に停止します" }
+    "stop": { "done": "停止 · サーバー応答を確認", "label": "停止", "description": "サーバーを正常に停止します" },
+    "advancement": {
+      "done": "進捗 · サーバー応答を確認",
+      "label": "進捗",
+      "description": "/advancement <操作> <対象> <範囲> [進捗]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "対象" }, "scope": { "label": "範囲" }, "advancement": { "label": "進捗" } }
+    },
+    "attribute": {
+      "done": "エンティティの属性 · サーバー応答を確認",
+      "label": "エンティティの属性",
+      "description": "/attribute <対象> <属性> <操作> [追加引数]",
+      "inputs": { "target": { "label": "対象" }, "attribute": { "label": "属性" }, "action": { "label": "操作" }, "parameters": { "label": "追加引数" } }
+    },
+    "ban-ip": {
+      "done": "IP のブロック · サーバー応答を確認",
+      "label": "IP のブロック",
+      "description": "/ban-ip <対象> [理由]",
+      "inputs": { "target": { "label": "対象" }, "reason": { "label": "理由" } }
+    },
+    "banlist": {
+      "done": "ブロック一覧 · サーバー応答を確認",
+      "label": "ブロック一覧",
+      "description": "/banlist [範囲]",
+      "inputs": { "scope": { "label": "範囲" } }
+    },
+    "bossbar": {
+      "done": "ボスバー · サーバー応答を確認",
+      "label": "ボスバー",
+      "description": "/bossbar <操作> [ID] [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "id": { "label": "ID" }, "parameters": { "label": "追加引数" } }
+    },
+    "clear": {
+      "done": "インベントリの消去 · サーバー応答を確認",
+      "label": "インベントリの消去",
+      "description": "/clear <対象> [アイテム] [個数]",
+      "inputs": { "targets": { "label": "対象" }, "item": { "label": "アイテム" }, "count": { "label": "個数" } }
+    },
+    "clone": {
+      "done": "ブロックの複製 · サーバー応答を確認",
+      "label": "ブロックの複製",
+      "description": "/clone <X1 座標> <Y1 座標> <Z1 座標> <X2 座標> <Y2 座標> <Z2 座標> <X 座標> <Y 座標> <Z 座標> [オプション]",
+      "inputs": { "x1": { "label": "X1 座標" }, "y1": { "label": "Y1 座標" }, "z1": { "label": "Z1 座標" }, "x2": { "label": "X2 座標" }, "y2": { "label": "Y2 座標" }, "z2": { "label": "Z2 座標" }, "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "options": { "label": "オプション" } }
+    },
+    "compute": {
+      "done": "値の計算 · {{result}}",
+      "label": "値の計算",
+      "description": "/compute <実行条件> <値のプロバイダー>",
+      "inputs": { "context": { "label": "実行条件" }, "provider": { "label": "値のプロバイダー" } }
+    },
+    "damage": {
+      "done": "ダメージを与える · サーバー応答を確認",
+      "label": "ダメージを与える",
+      "description": "/damage <対象> <量> [ダメージの種類] [種類]",
+      "inputs": { "target": { "label": "対象" }, "amount": { "label": "量" }, "damage_type": { "label": "ダメージの種類" }, "source": { "label": "種類" } }
+    },
+    "data": {
+      "done": "NBT データ · サーバー応答を確認",
+      "label": "NBT データ",
+      "description": "/data <操作> <種類> <対象> [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "source": { "label": "種類" }, "target": { "label": "対象" }, "parameters": { "label": "追加引数" } }
+    },
+    "datapack": {
+      "done": "データパック · サーバー応答を確認",
+      "label": "データパック",
+      "description": "/datapack <操作> [データパック] [オプション]",
+      "inputs": { "action": { "label": "操作" }, "pack": { "label": "データパック" }, "options": { "label": "オプション" } }
+    },
+    "debug": {
+      "done": "デバッグ記録 · サーバー応答を確認",
+      "label": "デバッグ記録",
+      "description": "/debug <操作> [関数]",
+      "inputs": { "action": { "label": "操作" }, "function": { "label": "関数" } }
+    },
+    "defaultgamemode": {
+      "done": "デフォルトのゲームモード · サーバー応答を確認",
+      "label": "デフォルトのゲームモード",
+      "description": "/defaultgamemode <モード>",
+      "inputs": { "mode": { "label": "モード" } }
+    },
+    "dialog": {
+      "done": "ダイアログ · サーバー応答を確認",
+      "label": "ダイアログ",
+      "description": "/dialog <操作> <対象> [ダイアログ]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "対象" }, "dialog": { "label": "ダイアログ" } }
+    },
+    "effect": {
+      "done": "ステータス効果 · サーバー応答を確認",
+      "label": "ステータス効果",
+      "description": "/effect <操作> <対象> [効果] [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "対象" }, "effect": { "label": "効果" }, "parameters": { "label": "追加引数" } }
+    },
+    "enchant": {
+      "done": "エンチャント · サーバー応答を確認",
+      "label": "エンチャント",
+      "description": "/enchant <対象> <エンチャント> [レベル]",
+      "inputs": { "targets": { "label": "対象" }, "enchantment": { "label": "エンチャント" }, "level": { "label": "レベル" } }
+    },
+    "execute": {
+      "done": "コマンドの実行 · サーバー応答を確認",
+      "label": "コマンドの実行",
+      "description": "/execute <実行条件> <実行式>",
+      "inputs": { "context": { "label": "実行条件" }, "expression": { "label": "実行式" } }
+    },
+    "experience": {
+      "done": "経験値 · サーバー応答を確認",
+      "label": "経験値",
+      "description": "/experience <操作> <対象> <値> [単位]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "対象" }, "value": { "label": "値" }, "unit": { "label": "単位" } }
+    },
+    "fetchprofile": {
+      "done": "プロフィールの取得 · サーバー応答を確認",
+      "label": "プロフィールの取得",
+      "description": "/fetchprofile <種類> <対象>",
+      "inputs": { "source": { "label": "種類" }, "target": { "label": "対象" } }
+    },
+    "fill": {
+      "done": "ブロックで埋める · サーバー応答を確認",
+      "label": "ブロックで埋める",
+      "description": "/fill <X1 座標> <Y1 座標> <Z1 座標> <X2 座標> <Y2 座標> <Z2 座標> <ブロック> [モード] [フィルター]",
+      "inputs": { "x1": { "label": "X1 座標" }, "y1": { "label": "Y1 座標" }, "z1": { "label": "Z1 座標" }, "x2": { "label": "X2 座標" }, "y2": { "label": "Y2 座標" }, "z2": { "label": "Z2 座標" }, "block": { "label": "ブロック" }, "mode": { "label": "モード" }, "filter": { "label": "フィルター" } }
+    },
+    "fillbiome": {
+      "done": "バイオームの変更 · サーバー応答を確認",
+      "label": "バイオームの変更",
+      "description": "/fillbiome <X1 座標> <Y1 座標> <Z1 座標> <X2 座標> <Y2 座標> <Z2 座標> <バイオーム> [フィルター]",
+      "inputs": { "x1": { "label": "X1 座標" }, "y1": { "label": "Y1 座標" }, "z1": { "label": "Z1 座標" }, "x2": { "label": "X2 座標" }, "y2": { "label": "Y2 座標" }, "z2": { "label": "Z2 座標" }, "biome": { "label": "バイオーム" }, "filter": { "label": "フィルター" } }
+    },
+    "forceload": {
+      "done": "チャンクの強制読み込み · サーバー応答を確認",
+      "label": "チャンクの強制読み込み",
+      "description": "/forceload <操作> [領域]",
+      "inputs": { "action": { "label": "操作" }, "region": { "label": "領域" } }
+    },
+    "function": {
+      "done": "関数の実行 · サーバー応答を確認",
+      "label": "関数の実行",
+      "description": "/function <関数> [追加引数]",
+      "inputs": { "function": { "label": "関数" }, "parameters": { "label": "追加引数" } }
+    },
+    "help": {
+      "done": "コマンドのヘルプ · サーバー応答を確認",
+      "label": "コマンドのヘルプ",
+      "description": "/help [コマンド]",
+      "inputs": { "command": { "label": "コマンド" } }
+    },
+    "item": {
+      "done": "インベントリのスロット · サーバー応答を確認",
+      "label": "インベントリのスロット",
+      "description": "/item <操作> <種類> <対象> <スロットとアイテム>",
+      "inputs": { "action": { "label": "操作" }, "source": { "label": "種類" }, "target": { "label": "対象" }, "slots": { "label": "スロットとアイテム" } }
+    },
+    "jfr": {
+      "done": "JVM の記録 · サーバー応答を確認",
+      "label": "JVM の記録",
+      "description": "/jfr <操作>",
+      "inputs": { "action": { "label": "操作" } }
+    },
+    "vanilla-kill": {
+      "done": "エンティティを倒す · サーバー応答を確認",
+      "label": "エンティティを倒す",
+      "description": "/kill <対象>",
+      "inputs": { "targets": { "label": "対象" } }
+    },
+    "locate": {
+      "done": "場所の検索 · {{position}}",
+      "label": "場所の検索",
+      "description": "/locate <種類> <ID>",
+      "inputs": { "source": { "label": "種類" }, "id": { "label": "ID" } }
+    },
+    "loot": {
+      "done": "戦利品の生成 · サーバー応答を確認",
+      "label": "戦利品の生成",
+      "description": "/loot <移動先> <対象> <種類>",
+      "inputs": { "destination": { "label": "移動先" }, "target": { "label": "対象" }, "source": { "label": "種類" } }
+    },
+    "vanilla-me": {
+      "done": "行動メッセージ · サーバー応答を確認",
+      "label": "行動メッセージ",
+      "description": "/me <メッセージ>",
+      "inputs": { "message": { "label": "メッセージ" } }
+    },
+    "vanilla-msg": {
+      "done": "個別メッセージ · サーバー応答を確認",
+      "label": "個別メッセージ",
+      "description": "/msg <対象> <メッセージ>",
+      "inputs": { "targets": { "label": "対象" }, "message": { "label": "メッセージ" } }
+    },
+    "pardon-ip": {
+      "done": "IP のブロック解除 · サーバー応答を確認",
+      "label": "IP のブロック解除",
+      "description": "/pardon-ip <IP アドレス>",
+      "inputs": { "address": { "label": "IP アドレス" } }
+    },
+    "particle": {
+      "done": "パーティクル · サーバー応答を確認",
+      "label": "パーティクル",
+      "description": "/particle <パーティクル> [追加引数]",
+      "inputs": { "particle": { "label": "パーティクル" }, "parameters": { "label": "追加引数" } }
+    },
+    "perf": {
+      "done": "パフォーマンス計測 · サーバー応答を確認",
+      "label": "パフォーマンス計測",
+      "description": "/perf <操作>",
+      "inputs": { "action": { "label": "操作" } }
+    },
+    "place": {
+      "done": "構造物の設置 · サーバー応答を確認",
+      "label": "構造物の設置",
+      "description": "/place <種類> <ID> [追加引数]",
+      "inputs": { "source": { "label": "種類" }, "id": { "label": "ID" }, "parameters": { "label": "追加引数" } }
+    },
+    "playsound": {
+      "done": "サウンドの再生 · サーバー応答を確認",
+      "label": "サウンドの再生",
+      "description": "/playsound <サウンド> <種類> <対象> [追加引数]",
+      "inputs": { "sound": { "label": "サウンド" }, "source": { "label": "種類" }, "targets": { "label": "対象" }, "parameters": { "label": "追加引数" } }
+    },
+    "posteffect": {
+      "done": "ポストエフェクト · サーバー応答を確認",
+      "label": "ポストエフェクト",
+      "description": "/posteffect <操作> <対象> [効果]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "対象" }, "effect": { "label": "効果" } }
+    },
+    "random": {
+      "done": "乱数 · サーバー応答を確認",
+      "label": "乱数",
+      "description": "/random <操作> <範囲または乱数列> [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "range": { "label": "範囲または乱数列" }, "parameters": { "label": "追加引数" } }
+    },
+    "vanilla-recipe": {
+      "done": "レシピ · サーバー応答を確認",
+      "label": "レシピ",
+      "description": "/recipe <操作> <対象> <レシピ>",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "対象" }, "recipe": { "label": "レシピ" } }
+    },
+    "reload": { "label": "データパックの再読み込み", "description": "/reload" },
+    "return": {
+      "label": "関数の戻り値",
+      "description": "/return <値> [コマンド]",
+      "inputs": { "value": { "label": "値" }, "command": { "label": "コマンド" } }
+    },
+    "ride": {
+      "done": "乗り降り · サーバー応答を確認",
+      "label": "乗り降り",
+      "description": "/ride <対象> <操作> [乗り物]",
+      "inputs": { "target": { "label": "対象" }, "action": { "label": "操作" }, "vehicle": { "label": "乗り物" } }
+    },
+    "rotate": {
+      "done": "エンティティの回転 · サーバー応答を確認",
+      "label": "エンティティの回転",
+      "description": "/rotate <対象> <回転>",
+      "inputs": { "target": { "label": "対象" }, "rotation": { "label": "回転" } }
+    },
+    "schedule": {
+      "done": "関数の予約 · サーバー応答を確認",
+      "label": "関数の予約",
+      "description": "/schedule <操作> <関数> [時間] [モード]",
+      "inputs": { "action": { "label": "操作" }, "function": { "label": "関数" }, "duration": { "label": "時間" }, "mode": { "label": "モード" } }
+    },
+    "scoreboard": {
+      "done": "スコアボード · サーバー応答を確認",
+      "label": "スコアボード",
+      "description": "/scoreboard <種類> <操作> [追加引数]",
+      "inputs": { "source": { "label": "種類" }, "action": { "label": "操作" }, "parameters": { "label": "追加引数" } }
+    },
+    "setblock": {
+      "done": "ブロックの設置 · サーバー応答を確認",
+      "label": "ブロックの設置",
+      "description": "/setblock <X 座標> <Y 座標> <Z 座標> <ブロック> [モード]",
+      "inputs": { "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "block": { "label": "ブロック" }, "mode": { "label": "モード" } }
+    },
+    "setidletimeout": {
+      "done": "放置時間の上限 · サーバー応答を確認",
+      "label": "放置時間の上限",
+      "description": "/setidletimeout <時間（分）>",
+      "inputs": { "minutes": { "label": "時間（分）" } }
+    },
+    "setworldspawn": {
+      "done": "ワールドのスポーン地点 · サーバー応答を確認",
+      "label": "ワールドのスポーン地点",
+      "description": "/setworldspawn <X 座標> <Y 座標> <Z 座標> [回転]",
+      "inputs": { "x": { "label": "X 座標" }, "y": { "label": "Y 座標" }, "z": { "label": "Z 座標" }, "rotation": { "label": "回転" } }
+    },
+    "spawnpoint": {
+      "done": "プレイヤーのリスポーン地点 · サーバー応答を確認",
+      "label": "プレイヤーのリスポーン地点",
+      "description": "/spawnpoint <対象> [位置]",
+      "inputs": { "targets": { "label": "対象" }, "position": { "label": "位置" } }
+    },
+    "spectate": {
+      "done": "観戦 · サーバー応答を確認",
+      "label": "観戦",
+      "description": "/spectate <対象> <プレイヤー>",
+      "inputs": { "target": { "label": "対象" }, "player": { "label": "プレイヤー" } }
+    },
+    "spreadplayers": {
+      "done": "プレイヤーの分散 · サーバー応答を確認",
+      "label": "プレイヤーの分散",
+      "description": "/spreadplayers <X 座標> <Z 座標> <距離> <半径> <チームを維持> <対象>",
+      "inputs": { "x": { "label": "X 座標" }, "z": { "label": "Z 座標" }, "distance": { "label": "距離" }, "radius": { "label": "半径" }, "teams": { "label": "チームを維持" }, "targets": { "label": "対象" } }
+    },
+    "stopsound": {
+      "done": "サウンドの停止 · サーバー応答を確認",
+      "label": "サウンドの停止",
+      "description": "/stopsound <対象> [種類] [サウンド]",
+      "inputs": { "targets": { "label": "対象" }, "source": { "label": "種類" }, "sound": { "label": "サウンド" } }
+    },
+    "stopwatch": {
+      "done": "ストップウォッチ · サーバー応答を確認",
+      "label": "ストップウォッチ",
+      "description": "/stopwatch <操作> <ID> [倍率]",
+      "inputs": { "action": { "label": "操作" }, "id": { "label": "ID" }, "scale": { "label": "倍率" } }
+    },
+    "summon": {
+      "done": "エンティティの召喚 · サーバー応答を確認",
+      "label": "エンティティの召喚",
+      "description": "/summon <エンティティ> [位置]",
+      "inputs": { "entity": { "label": "エンティティ" }, "position": { "label": "位置" } }
+    },
+    "swing": {
+      "done": "腕を振る · サーバー応答を確認",
+      "label": "腕を振る",
+      "description": "/swing <対象> [手] [アニメーション] [時間]",
+      "inputs": { "targets": { "label": "対象" }, "hand": { "label": "手" }, "animation": { "label": "アニメーション" }, "duration": { "label": "時間" } }
+    },
+    "tag": {
+      "done": "エンティティのタグ · サーバー応答を確認",
+      "label": "エンティティのタグ",
+      "description": "/tag <対象> <操作> [タグ]",
+      "inputs": { "targets": { "label": "対象" }, "action": { "label": "操作" }, "tag": { "label": "タグ" } }
+    },
+    "team": {
+      "done": "チーム · サーバー応答を確認",
+      "label": "チーム",
+      "description": "/team <操作> [チーム] [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "team": { "label": "チーム" }, "parameters": { "label": "追加引数" } }
+    },
+    "teammsg": {
+      "label": "チームメッセージ",
+      "description": "/execute as <プレイヤー> run teammsg <メッセージ>",
+      "inputs": { "player": { "label": "プレイヤー" }, "message": { "label": "メッセージ" } }
+    },
+    "tellraw": {
+      "label": "書式付きメッセージ",
+      "description": "/tellraw <対象> <メッセージ>",
+      "inputs": { "targets": { "label": "対象" }, "message": { "label": "メッセージ" } }
+    },
+    "test": {
+      "done": "ゲームテスト · サーバー応答を確認",
+      "label": "ゲームテスト",
+      "description": "/test <操作> [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "parameters": { "label": "追加引数" } }
+    },
+    "tick": {
+      "done": "ティック制御 · サーバー応答を確認",
+      "label": "ティック制御",
+      "description": "/tick <操作> [値]",
+      "inputs": { "action": { "label": "操作" }, "value": { "label": "値" } }
+    },
+    "time-add": {
+      "done": "時間を進める · サーバー応答を確認",
+      "label": "時間を進める",
+      "description": "/time add <値>",
+      "inputs": { "value": { "label": "値" } }
+    },
+    "time-query": {
+      "done": "時間の確認 · {{count}}",
+      "label": "時間の確認",
+      "description": "/time query <値>",
+      "inputs": { "value": { "label": "値" } }
+    },
+    "time-pause": { "done": "時計の一時停止 · サーバー応答を確認", "label": "時計の一時停止", "description": "/time pause" },
+    "time-resume": { "done": "時計の再開 · サーバー応答を確認", "label": "時計の再開", "description": "/time resume" },
+    "time-rate": {
+      "done": "時計の速度 · サーバー応答を確認",
+      "label": "時計の速度",
+      "description": "/time rate <速度>",
+      "inputs": { "rate": { "label": "速度" } }
+    },
+    "time-of": {
+      "done": "時計の選択 · サーバー応答を確認",
+      "label": "時計の選択",
+      "description": "/time of <時計> <操作> [値]",
+      "inputs": { "clock": { "label": "時計" }, "action": { "label": "操作" }, "value": { "label": "値" } }
+    },
+    "title": {
+      "done": "画面タイトル · サーバー応答を確認",
+      "label": "画面タイトル",
+      "description": "/title <対象> <操作> [メッセージ]",
+      "inputs": { "targets": { "label": "対象" }, "action": { "label": "操作" }, "message": { "label": "メッセージ" } }
+    },
+    "transfer": {
+      "done": "サーバー間の移動 · サーバー応答を確認",
+      "label": "サーバー間の移動",
+      "description": "/transfer <ホスト> <ポート> <プレイヤー>",
+      "inputs": { "host": { "label": "ホスト" }, "port": { "label": "ポート" }, "players": { "label": "プレイヤー" } }
+    },
+    "trigger": {
+      "done": "トリガー実行 · サーバー応答を確認",
+      "label": "トリガー実行",
+      "description": "/execute as <プレイヤー> run trigger <目標> [モード] [値]",
+      "inputs": { "player": { "label": "プレイヤー" }, "objective": { "label": "目標" }, "mode": { "label": "モード" }, "value": { "label": "値" } }
+    },
+    "version": { "done": "サーバーのバージョン · サーバー応答を確認", "label": "サーバーのバージョン", "description": "/version" },
+    "waypoint": {
+      "done": "ウェイポイント · サーバー応答を確認",
+      "label": "ウェイポイント",
+      "description": "/waypoint <操作> [対象] [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "target": { "label": "対象" }, "parameters": { "label": "追加引数" } }
+    },
+    "worldborder": {
+      "done": "ワールド境界 · サーバー応答を確認",
+      "label": "ワールド境界",
+      "description": "/worldborder <操作> [追加引数]",
+      "inputs": { "action": { "label": "操作" }, "parameters": { "label": "追加引数" } }
+    }
   },
   "errors": {
     "list_read_failed": "{{file}} を読み込めませんでした: {{error}}",
     "version_manifest_failed": "Mojangからバージョン情報を取得できませんでした: {{error}}",
+    "invalid_weather_duration": "天候の持続時間は 1 ティックから 1,000,000 秒までです。1.19.4 より前は整数秒で指定してください。",
     "command_send_failed": "コマンドの送信に失敗しました: {{error}}",
     "backup_paths_failed": "バックアップ対象のプラグインフォルダー読み込み失敗: {{error}}",
     "server_not_running": "サーバーが起動していません。先にサーバーを起動してください。",

@@ -77,6 +77,10 @@
       "label": "Itens da Workshop",
       "description": "IDs da Workshop separados por ponto e vírgula"
     },
+    "debug_mode": {
+      "label": "Modo de depuração do servidor",
+      "description": "Ativa a depuração de todo o servidor ao reiniciar. O comando log exige este modo."
+    },
     "no_steam": {
       "label": "Modo sem Steam",
       "description": "Executar o servidor sem Steam (permite jogadores da GOG)"
@@ -105,10 +109,7 @@
       "label": "Intervalo de salvamento automático",
       "description": "Intervalo de salvamento automático em minutos"
     },
-    "ping_limit": {
-      "label": "Limite de ping",
-      "description": "Jogadores com ping acima deste valor (ms) são expulsos (100 = desativado)"
-    },
+    "ping_limit": { "label": "Limite de ping", "description": "Ping máximo em milissegundos. 0 desativa o limite." },
     "hours_for_loot_respawn": {
       "label": "Horas para reaparecer o saque",
       "description": "Horas de jogo até o saque reaparecer"
@@ -334,10 +335,7 @@
       "label": "Porta Steam 2",
       "description": "Segunda porta de rede da Steam"
     },
-    "steam_scoreboard": {
-      "label": "Placar da Steam",
-      "description": "Mostra nomes e avatares da Steam na lista de jogadores (true/false/admin)"
-    },
+    "steam_scoreboard": { "label": "Placar da Steam", "description": "Exibir nomes e avatares Steam na lista de jogadores." },
     "upnp": {
       "label": "UPnP",
       "description": "Ativa o UPnP para o redirecionamento automático de portas"
@@ -477,28 +475,78 @@
     "save_transaction_id": {
       "label": "ID de transação de salvamento",
       "description": "Salva o ID da transação para depuração"
-    }
+    },
+    "pvp_log_tool_chat": { "label": "Registrar PvP no chat", "description": "Chave INI PVPLogToolChat" },
+    "pvp_log_tool_file": { "label": "Registrar PvP em arquivo", "description": "Chave INI PVPLogToolFile" },
+    "username_disguises": { "label": "Disfarçar nome", "description": "Chave INI UsernameDisguises" },
+    "hide_disguised_user_name": { "label": "Ocultar nomes disfarçados", "description": "Chave INI HideDisguisedUserName" },
+    "switch_zombies_ownership_each_update": { "label": "Transferir controle dos zumbis a cada atualização", "description": "Chave INI SwitchZombiesOwnershipEachUpdate" },
+    "safety_disconnect_delay": { "label": "Atraso de proteção ao desconectar (s)", "description": "Chave INI SafetyDisconnectDelay" },
+    "spawn_items": { "label": "Itens iniciais", "description": "Chave INI SpawnItems" },
+    "reset_id": { "label": "ID de reinício (pode redefinir personagens)", "description": "Chave INI ResetID" },
+    "safehouse_prevents_loot_respawn": { "label": "Impedir reposição de itens em abrigos", "description": "Chave INI SafehousePreventsLootRespawn" },
+    "announce_animal_death": { "label": "Anunciar morte de animais", "description": "Chave INI AnnounceAnimalDeath" },
+    "safehouse_allow_non_residential": { "label": "Permitir abrigos não residenciais", "description": "Chave INI SafehouseAllowNonResidential" },
+    "safehouse_disable_disguises": { "label": "Desativar disfarces em abrigos", "description": "Chave INI SafehouseDisableDisguises" },
+    "max_safezone_size": { "label": "Tamanho máximo da zona segura", "description": "Chave INI MaxSafezoneSize" },
+    "sledgehammer_only_in_safehouse": { "label": "Marretas apenas em abrigos", "description": "Chave INI SledgehammerOnlyInSafehouse" },
+    "war": { "label": "Permitir guerra", "description": "Chave INI War" },
+    "war_start_delay": { "label": "Atraso para iniciar guerra (s)", "description": "Chave INI WarStartDelay" },
+    "war_duration": { "label": "Duração da guerra (s)", "description": "Chave INI WarDuration" },
+    "war_safehouse_hit_points": { "label": "Resistência do abrigo na guerra", "description": "Chave INI WarSafehouseHitPoints" },
+    "server_player_id": { "label": "ID do jogador (pode redefinir personagens)", "description": "Chave INI ServerPlayerID" },
+    "discord_chat_channel": { "label": "Canal de conversa do Discord", "description": "Chave INI DiscordChatChannel" },
+    "discord_log_channel": { "label": "Canal de registros do Discord", "description": "Chave INI DiscordLogChannel" },
+    "discord_command_channel": { "label": "Canal de comandos do Discord", "description": "Chave INI DiscordCommandChannel" },
+    "webhook_address": { "label": "URL do webhook do Slack", "description": "Chave INI WebhookAddress" },
+    "allow_coop": { "label": "Permitir cooperação", "description": "Chave INI AllowCoop" },
+    "knocked_down_allowed": { "label": "Permitir derrubadas", "description": "Chave INI KnockedDownAllowed" },
+    "sneak_mode_hide_from_other_players": { "label": "Ocultar jogadores furtivos", "description": "Chave INI SneakModeHideFromOtherPlayers" },
+    "ultra_speed_doesnot_affect_to_animals": { "label": "Excluir animais da aceleração", "description": "Chave INI UltraSpeedDoesnotAffectToAnimals" },
+    "login_queue_enabled": { "label": "Ativar fila de entrada", "description": "Chave INI LoginQueueEnabled" },
+    "login_queue_connect_timeout": { "label": "Tempo limite da fila (s)", "description": "Chave INI LoginQueueConnectTimeout" },
+    "disable_safehouse_when_owner_connected": { "label": "Desativar proteção com proprietário conectado", "description": "Chave INI DisableSafehouseWhenOwnerConnected" },
+    "client_action_logs": { "label": "Ações do cliente a registrar", "description": "Chave INI ClientActionLogs" },
+    "perk_logs": { "label": "Registrar habilidades", "description": "Chave INI PerkLogs" },
+    "map_remote_player_visibility": { "label": "Outros jogadores no mapa", "description": "Chave INI MapRemotePlayerVisibility" },
+    "backups_count": { "label": "Backups a manter", "description": "Chave INI BackupsCount" },
+    "backups_on_start": { "label": "Fazer backup ao iniciar", "description": "Chave INI BackupsOnStart" },
+    "backups_on_version_change": { "label": "Fazer backup ao mudar de versão", "description": "Chave INI BackupsOnVersionChange" },
+    "backups_period": { "label": "Intervalo de backup (min)", "description": "Chave INI BackupsPeriod" },
+    "disable_vehicle_towing": { "label": "Desativar reboque de veículos", "description": "Chave INI DisableVehicleTowing" },
+    "disable_trailer_towing": { "label": "Desativar tração de reboques", "description": "Chave INI DisableTrailerTowing" },
+    "disable_burnt_towing": { "label": "Desativar reboque de veículos queimados", "description": "Chave INI DisableBurntTowing" },
+    "bad_word_list_file": { "label": "Arquivo de palavras bloqueadas", "description": "Chave INI BadWordListFile" },
+    "good_word_list_file": { "label": "Arquivo de palavras permitidas", "description": "Chave INI GoodWordListFile" },
+    "bad_word_policy": { "label": "Ação para palavras bloqueadas", "description": "Chave INI BadWordPolicy" },
+    "bad_word_replacement": { "label": "Substituição de palavras", "description": "Chave INI BadWordReplacement" },
+    "multiplayer_statistics_period": { "label": "Intervalo das estatísticas (s)", "description": "Chave INI MultiplayerStatisticsPeriod" },
+    "disable_scoreboard": { "label": "Desativar placar", "description": "Chave INI DisableScoreboard" },
+    "hide_admins_in_player_list": { "label": "Ocultar administradores na lista", "description": "Chave INI HideAdminsInPlayerList" },
+    "max_packets_per_second": { "label": "Máximo de pacotes por segundo", "description": "Chave INI MaxPacketsPerSecond" },
+    "show_coordinates": { "label": "Mostrar coordenadas", "description": "Chave INI ShowCoordinates" },
+    "seed": { "label": "Semente do novo mundo", "description": "Chave INI Seed" },
+    "use_physics_hit_reaction": { "label": "Reações físicas a impactos", "description": "Chave INI UsePhysicsHitReaction" },
+    "chat_message_character_limit": { "label": "Limite de caracteres do chat", "description": "Chave INI ChatMessageCharacterLimit" },
+    "chat_message_slow_mode_time": { "label": "Intervalo entre mensagens (s)", "description": "Chave INI ChatMessageSlowModeTime" },
+    "anti_cheat_checksum": { "label": "Antitrapaça (Checksum)", "description": "Chave INI AntiCheatChecksum" },
+    "anti_cheat_hit": { "label": "Antitrapaça (Hit)", "description": "Chave INI AntiCheatHit" },
+    "anti_cheat_no_clip": { "label": "Antitrapaça (NoClip)", "description": "Chave INI AntiCheatNoClip" },
+    "anti_cheat_packet_exception": { "label": "Antitrapaça (PacketException)", "description": "Chave INI AntiCheatPacketException" },
+    "anti_cheat_packet_rate": { "label": "Antitrapaça (PacketRate)", "description": "Chave INI AntiCheatPacketRate" },
+    "anti_cheat_permission": { "label": "Antitrapaça (Permission)", "description": "Chave INI AntiCheatPermission" },
+    "anti_cheat_player": { "label": "Antitrapaça (Player)", "description": "Chave INI AntiCheatPlayer" },
+    "anti_cheat_safehouse": { "label": "Antitrapaça (SafeHouse)", "description": "Chave INI AntiCheatSafeHouse" },
+    "anti_cheat_safety": { "label": "Antitrapaça (Safety)", "description": "Chave INI AntiCheatSafety" },
+    "anti_cheat_speed": { "label": "Antitrapaça (Speed)", "description": "Chave INI AntiCheatSpeed" },
+    "anti_cheat_xp": { "label": "Antitrapaça (XP)", "description": "Chave INI AntiCheatXP" }
   },
   "commands": {
-    "servermsg": {
-      "label": "Anunciar",
-      "description": "Enviar mensagem para todos",
-      "inputs": {
-        "message": {
-          "label": "Mensagem",
-          "placeholder": "Digite a mensagem"
-        }
-      }
-    },
-    "players": {
-      "label": "Lista de jogadores",
-      "description": "Ver jogadores conectados"
-    },
-    "save": {
-      "label": "Salvar mundo",
-      "description": "Salvar o mundo atual"
-    },
+    "servermsg": { "label": "Anunciar", "description": "Enviar mensagem para todos", "inputs": { "message": { "label": "Mensagem", "placeholder": "Digite a mensagem" } }, "done": "O servidor enviou o aviso." },
+    "players": { "label": "Lista de jogadores", "description": "Ver jogadores conectados", "done": "Jogadores online {{count}}" },
+    "save": { "label": "Salvar mundo", "description": "Salvar o mundo atual", "done": "O mundo foi salvo." },
     "kick": {
+      "done": "Expulsar jogador · Confirmado pelo servidor",
       "label": "Expulsar jogador",
       "description": "Expulsar um jogador",
       "inputs": {
@@ -512,20 +560,7 @@
         }
       }
     },
-    "banuser": {
-      "label": "Banir jogador",
-      "description": "Banir um jogador",
-      "inputs": {
-        "player": {
-          "label": "Jogador",
-          "placeholder": "Nome de usuário do jogador"
-        },
-        "reason": {
-          "label": "Motivo",
-          "placeholder": "Motivo opcional"
-        }
-      }
-    },
+    "banuser": { "label": "Banir jogador", "description": "Banir um jogador", "done": "Jogador banido.", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" }, "reason": { "label": "Motivo", "placeholder": "Motivo opcional" }, "ip": { "label": "Bloquear IP também" } } },
     "unbanuser": {
       "label": "Desbanir jogador",
       "description": "Remover banimento",
@@ -534,15 +569,18 @@
           "label": "Jogador",
           "placeholder": "Nome de usuário do jogador"
         }
-      }
+      },
+      "done": "Banimento do jogador removido."
     },
     "quit": {
       "label": "Parar",
-      "description": "Salvar e desligar o servidor"
+      "description": "Salvar e desligar o servidor",
+      "done": "Desligamento do servidor iniciado."
     },
     "adduser": {
       "label": "Adicionar usuário",
       "description": "Adicionar um novo usuário ao servidor",
+      "done": "Conta criada.",
       "inputs": {
         "username": {
           "label": "Nome de usuário",
@@ -554,20 +592,9 @@
         }
       }
     },
-    "setaccesslevel": {
-      "label": "Definir nível de acesso",
-      "description": "Definir o nível de acesso de um jogador",
-      "inputs": {
-        "player": {
-          "label": "Nome do jogador",
-          "placeholder": "Nome de usuário do jogador"
-        },
-        "level": {
-          "label": "Nível de acesso"
-        }
-      }
-    },
+    "setaccesslevel": { "label": "Definir nível de acesso", "description": "Definir o nível de acesso de um jogador", "done": "Nível de acesso alterado.", "inputs": { "player": { "label": "Nome do jogador", "placeholder": "Nome de usuário do jogador" }, "level": { "label": "Função (user para jogadores)" } } },
     "teleport": {
+      "done": "Teleportar · Confirmado pelo servidor",
       "label": "Teleportar",
       "description": "Teletransporta um jogador até outro jogador",
       "inputs": {
@@ -581,17 +608,9 @@
         }
       }
     },
-    "teleportto": {
-      "label": "Teleportar para coordenadas",
-      "description": "Teleportar para coordenadas específicas",
-      "inputs": {
-        "coords": {
-          "label": "Coordenadas",
-          "placeholder": "x,y,z"
-        }
-      }
-    },
+    "teleportto": { "done": "Teleportar para coordenadas · Confirmado pelo servidor", "label": "Teleportar para coordenadas", "description": "Teleportar para coordenadas específicas", "inputs": { "coords": { "label": "Coordenadas", "placeholder": "x,y,z" }, "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
     "createhorde": {
+      "done": "Criar horda · Confirmado pelo servidor",
       "label": "Criar horda",
       "description": "Fazer surgir uma horda de zumbis perto de um jogador",
       "inputs": {
@@ -605,6 +624,7 @@
       }
     },
     "godmod": {
+      "done": "Modo deus · Confirmado pelo servidor",
       "label": "Modo deus",
       "description": "Tornar um jogador invencível",
       "inputs": {
@@ -618,6 +638,7 @@
       }
     },
     "invisible": {
+      "done": "Invisível · Confirmado pelo servidor",
       "label": "Invisível",
       "description": "Tornar um jogador invisível para zumbis",
       "inputs": {
@@ -630,23 +651,16 @@
         }
       }
     },
-    "startrain": {
-      "label": "Iniciar chuva",
-      "description": "Fazer chover no servidor"
-    },
-    "stoprain": {
-      "label": "Parar chuva",
-      "description": "Parar a chuva no servidor"
-    },
-    "chopper": {
-      "label": "Evento de helicóptero",
-      "description": "Disparar um evento de helicóptero"
-    },
+    "startrain": { "label": "Iniciar chuva", "description": "Fazer chover no servidor", "done": "O servidor concluiu a ação.", "inputs": { "intensity": { "label": "Intensidade (%)" } } },
+    "stoprain": { "label": "Parar chuva", "description": "Parar a chuva no servidor", "done": "O servidor concluiu a ação." },
+    "chopper": { "label": "Evento de helicóptero", "description": "Disparar um evento de helicóptero", "done": "O servidor concluiu a ação.", "inputs": { "action": { "label": "Ação" } } },
     "gunshot": {
       "label": "Som de tiro",
-      "description": "Gerar um som de tiro"
+      "description": "Gerar um som de tiro",
+      "done": "Tiro disparado."
     },
     "additem": {
+      "done": "Dar item · Confirmado pelo servidor",
       "label": "Dar item",
       "description": "Dar um item a um jogador",
       "inputs": {
@@ -664,6 +678,7 @@
       }
     },
     "addxp": {
+      "done": "Dar XP · Confirmado pelo servidor",
       "label": "Dar XP",
       "description": "Dar experiência a um jogador",
       "inputs": {
@@ -677,37 +692,157 @@
         },
         "amount": {
           "label": "Quantidade de XP"
+        },
+        "multiplier": {
+          "label": "Aplicar multiplicador de XP"
         }
       }
     },
     "showoptions": {
       "label": "Ver opções",
-      "description": "Mostrar as configurações atuais do servidor"
+      "description": "Mostrar as configurações atuais do servidor",
+      "done": "Opções do servidor obtidas."
     },
     "reloadoptions": {
       "label": "Recarregar opções",
-      "description": "Recarregar as opções do servidor a partir do INI"
+      "description": "Recarregar as opções do servidor a partir do INI",
+      "done": "Opções do servidor recarregadas."
     },
-    "changeoption": {
-      "label": "Alterar opção",
-      "description": "Alterar uma opção do servidor em execução",
+    "changeoption": { "label": "Alterar opção", "description": "Alterar uma opção do servidor em execução", "inputs": { "option": { "label": "Nome da opção", "placeholder": "ex.: MaxPlayers" }, "value": { "label": "Novo valor", "placeholder": "Novo valor" } }, "done": "O servidor concluiu a ação." },
+    "help": { "label": "Ajuda dos comandos", "description": "Uso help [<topic>]", "done": "Ajuda do comando obtida.", "inputs": { "topic": { "label": "Tópico" } } },
+    "stats": { "label": "Estatísticas do servidor", "description": "Uso stats version / stats list / stats game all", "done": "Estatísticas do servidor obtidas.", "inputs": { "topic": { "label": "Tópico" }, "detail": { "label": "Detalhe" } } },
+    "list": { "label": "Listar animais", "description": "Uso list animals", "done": "Lista de animais obtida.", "inputs": { "category": { "label": "Categoria" } } },
+    "checkModsNeedUpdate": { "label": "Verificar atualizações dos mods", "description": "Uso checkModsNeedUpdate" },
+    "clear": { "label": "Limpar console", "description": "Uso clear", "done": "O servidor concluiu a ação." },
+    "banip": { "label": "Bloquear IP", "description": "Uso banip <address>", "done": "Endereço IP banido.", "inputs": { "address": { "label": "Endereço IPv4" } } },
+    "unbanip": { "label": "Desbloquear IP", "description": "Uso unbanip <address>", "done": "Banimento do IP removido.", "inputs": { "address": { "label": "Endereço IPv4" } } },
+    "banid": { "label": "Bloquear ID Steam", "description": "Uso banid <steam_id>", "inputs": { "steam_id": { "label": "ID Steam (17 dígitos)" } } },
+    "unbanid": { "label": "Desbloquear ID Steam", "description": "Uso unbanid <steam_id>", "inputs": { "steam_id": { "label": "ID Steam (17 dígitos)" } } },
+    "addsteamid": { "label": "Permitir ID Steam", "description": "Uso addsteamid <steam_id>", "inputs": { "steam_id": { "label": "ID Steam (17 dígitos)" } } },
+    "removesteamid": { "label": "Remover ID Steam da lista de permissões", "description": "Uso removesteamid <steam_id>", "inputs": { "steam_id": { "label": "ID Steam (17 dígitos)" } } },
+    "voiceban": { "done": "Definir bloqueio de voz · Confirmado pelo servidor", "label": "Definir bloqueio de voz", "description": "Uso voiceban <player> [-true/-false]", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" }, "value": { "label": "Ativado" } } },
+    "setpassword": { "label": "Alterar senha da conta", "description": "Uso setpassword <username> <password>", "done": "Senha alterada.", "inputs": { "username": { "label": "Nome de usuário", "placeholder": "Nome de usuário da conta" }, "password": { "label": "Senha", "placeholder": "Senha da conta" } } },
+    "removeuserfromwhitelist": { "label": "Remover jogador da lista de permissões", "description": "Uso removeuserfromwhitelist <player>", "done": "Conta removida da lista de permissões.", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "grantadmin": { "label": "Conceder direitos de administrador", "description": "Uso grantadmin <player>", "done": "Permissões de administrador concedidas.", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "removeadmin": { "label": "Revogar direitos de administrador", "description": "Uso removeadmin <player>", "done": "Permissões de administrador revogadas.", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "debugplayer": { "done": "Alternar depuração do jogador · Confirmado pelo servidor", "label": "Alternar depuração do jogador", "description": "Uso debugplayer <player>", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "teleportplayer": { "done": "Teletransportar até outro jogador · Confirmado pelo servidor", "label": "Teletransportar até outro jogador", "description": "Uso teleportplayer <player> <target>", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" }, "target": { "label": "Destino", "placeholder": "Jogador de destino" } } },
+    "godmod-self": { "label": "Minha invencibilidade", "description": "Uso godmod [-true/-false]", "inputs": { "value": { "label": "Ativado" } } },
+    "godmodplayer": { "done": "Invencibilidade do jogador · Confirmado pelo servidor", "label": "Invencibilidade do jogador", "description": "Uso godmodplayer <player> [-true/-false]", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" }, "value": { "label": "Ativado" } } },
+    "invisible-self": { "label": "Minha invisibilidade", "description": "Uso invisible [-true/-false]", "inputs": { "value": { "label": "Ativado" } } },
+    "invisibleplayer": { "done": "Invisibilidade do jogador · Confirmado pelo servidor", "label": "Invisibilidade do jogador", "description": "Uso invisibleplayer <player> [-true/-false]", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" }, "value": { "label": "Ativado" } } },
+    "noclip": { "label": "Meu modo sem colisões", "description": "Uso noclip [-true/-false]", "inputs": { "value": { "label": "Ativado" } } },
+    "noclipplayer": { "done": "Modo sem colisões do jogador · Confirmado pelo servidor", "label": "Modo sem colisões do jogador", "description": "Uso noclipplayer <player> [-true/-false]", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" }, "value": { "label": "Ativado" } } },
+    "addkey": { "done": "Dar chave · Confirmado pelo servidor", "label": "Dar chave", "description": "Uso addkey <player> <key_id> [<key_name>]", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" }, "key_id": { "label": "ID da chave" }, "key_name": { "label": "Nome da chave" } } },
+    "addvehicle": { "done": "Criar veículo · Confirmado pelo servidor", "label": "Criar veículo", "description": "Uso addvehicle <vehicle> <location>", "inputs": { "vehicle": { "label": "ID do veículo" }, "location": { "label": "Jogador ou coordenadas (x,y,0)" } } },
+    "removeitem": { "label": "Remover meus itens", "description": "Uso removeitem <item> <count>", "inputs": { "item": { "label": "ID do item", "placeholder": "ex.: Base.Axe" }, "count": { "label": "Quantidade de zumbis" } } },
+    "addtosafehouse": { "done": "Adicionar jogador ao abrigo · Confirmado pelo servidor", "label": "Adicionar jogador ao abrigo", "description": "Uso addtosafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "Nome do abrigo" }, "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "kickfromsafehouse": { "done": "Remover jogador do abrigo · Confirmado pelo servidor", "label": "Remover jogador do abrigo", "description": "Uso kickfromsafehouse <safehouse> <player>", "inputs": { "safehouse": { "label": "Nome do abrigo" }, "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "releasesafehouse": { "done": "Liberar abrigo · Confirmado pelo servidor", "label": "Liberar abrigo", "description": "Uso releasesafehouse <safehouse>", "inputs": { "safehouse": { "label": "Nome do abrigo" } } },
+    "removemapsymbolsforuser": { "label": "Remover símbolos do mapa do jogador", "description": "Uso removemapsymbolsforuser <player>", "done": "Símbolos do mapa limpos.", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "alarm": { "label": "Acionar alarme do cômodo", "description": "Uso alarm" },
+    "startstorm": { "label": "Iniciar tempestade", "description": "Uso startstorm [<duration>]", "done": "O servidor concluiu a ação.", "inputs": { "duration": { "label": "Duração em horas de jogo" } } },
+    "stopweather": { "label": "Parar evento climático", "description": "Uso stopweather", "done": "O servidor concluiu a ação." },
+    "lightning": { "label": "Gerar raio perto do jogador", "description": "Uso lightning <player>", "done": "O servidor concluiu a ação.", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "thunder": { "label": "Gerar trovão perto do jogador", "description": "Uso thunder <player>", "done": "O servidor concluiu a ação.", "inputs": { "player": { "label": "Jogador", "placeholder": "Nome de usuário do jogador" } } },
+    "setTimeSpeed": { "label": "Definir velocidade do jogo", "description": "Uso setTimeSpeed <speed>", "done": "Multiplicador de tempo definido.", "inputs": { "speed": { "label": "Multiplicador de tempo" } } },
+    "createhorde2": {
+      "label": "Criar horda nas coordenadas",
+      "description": "Uso createhorde2 -x X -y Y -z Z -radius R -count N …",
+      "done": "O servidor concluiu a ação.",
       "inputs": {
-        "option": {
-          "label": "Nome da opção",
-          "placeholder": "ex.: MaxPlayers"
+        "x": {
+          "label": "Coordenada X"
         },
-        "value": {
-          "label": "Novo valor",
-          "placeholder": "Novo valor"
+        "y": {
+          "label": "Coordenada Y"
+        },
+        "z": {
+          "label": "Coordenada Z"
+        },
+        "radius": {
+          "label": "Raio em blocos"
+        },
+        "count": {
+          "label": "Quantidade de zumbis"
+        },
+        "outfit": {
+          "label": "Traje"
+        },
+        "crawler": {
+          "label": "Rastejante"
+        },
+        "isFallOnFront": {
+          "label": "Cair de frente"
+        },
+        "isFakeDead": {
+          "label": "Fingir morte"
+        },
+        "knockedDown": {
+          "label": "Derrubado"
+        },
+        "isInvulnerable": {
+          "label": "Invencível"
+        },
+        "isSitting": {
+          "label": "Sentado"
+        },
+        "isRecordingAnims": {
+          "label": "Gravar animações"
+        },
+        "isRagdolling": {
+          "label": "Ativar física de boneco"
+        },
+        "onFire": {
+          "label": "Em chamas"
+        },
+        "isUseless": {
+          "label": "Inativo"
+        },
+        "health": {
+          "label": "Vida"
+        },
+        "heightOffset": {
+          "label": "Deslocamento vertical"
         }
       }
-    }
+    },
+    "removezombies": {
+      "label": "Remover zumbis da área",
+      "description": "Uso removezombies -x X -y Y -z Z -radius R …",
+      "done": "O servidor concluiu a ação.",
+      "inputs": {
+        "x": {
+          "label": "Coordenada X"
+        },
+        "y": {
+          "label": "Coordenada Y"
+        },
+        "z": {
+          "label": "Coordenada Z"
+        },
+        "radius": {
+          "label": "Raio em blocos"
+        },
+        "reanimated": {
+          "label": "Incluir jogadores reanimados"
+        },
+        "remove": {
+          "label": "Remover diretamente"
+        }
+      }
+    },
+    "remove": { "label": "Remover todos do tipo selecionado", "description": "Uso remove animals/zombies/corpses/vehicles", "done": "O servidor concluiu a ação.", "inputs": { "category": { "label": "Categoria" } } },
+    "worldgen": { "label": "Controlar geração do mundo", "description": "Uso worldgen start [slow] / recheck / stop / status", "done": "Estado de geração do mapa verificado.", "inputs": { "action": { "label": "Ação" }, "mode": { "label": "Modo" } } },
+    "reloadlua": { "label": "Recarregar arquivo Lua", "description": "Uso reloadlua <script>", "done": "Arquivo Lua recarregado.", "inputs": { "script": { "label": "Arquivo Lua" } } },
+    "reloadalllua": { "label": "Recarregar todos os arquivos Lua", "description": "Uso reloadalllua", "done": "Todos os arquivos Lua foram recarregados." },
+    "log": { "label": "Definir nível de log", "description": "Uso log General Warning / log save all", "done": "Configurações de registro aplicadas.", "inputs": { "category": { "label": "Categoria" }, "severity": { "label": "Nível de log" } } }
   },
   "errors": {
     "players_unavailable": "Não foi possível ler a lista de jogadores",
     "data_home_unavailable": "Falha ao criar ou abrir a pasta de dados do servidor. Verifique o local e as permissões da pasta.",
     "settings_write_failed": "Arquivos do servidor instalados, mas falha ao salvar as configurações escolhidas: {{error}}",
-    "quote_not_allowed": "Nomes e motivos não aceitam aspas duplas (\")",
+    "quote_not_allowed": "Os argumentos não podem conter aspas duplas.",
     "admin_password_required": "Senha de administrador obrigatória na primeira execução. Sem ela, o servidor para esperando a senha no console.",
     "no_server_dir": "Diretório de instalação do servidor não encontrado. Defina o caminho do executável do servidor.",
     "executable_not_found": "Executável do servidor (StartServer64.bat ou start-server.sh) não encontrado no diretório do servidor",
@@ -743,12 +878,16 @@
       "steamcmd_not_found": "Instale o SteamCMD em https://developer.valvesoftware.com/wiki/SteamCMD e adicione-o ao PATH."
     },
     "command_send_failed": "Falha ao enviar o comando: {{error}}",
-    "backup_paths_failed": "Falha ao ler a pasta de saves para o backup: {{error}}"
+    "backup_paths_failed": "Falha ao ler a pasta de saves para o backup: {{error}}",
+    "version_unknown": "O log de inicialização não mostra a versão do jogo.",
+    "invalid_option": "Verifique o tipo e o intervalo de {{option}}.",
+    "option_not_saved": "O valor salvo de {{option}} difere do solicitado.",
+    "incompatible_save": "Instale a versão 42 separadamente para preservar o mundo da versão 41.",
+    "install_unverified": "O SteamCMD não confirmou a compilação instalada para a ramificação solicitada."
   },
   "versions": {
     "public": "Estável (padrão)",
-    "unstable": "Instável (unstable)",
-    "legacy41": "Build 41 antiga (legacy41)"
+    "pre-release": "Pré-lançamento (pre-release)"
   },
   "messages": {
     "server_reset_complete": "Dados do mundo do servidor redefinidos",

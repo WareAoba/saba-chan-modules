@@ -4,6 +4,7 @@
     "description": "Módulo de gerenciamento de servidor Palworld"
   },
   "settings": {
+    "enable_gamedata_api": { "label": "API de estado do mundo", "description": "Permite consultar o mundo após reiniciar. A resposta inclui posições, IDs e endereços IP dos jogadores." },
     "managed_start": { "label": "Início gerenciado (console)", "description": "O saba-runner assume o console do servidor para você ver a saída dele no saba-chan. Se você desativar isso, o servidor roda como um processo separado na própria janela, e o console do saba-chan e o chat do jogo lido dele não funcionam. Os comandos vão por REST, então continuam funcionando." },
     "port": { "label": "Porta do servidor", "description": "Porta do servidor de jogo" },
     "rest_host": { "label": "Host da REST API", "description": "Host da REST API (padrão 127.0.0.1)" },
@@ -55,7 +56,8 @@
     "allow_client_mod": { "label": "Permitir mods de cliente", "description": "Permitir que jogadores com mods do lado do cliente entrem" },
     "ban_list_url": { "label": "URL da lista de banimentos", "description": "URL da lista de banimentos compartilhada aplicada a este servidor" },
     "show_player_list": { "label": "Mostrar lista de jogadores", "description": "Expor a lista de jogadores conectados pela REST API" },
-    "crossplay_platforms": { "label": "Plataformas de crossplay", "description": "Plataformas de crossplay permitidas, ex.: (Steam,Xbox,PS5,Mac)" },
+    "max_production_reservation_num": { "label": "Limite de produção", "description": "Quantidade máxima na fila de produção" },
+    "crossplay_platforms": { "label": "Plataformas de crossplay", "description": "Plataformas de crossplay permitidas, ex.: (Steam,Xbox,PS5,Mac,Epic)" },
     "chat_post_limit_per_minute": { "label": "Limite do chat", "description": "Máximo de mensagens de chat que um jogador pode enviar por minuto" },
     "is_show_join_left_message": { "label": "Mostrar mensagens de entrada/saída", "description": "Anunciar no chat quando jogadores entram ou saem" },
     "enable_voice_chat": { "label": "Chat de voz", "description": "Ativar o chat de voz por proximidade no jogo" },
@@ -135,6 +137,8 @@
     "info": { "label": "Informações", "description": "Visualizar informações do servidor", "output": { "version": "Versão", "servername": "Nome do servidor", "description": "Descrição", "worldguid": "GUID do mundo" } },
     "players": { "label": "Lista de jogadores", "description": "Listar jogadores conectados atualmente", "output": { "players": "Jogadores", "name": "Nome", "accountName": "Nome da conta", "playerId": "ID do jogador", "userId": "ID do usuário", "ip": "IP", "ping": "Ping", "location_x": "X", "location_y": "Y", "level": "Nível", "building_count": "Construções" } },
     "save": { "label": "Salvar mundo", "description": "Salvar o mundo do jogo" },
+    "game-data": { "label": "Estado do mundo", "description": "Mostra personagens e bases, incluindo posições, IDs e endereços IP dos jogadores.", "output": { "Time": "Hora da captura", "FPS": "FPS", "AverageFPS": "FPS médio", "InGameTime": "Hora do jogo", "InGameDays": "Dias no jogo", "ActorData": "Personagens e bases" } },
+    "force-stop": { "label": "Forçar encerramento", "description": "Encerra o servidor imediatamente. Alterações não salvas podem ser perdidas." },
     "shutdown": {
       "label": "Parar",
       "description": "Desligar o servidor (com atraso opcional)",
@@ -144,7 +148,7 @@
       "label": "Expulsar jogador",
       "description": "Expulsar um jogador do servidor",
       "inputs": {
-        "userid": { "label": "Jogador (apelido ou SteamID)", "placeholder": "Apelido do jogador ou steam_xxxxxxxxx" },
+        "userid": { "label": "Nome do jogador ou ID de usuário", "placeholder": "Nome exato do jogador conectado ou id:usuário" },
         "message": { "label": "Mensagem de expulsão", "placeholder": "Opcional: mensagem de expulsão" }
       }
     },
@@ -152,15 +156,20 @@
       "label": "Banir jogador",
       "description": "Banir permanentemente um jogador",
       "inputs": {
-        "userid": { "label": "Jogador (apelido ou SteamID)", "placeholder": "Apelido do jogador ou steam_xxxxxxxxx" },
+        "userid": { "label": "Nome do jogador ou ID de usuário", "placeholder": "Nome exato do jogador conectado ou id:usuário" },
         "message": { "label": "Mensagem de banimento", "placeholder": "Opcional: mensagem de banimento" }
       }
     },
     "unban": {
       "label": "Desbanir jogador",
       "description": "Desbanir um jogador banido",
-      "inputs": { "userid": { "label": "Jogador (apelido ou SteamID)", "placeholder": "Apelido do jogador ou steam_xxxxxxxxx" } }
+      "inputs": { "userid": { "label": "Nome do jogador ou ID de usuário", "placeholder": "Nome exato do jogador conectado ou id:usuário" } }
     },
+    "AdminPassword": { "label": "Entrar como administrador", "description": "Use /AdminPassword no jogo para obter permissões de administrador.", "inputs": { "password": { "label": "Senha de administrador" } } },
+    "TeleportToPlayer": { "label": "Ir até um jogador", "description": "Use /TeleportToPlayer no jogo para ir até outro jogador.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "TeleportToMe": { "label": "Trazer um jogador", "description": "Use /TeleportToMe no jogo para trazer outro jogador até você.", "inputs": { "steamid": { "label": "Steam ID" } } },
+    "ToggleSpectate": { "label": "Modo espectador", "description": "Use /ToggleSpectate no jogo para ativar ou desativar o modo espectador." },
+    "DestroyPlayerBuilding": { "label": "Destruir as construções de um jogador", "description": "No jogo, /DestroyPlayerBuilding destrói todas as construções do jogador selecionado.", "inputs": { "userid": { "label": "UID do jogador ou ID do usuário" } } },
     "metrics": { "label": "Métricas", "description": "Ver FPS, jogadores e tempo de atividade", "output": { "serverfps": "FPS do servidor", "currentplayernum": "Jogadores online", "maxplayernum": "Máximo de jogadores", "serverframetime": "Tempo de quadro (ms)", "uptime": "Tempo ativo (s)", "days": "Dias no jogo", "basecampnum": "Bases" } },
     "settings": { "label": "Ver configurações", "description": "Ver as configurações atuais do servidor" }
   },
@@ -168,7 +177,7 @@
     "backup_paths_failed": "Falha ao ler a pasta de saves para o backup: {{error}}",
     "server_not_running": "Servidor não iniciado. Inicie o servidor primeiro.",
     "auth_failed": "Falha na autenticação. Verifique o usuário e a senha da API REST.",
-    "player_not_found": "Jogador não encontrado. Verifique o apelido ou o SteamID.",
+    "player_not_found": "Não foi possível identificar o jogador conectado. Informe o ID de usuário.",
     "internal_server_error": "Erro interno do servidor",
     "daemon_error": "Erro do daemon: {{error}}",
     "player_list_failed": "Falha ao obter lista de jogadores: {{error}}",
@@ -179,12 +188,11 @@
     "settings_invalid_value": "O valor contém quebra de linha ou caractere inválido; não foi salvo",
     "settings_unreadable": "Falha ao ler a linha OptionSettings de PalWorldSettings.ini (ex.: parêntese de fechamento ausente). O arquivo não foi alterado. Corrija-o e tente novamente.",
     "rest_policy_write_failed": "Falha ao salvar a configuração da API REST em PalWorldSettings.ini; o servidor não foi iniciado. Verifique as permissões do arquivo e se outro programa não está gravando nele.",
-    "settings_not_found": "Arquivo de configuração não encontrado. Inicie o servidor uma vez para gerá-lo.",
     "no_instance_id": "ID da instância não especificado",
     "command_failed": "Falha ao executar o comando: {{error}}",
     "userid_required": "ID do jogador (userid) obrigatório",
     "unknown_command": "Comando desconhecido: {{command}}",
-    "player_ambiguous": "Vários jogadores correspondem a '{{player}}': {{names}}. Seja mais específico.",
+    "player_ambiguous": "Há vários jogadores com o nome “{{player}}”. Informe o ID de usuário.",
     "detect": {
       "port_in_use": "Porta já em uso",
       "out_of_memory": "Memória insuficiente",

@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "帮助",
+      "done": "可用命令已显示在控制台中。",
       "description": "列出服务器命令"
     },
     "playing": {
       "label": "玩家列表",
+      "done": "{{summary}}",
       "description": "列出在线玩家"
     },
     "clear": {
       "label": "清空控制台",
       "description": "清空服务器控制台"
     },
+    "fps": {
+      "label": "服务器帧率",
+      "description": "在控制台中显示或隐藏服务器帧率。"
+    },
     "save": {
       "label": "保存世界",
       "description": "保存世界"
     },
     "say": {
+      "done": "公告 · 服务器已确认",
       "label": "公告",
       "description": "向所有玩家发送消息",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "版本",
+      "done": "版本为 {{value}}。",
       "description": "显示服务器版本"
     },
     "time": {
       "label": "游戏时间",
+      "done": "游戏时间为 {{value}}。",
       "description": "显示游戏时间"
     },
     "port": {
       "label": "端口",
+      "done": "端口为 {{value}}。",
       "description": "显示监听端口"
     },
     "maxplayers": {
       "label": "最大玩家数",
+      "done": "最大玩家数为 {{value}}。",
       "description": "显示玩家上限"
     },
     "motd": {
       "label": "每日消息",
-      "description": "显示每日消息"
+      "done": "每日消息为 {{value}}。",
+      "description": "查看今日消息或更改消息，更改在下次重启前有效。",
+      "inputs": {
+        "message": {
+          "label": "新消息"
+        }
+      }
     },
     "password": {
-      "label": "显示密码",
-      "description": "在服务器控制台显示密码"
+      "done": "服务器密码 · 服务器已确认",
+      "label": "服务器密码",
+      "description": "查询密码或更改密码，更改在下次重启前有效。控制台响应已隐藏。",
+      "inputs": {
+        "password": {
+          "label": "新密码"
+        }
+      }
     },
     "dawn": {
       "label": "黎明",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "稳定液体",
+      "done": "服务器已开始稳定水流。",
       "description": "让世界中的水全部稳定"
     },
     "kick": {
+      "done": "踢出玩家 · 服务器已确认",
       "label": "踢出玩家",
       "description": "将玩家踢出服务器",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "封禁玩家 · 服务器已确认",
       "label": "封禁玩家",
       "description": "封禁玩家（写入封禁列表）",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "显示种子",
+      "done": "显示种子为 {{value}}。",
       "description": "显示当前世界种子"
     }
   },

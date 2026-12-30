@@ -482,6 +482,24 @@ def test_player_count_names_the_players_from_rest():
         assert lifecycle.player_count({"players_detail": True}) == {"success": True, "online": 0, "max": 32, "players": []}
     client.players.assert_not_called()
 
+
+def test_reconnect_uses_one_player_snapshot_and_keeps_duplicate_names(monkeypatch):
+    from palworld import lifecycle
+
+    rows = [{"name": "Bob", "userId": "steam_1", "ip": "10.0.0.1"},
+            {"name": "", "accountName": "Bob", "userId": "epic_2", "playerId": "other"}]
+    rest = mock.Mock(return_value=_daemon_rest_response({"players": rows}, "GET", "/v1/api/players"))
+    monkeypatch.setattr(lifecycle, "daemon_rest", rest)
+    cfg = {"instance_id": "i1", "players_detail": True, "players_identity": True, "max_players": 8}
+    assert lifecycle.player_count(cfg) == {
+        "success": True, "max": 8, "online": 2,
+        "players": [{"name": "Bob", "id": "steam_1"}, {"name": "Bob", "id": "epic_2"}],
+    }
+    rest.assert_called_once_with("i1", "GET", "/v1/api/players", body=None, timeout=5)
+    del rows[1]["userId"]
+    assert not lifecycle.player_count(cfg)["success"]
+
+
 def _daemon_rest_response(response, method, endpoint, body=None):
     return {"success": True, "data": {
         "status": 200, "url": f"http://127.0.0.1:8212{endpoint}",
@@ -581,12 +599,96 @@ def test_command_risks_follow_user_rule():
     with open(os.path.join(os.path.dirname(__file__), "module.toml"), "rb") as f:
         fields = {c["name"]: c for c in tomllib.load(f)["commands"]["fields"]}
     risks = {n: c.get("risk") for n, c in fields.items()}
-    expected = {"safe": ("announce", "info", "players", "metrics", "settings", "save"),
-                "danger": ("kick", "ban", "unban", "shutdown")}
+    expected = {"safe": ("announce", "info", "metrics", "save"),
+                "caution": ("players", "settings"),
+                "danger": ("kick", "ban", "unban", "shutdown", "force-stop", "game-data")}
     for risk, names in expected.items():
         for name in names:
             assert risks[name] == risk, name
-    assert fields["shutdown"]["remote"] is False
+    for name in ("players", "settings", "shutdown", "force-stop", "game-data"):
+        assert fields[name]["remote"] is False
+
+
+def test_rest_forms_distinguish_immediate_stop_and_optional_world_snapshot(tmp_path):
+    from palworld import lifecycle
+
+    manifest = _load_module_toml()
+    commands = {field["name"]: field for field in manifest["commands"]["fields"]}
+    assert manifest["config"]["stop_command"].lower() == "shutdown" and "stop" not in commands
+    assert commands["force-stop"]["http_method"] == "POST"
+    assert commands["force-stop"]["endpoint_template"] == "/v1/api/stop"
+    assert commands["game-data"]["http_method"] == "GET"
+    assert commands["game-data"]["endpoint_template"] == "/v1/api/game-data"
+    condition = commands["game-data"]["visible_when"]
+    setting = next(f for f in manifest["settings"]["fields"] if f["name"] == condition["field"])
+    assert setting["default"] is False and condition["equals"] is True
+    assert setting["restart_required"] and "file_key" not in setting
+    config = {"server_executable": __file__, "working_dir": str(tmp_path), "preview": True}
+    for value in (None, False, "false", True):
+        args = lifecycle.get_launch_command({**config, "module_settings": {setting["name"]: value}})["args"]
+        assert ("-enable-gamedata-api" in args) is (value is True)
+    assert commands["shutdown"]["inputs"][0]["type"] == "integer"
+    for name in ("kick", "ban", "unban"):
+        assert commands[name]["inputs"][0]["syntax"] == "quoted"
+
+
+def test_old_version_excludes_new_settings_from_both_launch_and_the_ini(tmp_path):
+    from palworld import lifecycle
+
+    manifest = _load_module_toml()
+    fields = {f["name"]: f for f in manifest["settings"]["fields"]}
+    commands = {f["name"]: f for f in manifest["commands"]["fields"]}
+    assert commands["game-data"]["versions"] == fields["enable_gamedata_api"]["versions"]
+    assert commands["DestroyPlayerBuilding"]["versions"] == fields["max_production_reservation_num"]["versions"]
+    requested = {"max_production_reservation_num": 213, "enable_gamedata_api": True}
+    config = {"server_executable": __file__, "working_dir": str(tmp_path), "preview": True,
+              "module_settings": requested, "server_version": "0.7.3"}
+    assert "-enable-gamedata-api" not in lifecycle.get_launch_command(config)["args"]
+    config["server_version"] = "1.0.4"
+    assert "-enable-gamedata-api" in lifecycle.get_launch_command(config)["args"]
+    assert lifecycle.configure({**config, "settings": requested})["success"]
+    props = lifecycle._parse_option_settings(lifecycle._get_settings_ini_path(config))
+    assert props["CrossplayPlatforms"] == "(Steam,Xbox,PS5,Mac)"
+    assert "MaxProductionReservationNum" not in props
+    assert "max_production_reservation_num" not in lifecycle.import_settings(config)["settings"]
+    config["server_version"] = "1.1.1.106792"
+    assert lifecycle.configure({**config, "settings": requested})["success"]
+    assert lifecycle.import_settings(config)["settings"]["max_production_reservation_num"] == 213
+
+
+def test_server_template_takes_priority_over_an_old_version_hint(tmp_path):
+    from palworld import lifecycle
+
+    (tmp_path / "DefaultPalWorldSettings.ini").write_text(
+        f"{lifecycle._SECTION}\nOptionSettings=(CrossplayPlatforms=(Steam,Epic))\n")
+    settings = lifecycle.read_properties({"working_dir": str(tmp_path), "server_version": "1.0.4"})
+    assert settings["properties"]["crossplay_platforms"] == "Steam,Epic"
+
+
+def test_world_snapshot_labels_cover_the_live_api_fields():
+    from pathlib import Path
+
+    keys = {"Time", "FPS", "AverageFPS", "InGameTime", "InGameDays", "ActorData"}
+    for path in (Path(MODULE_TOML).parent / "locales").glob("*.json"):
+        labels = json.loads(path.read_text(encoding="utf-8"))["commands"]["game-data"]["output"]
+        assert keys <= labels.keys(), path
+
+
+def test_game_client_commands_are_never_executed_on_the_server(monkeypatch):
+    from palworld import lifecycle
+
+    manifest = _load_module_toml()
+    client = {f["name"]: f for f in manifest["commands"]["fields"] if f["method"] == "in_game"}
+    assert set(client) == {"AdminPassword", "TeleportToPlayer", "TeleportToMe", "ToggleSpectate", "DestroyPlayerBuilding"}
+    assert client["AdminPassword"]["sensitive"]
+    assert client["AdminPassword"]["inputs"][0]["type"] == "password"
+    rest = mock.Mock()
+    monkeypatch.setattr(lifecycle, "daemon_rest", rest)
+    for name, field in client.items():
+        assert field["remote"] is False and field["risk"] in ("caution", "danger")
+        assert "/" + name in manifest["aliases"]["commands"][name]["aliases"]
+        assert not lifecycle.command({"instance_id": "i1", "command": name})["success"]
+    rest.assert_not_called()
 
 
 def test_a_failed_rest_policy_write_does_not_sync_an_unwritten_password(tmp_path):
@@ -662,18 +764,23 @@ def test_nickname_resolution_uses_the_sdk_player_list(monkeypatch):
     rest.assert_called_once_with("i1", "GET", "/v1/api/players", body=None, timeout=5)
 
 
-def test_numeric_nickname_is_looked_up_before_treating_it_as_an_id(monkeypatch):
-    """숫자만 있는 닉네임(예: 12345)도 목록에서 먼저 찾는다 — 없으면 ID로 보고 그대로 넘긴다"""
+def test_numeric_nicknames_are_not_assumed_to_be_steam_ids(monkeypatch):
+    """짧은 숫자 닉네임은 온라인에서만 찾고, SteamID64와 명시한 사용자 ID는 오프라인에서도 받는다."""
     from palworld import lifecycle
     players = {"players": [{"name": "12345", "userId": "steam_7"}]}
     rest = mock.Mock(return_value=_daemon_rest_response(players, "GET", "/v1/api/players"))
     monkeypatch.setattr(lifecycle, "daemon_rest", rest, raising=False)
-    assert lifecycle.resolve_player_id("i1", "12345", allow_partial=False) == (True, "steam_7")
-    # 이름이 같은 사람이 없으면 ID 로 보고, 부분 일치로 엉뚱한 사람을 고르지 않는다
-    assert lifecycle.resolve_player_id("i1", "234") == (True, "234")
-    # 목록을 못 읽어도 ID 입력은 그대로 진행한다
+    assert lifecycle.resolve_player_id("i1", "12345") == (True, "steam_7")
+    assert not lifecycle.resolve_player_id("i1", "234")[0]
     rest.side_effect = ConnectionError("down")
-    assert lifecycle.resolve_player_id("i1", "765611", allow_partial=False) == (True, "765611")
+    rest.reset_mock()
+    for nickname in ("765611", "steam_some_name"):
+        result = lifecycle.command({"instance_id": "i1", "command": "kick", "args": {"userid": nickname}})
+        assert result["success"] is False
+        assert result["error_code"] == "players_failed"
+    assert lifecycle.resolve_player_id("i1", "76561199507076069") == (True, "76561199507076069")
+    assert lifecycle.resolve_player_id("i1", "id:account-22") == (True, "account-22")
+    assert [call.args for call in rest.call_args_list] == [("i1", "GET", "/v1/api/players")] * 2
 
 
 def test_rest_failure_keeps_the_daemon_error_code(monkeypatch):
@@ -1303,8 +1410,8 @@ def test_kick_by_nickname_sends_the_steam_id(monkeypatch):
     rest.assert_called_with("i1", "POST", "/v1/api/kick", body={"userid": "steam_7", "message": "x"}, timeout=5)
 
 
-@pytest.mark.parametrize("command", ["kick", "ban"])
-def test_kick_and_ban_never_pick_a_partial_name_match(monkeypatch, command):
+@pytest.mark.parametrize("command", ["kick", "ban", "unban"])
+def test_player_commands_never_pick_a_partial_name_match(monkeypatch, command):
     """막 들어온 'Bob' 이 아직 목록에 없을 때 'Bobby' 를 대신 내보내거나 차단하지 않는다"""
     from palworld import lifecycle
     players = _daemon_rest_response({"players": [{"name": "Bobby", "userId": "steam_8"}]}, "GET", "/v1/api/players")
@@ -1313,6 +1420,141 @@ def test_kick_and_ban_never_pick_a_partial_name_match(monkeypatch, command):
     result = lifecycle.command({"instance_id": "i1", "command": command, "args": {"userid": "Bob"}})
     assert result["success"] is False
     assert rest.call_count == 1
+
+
+@pytest.mark.parametrize("command", ["kick", "ban", "unban"])
+@pytest.mark.parametrize("other", [{"name": "ALEX"}, {"accountName": "alex"}])
+def test_ambiguous_player_never_posts_in_either_order(monkeypatch, command, other):
+    from palworld import lifecycle
+
+    players = [{"name": "Alex", "userId": "steam_11"}, {**other, "userId": "steam_22"}]
+    for rows in (players, players[::-1]):
+        rest = mock.Mock(return_value=_daemon_rest_response({"players": rows}, "GET", "/v1/api/players"))
+        monkeypatch.setattr(lifecycle, "daemon_rest", rest)
+        result = lifecycle.command({"instance_id": "i1", "command": command, "args": {"userid": "Alex"}})
+        assert not result["success"] and result["message"]
+        rest.assert_called_once_with("i1", "GET", "/v1/api/players", body=None, timeout=5)
+
+
+@pytest.mark.parametrize("players", [[], [{"name": "Alex"}], [{"name": "Alex", "userId": None}]])
+def test_unban_requires_an_id_for_an_offline_or_unidentified_player(monkeypatch, players):
+    from palworld import lifecycle
+
+    rest = mock.Mock(return_value=_daemon_rest_response({"players": players}, "GET", "/v1/api/players"))
+    monkeypatch.setattr(lifecycle, "daemon_rest", rest)
+    request = {"instance_id": "i1", "command": "unban", "args": {"userid": "Alex"}}
+    missing = lifecycle.command(request)
+    assert not missing["success"] and missing["error_code"] == "invalid_argument" and missing["field"] == "userid"
+    rest.side_effect = ConnectionError("offline")
+    offline = lifecycle.command(request)
+    assert not offline["success"] and offline["error_code"] == "players_failed"
+    assert [call.args[1] for call in rest.call_args_list] == ["GET", "GET"]
+
+
+def test_user_id_has_priority_over_name_and_player_id_resolves_to_user_id(monkeypatch):
+    from palworld import lifecycle
+
+    players = [{"name": "account-22", "accountName": "player-22", "userId": "steam_11"},
+               {"name": "Alex Green", "playerId": "player-22", "userId": "account-22"}]
+    monkeypatch.setattr(lifecycle.PalworldRestClient, "players", lambda _: {"players": players})
+    for target in ("account-22", "player-22", "Alex Green"):
+        assert lifecycle.resolve_player_id("i1", target) == (True, "account-22")
+
+
+@pytest.mark.parametrize("event,verb", [("join", "joined"), ("leave", "left")])
+def test_player_event_keeps_the_id_even_when_the_name_looks_like_another_id(event, verb):
+    import re
+    from palworld import lifecycle
+
+    manifest = _load_module_toml()
+    pattern, = manifest["extensions"]["saba-core"][f"player_{event}_patterns"]
+    match = re.match(pattern, f"[2026-10-30 07:10:19] [LOG] steam_1 {verb} the server. (User id: epic_2, Player id: EAA1)")
+    assert match["name"] == "steam_1" and match["id"] == "epic_2"
+    target = manifest["config"]["kick_id_prefix"] + match["id"]
+    with mock.patch.object(lifecycle, "daemon_rest", side_effect=AssertionError("unexpected player lookup")):
+        assert lifecycle.resolve_player_id("i1", target) == (True, "epic_2")
+
+
+def test_backup_waits_for_the_servers_successful_rest_save_event():
+    """Linux 전용 서버 v1.1.1.106792의 실측 저장 로그를 쓴다."""
+    import re
+
+    done = re.compile(_load_module_toml()["backup"]["save_done_pattern"])
+    prefix = "[2026-12-24 14:54:49] [LOG] "
+    message = "SaveApiDiag phase=save_completed save_run_id=1 success=true duration_ms=221 request_ids=1"
+    assert done.search(prefix + message)
+    assert not done.search(prefix + message.replace("success=true", "success=false"))
+    assert not done.search(prefix + "SaveApiDiag phase=save_start request_id=1 result=started save_run_id=1 elapsed_ms=24")
+    assert not done.search(prefix + "REST accessed endpoint /v1/api/save OK")
+    assert not done.search("[2026-12-24 14:54:49] [CHAT] <Bob> " + prefix + message)
+
+
+def test_intentional_rest_stop_is_detected_even_when_the_server_exits_with_code_one():
+    import re
+
+    manifest = _load_module_toml()
+    ready, = manifest["extensions"]["saba-core"]["ready_patterns"]
+    assert re.search(ready, "Running Palworld dedicated server on :53883")
+    assert not re.search(ready, "REST API started on port 49597")
+    stopped, = manifest["detection"]["graceful_exit_patterns"]
+    line = "[2026-12-24 14:56:03] [LOG] REST accessed endpoint /v1/api/stop OK"
+    assert re.search(stopped, line)
+    assert not re.search(stopped, line.replace("OK", "Bad Request"))
+    assert not re.search(stopped, "[2026-12-24 14:56:03] [CHAT] <Bob> " + line)
+
+
+@pytest.mark.parametrize("action", ["install", "launch", "configure", "reset"])
+def test_installed_template_wins_for_new_settings_and_reset(tmp_path, action):
+    import extensions.steamcmd
+    from palworld import lifecycle
+
+    template = tmp_path / "DefaultPalWorldSettings.ini"
+    template.write_text(f'{lifecycle._SECTION}\nOptionSettings=(CrossplayPlatforms=(Steam,Xbox),FutureKey=1)\n')
+    config = {"working_dir": str(tmp_path), "server_executable": __file__, "port": 8370,
+              "module_settings": {"rest_port": 8371, "admin_password": "test-password"}}
+    ini = lifecycle._get_settings_ini_path(config)
+    if action == "install":
+        with mock.patch.object(extensions.steamcmd, "install_for_module", return_value={"success": True}):
+            assert lifecycle.install_server({"install_dir": str(tmp_path), "port": 8370,
+                                             "module_settings": config["module_settings"]})["success"]
+    elif action == "launch":
+        assert lifecycle.get_launch_command(config)["success"]
+    elif action == "configure":
+        assert lifecycle.configure({**config, "settings": {"server_name": "fresh"}})["success"]
+    else:
+        os.makedirs(os.path.dirname(ini))
+        assert lifecycle._write_option_settings(ini, {"ServerName": "old"})
+        assert lifecycle.reset_properties(config)["success"]
+    props = lifecycle._parse_option_settings(ini)
+    assert (props["CrossplayPlatforms"], props["FutureKey"]) == ("(Steam,Xbox)", "1")
+    assert (props["PublicPort"], props["RESTAPIPort"]) == ("8370", "8371")
+
+
+def test_update_keeps_operator_platforms_and_production_limit(tmp_path):
+    import extensions.steamcmd
+    from palworld import lifecycle
+
+    config = {"working_dir": str(tmp_path)}
+    settings = {"crossplay_platforms": "Steam", "max_production_reservation_num": 123}
+    assert lifecycle.configure({**config, "settings": settings})["success"]
+    with mock.patch.object(extensions.steamcmd, "install_for_module", return_value={"success": True}):
+        assert lifecycle.install_server({"install_dir": str(tmp_path)})["success"]
+    imported = lifecycle.import_settings(config)["settings"]
+    assert {k: imported[k] for k in settings} == settings
+    bundled = _load_default_ini_props()
+    assert bundled["CrossplayPlatforms"] == "(Steam,Xbox,PS5,Mac,Epic)"
+    assert bundled["MaxProductionReservationNum"] == "9999"
+    limit = next(f for f in _load_module_toml()["settings"]["fields"] if f.get("file_key") == "MaxProductionReservationNum")
+    assert (limit["min"], limit["max"], limit["step"]) == (100, 9999, 1)
+
+
+def test_broken_installed_template_does_not_silently_use_another_versions_defaults(tmp_path):
+    from palworld import lifecycle
+
+    (tmp_path / "DefaultPalWorldSettings.ini").write_text(f"{lifecycle._SECTION}\nOptionSettings=(Broken\n")
+    config = {"working_dir": str(tmp_path), "settings": {"server_name": "fresh"}}
+    assert lifecycle.configure(config)["error_code"] == "settings_unreadable"
+    assert not os.path.exists(lifecycle._get_settings_ini_path(config))
 
 
 def test_server_reset_only_accepts_the_settings_scope(tmp_path):

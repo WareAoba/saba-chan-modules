@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "Ayuda",
+      "done": "La consola muestra los comandos disponibles.",
       "description": "Lista los comandos del servidor"
     },
     "playing": {
       "label": "Lista de jugadores",
+      "done": "{{summary}}",
       "description": "Lista los jugadores conectados"
     },
     "clear": {
       "label": "Limpiar consola",
       "description": "Limpia la consola del servidor"
     },
+    "fps": {
+      "label": "FPS del servidor",
+      "description": "Activa o desactiva los FPS del servidor en la consola."
+    },
     "save": {
       "label": "Guardar mundo",
       "description": "Guarda el mundo"
     },
     "say": {
+      "done": "Anunciar · Confirmado por el servidor",
       "label": "Anunciar",
       "description": "Envía un mensaje a todos",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "Versión",
+      "done": "Versión {{value}}",
       "description": "Muestra la versión"
     },
     "time": {
       "label": "Hora del juego",
+      "done": "Hora del juego {{value}}",
       "description": "Muestra la hora del juego"
     },
     "port": {
       "label": "Puerto",
+      "done": "Puerto {{value}}",
       "description": "Muestra el puerto"
     },
     "maxplayers": {
       "label": "Máx. jugadores",
+      "done": "Máx. jugadores {{value}}",
       "description": "Muestra el límite"
     },
     "motd": {
       "label": "Mensaje del día",
-      "description": "Muestra el mensaje del día"
+      "done": "Mensaje del día {{value}}",
+      "description": "Consulta el mensaje del día o cámbialo hasta el próximo reinicio.",
+      "inputs": {
+        "message": {
+          "label": "Nuevo mensaje"
+        }
+      }
     },
     "password": {
-      "label": "Mostrar contraseña",
-      "description": "Muestra la contraseña en la consola"
+      "done": "Contraseña del servidor · Confirmado por el servidor",
+      "label": "Contraseña del servidor",
+      "description": "Consulta la contraseña o cámbiala hasta el próximo reinicio. La respuesta de la consola se oculta.",
+      "inputs": {
+        "password": {
+          "label": "Nueva contraseña"
+        }
+      }
     },
     "dawn": {
       "label": "Amanecer",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "Asentar líquidos",
+      "done": "El servidor ha empezado a estabilizar el agua.",
       "description": "Asienta toda el agua"
     },
     "kick": {
+      "done": "Expulsar jugador · Confirmado por el servidor",
       "label": "Expulsar jugador",
       "description": "Expulsa a un jugador",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "Banear jugador · Confirmado por el servidor",
       "label": "Banear jugador",
       "description": "Banea a un jugador (lista de baneos)",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "Mostrar semilla",
+      "done": "Mostrar semilla {{value}}",
       "description": "Muestra la semilla actual del mundo"
     }
   },

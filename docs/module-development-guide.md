@@ -223,9 +223,10 @@ data_roots = ["{data_dir}", "{home}/MyGame"]
 
 | 게임 | method | 데몬이 하는 일 |
 |---|---|---|
-| 콘솔(stdin)로 명령을 받는다 | `"console"` + `console_template` | `{입력}` 자리를 채워 콘솔에 한 줄 보내고 출력을 잠깐 모아 돌려준다. lifecycle.py는 거치지 않는다 |
+| 콘솔 명령을 받는다 | `"console"` + `console_template` | 입력을 채워 stdin 또는 RCON에 한 줄을 보낸다. 응답에서 `reply_pattern`에 맞는 부분을 반환한다 |
 | REST API가 있다 | `"rest"` + `http_method`, `endpoint_template` | 게임 REST를 직접 부른다. 붙을 곳과 사용자 이름은 `[protocols.rest]`, 비밀번호는 `get_credentials`(`rest_password`)로 |
-| 둘 다 아니다 (여러 단계, 파일 조작 등) | `"module"` (기본) | lifecycle.py `command(config)`를 부른다 |
+| 여러 단계를 처리해야 한다 | `"module"` (기본) | lifecycle.py의 `command(config)`를 호출한다 |
+| 접속한 플레이어만 실행할 수 있다 | `"in_game"` | 명령 목록에 사용 불가 사유를 표시하고 실행을 차단한다 |
 
 ```toml
 [[commands.fields]]
@@ -239,9 +240,11 @@ inputs = [ { name = "message", type = "text", label = "Message", required = true
 ```
 
 - `risk`(`safe`/`caution`/`danger`)와 `description`은 AI 명령 해석이 읽고, 위험도가 기본 권한 단계와 실행 전 확인을 정한다. 기준(사용자 지정 2026-11-06): `safe` = 조회 전부·단순 변경·영향이 작은 게임 안 변화(날씨·시간, 공지, 저장), `caution` = 위험할 수도 있는 게임 안 명령(난이도, 이동, 아이템·경험치·무적 지급)·PC 자원을 많이 쓰는 명령·개인정보(IP·위치) 조회, `danger` = 특정 유저에게 큰 영향을 주는 게임 안 명령(추방·밴·권한·허용 목록)·설정/로그 파일을 직접 바꾸는 명령·게임에 직접 끄라고 보내는 명령(이것은 `remote = false`도). 무엇을 하는지 모르는 명령(plugin.yml이 선언한 명령 등)도 `danger`.
-- 데몬이 `inputs`의 required·min·max·options를 실행 전에 검사하므로 `command`에서 다시 검사하지 않아도 된다.
-- `command`에서 콘솔에 보내야 하면 `daemon_stdin_command(config["instance_id"], line)`.
-- 예전 이름 `method = "rcon"` / `rcon_template`도 읽히지만 새 모듈은 `console` / `console_template`을 쓴다.
+- 입력 필드에 `type = "integer"`를 쓰면 소수를 거절한다. `pattern`은 값 전체에 적용한다. `syntax`는 `word`, `quoted` 또는 마지막 칸의 `rest`로 지정한다. 이름이 틀린 인자와 허용하지 않은 따옴표를 검사한다.
+- 게임 문법에 따라 콘솔 한 줄을 조립하려면 `method = "module"`과 `console_heads`로 허용할 첫 낱말을 선언한다. `prepare_only`가 참이면 `{"success":true,"line":"…"}`을 반환한다. 데몬이 그 줄을 검사하고 보낸다.
+- 새 양식에는 `console`과 `console_template`을 쓴다. 기존 `rcon`·`rcon_template`은 이 이름으로 읽는다. `dual`·`both`와 방식 생략은 `module`로 읽는다.
+- 서버 버전과 설정에 따라 `versions`, `visible_when`, `disabled_when`을 지정한다. 시작 로그에서 버전을 확인할 수 있으면 `[extensions.saba-core] version_pattern`에 `version` 그룹을 둔다.
+- 확인한 답에는 명령의 `reply_pattern`을 쓴다. 서버 거절과 변경 없음은 `[commands] failure_patterns`·`unchanged_patterns`에 나눈다. 비밀번호 입력은 `type = "password"`로 선언한다. 명령 전체가 민감하면 `sensitive = true`를 쓴다. 서버가 값을 출력하면 `redact_patterns`에서 `secret`으로 가릴 부분을 지정한다.
 
 ### 설치
 
@@ -310,6 +313,7 @@ inputs = [ { name = "message", type = "text", label = "Message", required = true
 
 - `[detection] graceful_exit_patterns`(정상 종료 문구)와 `crash_artifacts`(크래시 때 생기는 파일)를 적어야 데몬이 크래시만 골라 자동 재시작한다. 판정 순서는 [02-modules.md](https://github.com/WareAoba/saba-chan/blob/main/docs/architecture/02-modules.md) §3.6에 있다.
 - `[backup] paths`(작업 폴더 기준, `{설정 이름}` 치환), `save_command`(백업 직전 보낼 `[commands.fields]` 이름), 경로를 코드로 계산해야 하면 `hook = true` + `backup_paths(config)` → `{"success": true, "paths": [...], "restore_roots": [...]}`(`restore_roots`는 선택: 예전에 더 넓게 담은 백업도 복원되게 하는 범위이고 백업 대상은 아니다). 훅이 실패하면 백업도, 그 백업을 전제로 한 업데이트·복원도 멈춘다.
+- 실행 중 저장을 지원하면 완료를 확인할 `save_done_pattern`이 필요하다. 진행률만 있고 완료를 확인할 수 없으면 `offline_only = true`를 선언한다.
 - `[config] announce_command`: 예약 재시작 예고·공지에 쓸 `[commands.fields]` 이름(`message` 입력 하나).
 
 ### 선택 기능: 조회, 접속자 수, 인스턴스별 명령, 약관, 프리셋, 권한
@@ -318,8 +322,9 @@ inputs = [ { name = "message", type = "text", label = "Message", required = true
 
 - **설정 필드 선택 키**: 포트는 `port = true`(여러 인스턴스를 만들 때 데몬이 겹치지 않게 옮긴다). 서버를 만들 때 골라야 하는 값(서버 종류처럼 받을 파일이 달라지는 값)은 `install = true` + `type = "select"`. 실행 인자로 들어가는 값은 `arg`, 값 형식은 `format`/`pattern`(데몬이 저장 때 검사하므로 모듈이 다시 검사하지 않아도 된다). `type`은 `text` `number` `password` `boolean` `select` `file`만 쓴다.
 - **`[[queries]]`**: 접속자 목록처럼 읽기만 하는 조회. `function`이 `{"success": true, "data": ...}`를 돌려준다. 챗봇과 일반 사용자도 부르므로 아무것도 바꾸지 않는다.
-- **`[status] players`**: 접속자 수 함수. `{"success": true, "online": 3, "max": 20}`. 데몬이 플레이어 목록을 물을 때는 config에 `players_detail: true`가 실리고, 그때만 `"players": [{"name": "Steve"}]`를 더한다(공식 방법으로 읽고, 문구가 다르면 짐작하지 말고 뺀다). 서버에 닿지 않으면 `success: false`, 서버는 정상인데 수를 모르면 `online` 없이 `success: true`. 서버 로컬 REST·소켓은 `daemon_rcon.loopback_http`/`loopback_exchange`로 연다(격리 실행에서도 데몬이 중계한다).
+- `[status] players` 함수는 주기 갱신 때 콘솔·RCON·REST를 호출하지 않는다. 명단을 요청할 때는 `players_detail: true`를 받고 `online`과 `players`를 답한다. 기준 명단 복구에는 `players_identity: true`를 받는다. 콘솔 명단은 `players_command`와 `player_name_pattern`의 `name` 그룹으로 선언한다. 이때 데몬이 조회를 맡는다. 대상 ID가 필요한 자동 강퇴는 `[config] kick_id_prefix`를 선언한다.
 - **`[commands] hook = true` + `instance_commands`**: 설치된 플러그인처럼 서버 폴더에 따라 달라지는 명령. module.toml 명령 뒤에 붙는다.
+  - `[commands] watch_paths`에 서버 폴더 기준 감시 경로를 적으면 파일 변경 때 목록을 다시 읽는다. 설치와 활성화 여부를 구분해 `components`로 돌려준다.
 - **`[[agreements]]` + `accept_agreements`**: 게임 EULA처럼 사용자가 직접 동의해야 하는 약관. 동의는 데몬이 이 PC에서만 받는다. 모듈은 `accepted_agreements`에 자기 id가 있을 때만 파일(예: eula.txt)에 쓰고, 동의를 가정하지 않는다.
 - **`[[presets]]`**: 서버를 만들 때 고르는 추천 설정 묶음. 비밀번호·경로 설정은 넣지 못한다.
 - **`[permissions]`**: 코드가 네트워크·프로세스 실행·네이티브 코드 등을 쓰면 선언한다. `saba-core module audit`과 적합성 키트가 선언하지 않은 사용을 찾는다.
@@ -421,7 +426,7 @@ PC 실측을 위해 설치된 데몬 파일을 바꿔 넣었다면, 바꾸기 �
 - [ ] `RESEARCH.md` 조사 표가 있고, 항목마다 출처와 "문서/실측" 구별이 있다 (research.md)
 - [ ] 배포물 목록과 동봉 기본 파일의 원래 바이트를 확인했다 (research.md §실물 확인)
 - [ ] 서버를 실제로 띄워 준비·정상 종료 원문, `help` 출력, 저장 뒤 생긴 파일을 기록했다 (research.md §실물 확인)
-- [ ] 선언한 명령이 `help` 출력과 한 줄씩 맞다
+- [ ] `console_template`과 구버전 `rcon_template`, `console_heads`의 모든 이름과 정지 명령을 `help` 출력과 대조했다. 도움말에 없는 이름은 [해당 빌드의 등록 자료](../conformance/README.md#등록-자료)로 확인했다. 실제 실행 결과는 조사 표에 기록했다.
 - [ ] 파이프로 보낸 명령에 서버가 답한다. 아니면 `[launch] console = "pty"`
 - [ ] 콘솔 패턴이 실측 원문이고, 프롬프트 접두와 언어별 번역을 받는다
 - [ ] 실행 전제가 고정 판 포터블이고, 받은 파일을 검증한다

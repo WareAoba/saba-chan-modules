@@ -1,12 +1,13 @@
 # Terraria 모듈 조사 표
 
-조사일 2026-10-24. 게임 정보는 아래 출처만 썼다. 출처가 없는 값은 비워 두고 "확인 못 함"에 적었다.
+2026-10-24에 처음 조사했다. 2026-12-24에 공식 서버 1.4.6.2로 명령과 저장 동작을 다시 확인했다.
 
 출처
 - [W1] Terraria 공식 위키 Server: https://terraria.wiki.gg/wiki/Server
 - [W2] Terraria 공식 위키 Guide:Setting up a Terraria server: https://terraria.wiki.gg/wiki/Guide:Setting_up_a_Terraria_server
 - [T1] terraria.org 서버 목록 API: https://terraria.org/api/get/dedicated-servers-names (2026-10-24 답: `["terraria-server-1458.zip","terraria-server-1458.zip"]`)
 - [T2] terraria.org 내려받기: `https://terraria.org/api/download/pc-dedicated-server/<파일 이름>` (W1이 안내하는 공식 zip)
+- [T3] [공식 1.4.6.2 서버 배포본](https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip)
 - [N1] nixpkgs terraria-server 패키지(커뮤니티, zip 구조 근거): https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/te/terraria-server/package.nix
 
 ## 서버
@@ -14,7 +15,7 @@
 | 항목 | 값 | 근거 |
 |---|---|---|
 | 서버 실행 파일 | Windows `TerrariaServer.exe`, Linux `TerrariaServer.bin.x86_64` | W2(exe), N1(zip의 `Linux/TerrariaServer.bin.x86_64`) |
-| 설치 | terraria.org 공식 zip. 최신 1.4.5.8 | W1, T1, T2 |
+| 설치 | terraria.org 공식 zip. 1.4.5.8과 1.4.6.2를 확인했다. | W1, T1, T2, T3 |
 | zip 구조 | 1.4.5.8 공식 zip에서 `1458/Linux/`(33개, Mono용 `TerrariaServer.exe` 포함), `1458/Windows/`(`TerrariaServer.exe`, `ReLogic.Native.dll`, `serverconfig.txt`, `start-server.bat`, `changelog.txt` 포함), `1458/Mac/Terraria Server.app/Contents/Resources/TerrariaServer.exe`를 확인했다. 설치는 OS 폴더 바로 아래의 해당 OS 실행 파일만 있는 폴더를 고른다 | 2026-10-24 실측 |
 | 공식 체크섬 | 없음(terraria.org가 제공하지 않음). zip CRC 검사 + 실행 파일 존재로 확인, HTTPS·고정 호스트 | T1, T2 |
 | 기본 포트 | TCP 7777 | W1, W2 |
@@ -68,28 +69,43 @@
 
 예시 설정의 주석에는 `#motd=Please don’t cut the purple trees!`가 있으며 Windows-1252의 `0x92` 바이트를 쓴다. 설정을 바꿀 때 읽은 인코딩과 줄바꿈을 유지한다. 새 설정 파일은 UTF-8로 쓴다. 서버는 이 파일을 UTF-8로 읽는다(2026-10-26 PC 실측: UTF-8로 쓴 `motd=안녕 사바쨩`이 `motd` 명령에 그대로 나왔다). 그래서 cp1252로 담을 수 없는 값(한국어 MOTD, 한국어 사용자 이름 아래 월드 폴더)이 오면 파일 전체를 UTF-8로 다시 쓴다. 주석의 `0x92`는 같은 글자(’)로 옮겨진다.
 
-## 명령 → module.toml (모두 `method = "console"`, 1.4.5.8 `help` 실측)
+## 콘솔 명령과 위험도
 
 | 명령 | risk | 판단 근거 |
 |---|---|---|
-| `help`, `playing`, `version`, `time`, `port`, `maxplayers`, `motd`(보기) | safe | 읽기만 |
+| `help`, `version`, `time`, `port`, `maxplayers` | safe | 읽기만 |
+| `playing` | caution (`remote = false`) | 접속자 정보가 포함될 수 있다 |
+| `fps` | caution (`remote = false`) | 콘솔의 프레임률 표시를 전환한다 |
+| `motd [message]` | caution | 환영 메시지를 조회하거나 바꾼다 |
 | `seed` | safe | 현재 월드 시드 표시, 읽기만 |
 | `clear` | safe (`remote = false`) | 서버 콘솔만 지운다 |
 | `save` | safe | 저장 |
 | `say <message>` | safe | 공지 (`announce_command`) |
-| `password`(보기) | caution (`remote = false`) | 비밀번호를 콘솔에 찍는다 |
-| `dawn`, `noon`, `dusk`, `midnight` | caution | 월드 시간 변경, 되돌릴 수 있음 |
+| `password [pass]` | danger (`remote = false`) | 서버 비밀번호를 조회하거나 바꾼다. 입력과 응답을 가린다 |
+| `dawn`, `noon`, `dusk`, `midnight` | safe | 월드 시간을 바꾼다 |
 | `settle` | caution | 월드 물 상태 변경 |
 | `kick <player>` | danger | 추방 |
 | `ban <player>` | danger | 밴(밴 목록 파일에 기록) |
-| `exit-nosave` | danger | 저장 없이 종료 |
+| `exit-nosave` | danger (`remote = false`) | 저장 없이 종료 |
 | `exit` | — | 데몬 정지(`stop_command`)가 쓴다 |
 
-실측한 전체 목록은 `help`, `playing`, `clear`, `exit`, `exit-nosave`, `save`, `kick <player>`, `ban <player>`, `password`, `password <pass>`, `version`, `time`, `port`, `maxplayers`, `say <words>`, `motd`, `motd <words>`, `dawn`, `noon`, `dusk`, `midnight`, `settle`, `seed`다. 언어를 바꿔도 영문 명령은 그대로 동작한다(de-DE, ru-RU 실측).
+### 1.4.6.2 실측
+
+외부 네트워크와 분리한 Linux 의사 콘솔에서 T3의 서버를 실행했다. `help`에 서로 다른 명령 이름 21개가 나왔다. `help` 응답은 제목과 명령 목록을 포함한다. 뒤에 이어지는 접속 정보와 채팅은 제외한다. `fps`는 도움말에 없다. 서버의 `CLI.FPS_Command` 값은 `fps`다. Linux 콘솔에는 전환 결과가 출력되지 않았다. Windows 공식 서버의 입력 처리기에 같은 명령을 두 번 전달했다. `dedServFPS`가 꺼짐에서 켜짐으로, 다시 꺼짐으로 바뀌었다.
+
+Windows·Linux·macOS용 `TerrariaServer.exe`에서 `startDedInputCallBack`의 명령 키 23개를 대조했다. 영어 이름으로 합치면 22개다. [등록 자료](tests/command-registry.json)에 각 파일의 해시와 처리 키를 기록했다. 같은 처리기의 표 출력 순서로 `CLI.AvailableCommands`와 사용법 23행을 읽었다. 각 행은 `_Example` 또는 `_Command`와 `_Description`으로 구성한다. 12개 언어에서 원문과 비밀번호를 가린 출력을 대조했다.
+
+- `motd`와 `password`에 새 값을 지정하고 다시 조회했다. 두 값 모두 바뀌었다. 이 명령은 실행 중인 서버에만 적용한다. 재시작 후에도 값을 유지하려면 설정에서 변경한다.
+- 서버는 입력한 비밀번호와 현재 비밀번호를 모두 출력했다. 입력을 다시 표시할 때 첫 글자가 빠지기도 했다. 러너는 두 경우 모두 비밀번호를 가린다. 값이 가려진 서버 응답만 판정에 사용한다. 변경한 비밀번호로 다시 접속했다.
+- `dawn`, `noon`, `dusk`, `midnight`를 보낸 뒤 `time`으로 확인한 시각은 각각 오전 4시 30분, 정오, 오후 7시 30분, 자정이었다.
+- 영어와 한국어에서 `death`는 잘못된 명령이라는 응답을 받았다. 인자 없이 `kick`, `ban`, `say`를 보내면 서버는 사용법을 출력했다. 대상이 접속하지 않은 경우 `kick`과 `ban`은 응답을 보내지 않았다.
+- 공백이 있는 이름으로 접속한 시험 클라이언트에서 `say`를 수신했다. `kick`과 `ban`의 응답에서 주소를 가린 뒤 두 문구를 구별했다. `kick` 뒤에는 다시 접속했다. `ban` 뒤에는 차단 목록에 이름과 주소가 기록됐고 재접속이 거절됐다.
+- `save`를 보낸 뒤 월드 파일이 바뀌었다. 마지막 메시지는 `Backing up world file` 또는 `월드 파일 백업 중`이었다. 저장 완료를 알리는 메시지가 없어 백업은 서버가 정지한 상태에서만 한다. 실행 중 백업은 HTTP 409로 거절됐다. 정상 종료 후 월드를 백업하고 복원한 파일의 해시가 원본과 일치했다.
+- `clear`를 보낸 뒤 의사 콘솔에서 화면 지우기 신호를 확인했다. `exit-nosave`로 종료한 뒤에는 직전에 저장한 월드 파일의 해시가 같았다.
+- `exit`를 보내면 서버가 `Saving before exit...`을 출력하고 종료했다. `exit-nosave`에는 별도 종료 메시지가 없었다. 두 명령 모두 종료 코드는 0이었다.
 
 ## 옮기지 못한 것과 이유
 
-- `password <pass>`, `motd <message>`(바꾸기): 실행 중 값만 바뀌고 serverconfig.txt는 그대로라 단일 설정원(§8.3)을 깬다. 설정 화면의 `password`·`motd`로 바꾸고 다시 켠다. 실행 중 적용이 필요하면 데몬에 "설정 저장 때 켜진 서버에 반영할 명령" 같은 범용 지점이 먼저 필요하다.
 - 밴 해제: 게임에 명령이 없다(W1). 밴 목록 파일을 고치는 모듈 명령은 공식 기능이 아니라 넣지 않았다.
 - `[status] players`의 1분 갱신: 게임에 조회 API가 없고 `playing`을 1분마다 보내면 콘솔에 쌓인다. 그래서 목록을 물을 때(`players_detail`)만 `playing`을 보내고, 1분 갱신에는 최대 인원만 답한다. 수는 데몬이 접속·퇴장 줄로 센다(saba-chan 0.1.11, 02-modules §1.2 접속·퇴장).
 
@@ -100,7 +116,7 @@
 - 명령은 표의 `help` 출력과 같다. `death`, `pvpdeath`, `alldeath`, `allpvpdeath`는 `Invalid command.`를 반환했다.
 - 준비 완료와 종료 문구는 언어별로 달라졌다. `module.toml`에는 아래 12개 언어의 문구를 줄 전체 일치 패턴으로 등록했다. 프롬프트 `: ` 접두사는 붙을 수도, 붙지 않을 수도 있다.
 
-| 언어 | 준비 완료 | 종료 후 저장 |
+| 언어 | 준비 완료 | 종료 전 저장 |
 |---|---|---|
 | en-US | `Server started` | `Saving before exit...` |
 | de-DE | `Server gestartet` | `Vor dem Verlassen speichern ...` |
@@ -167,10 +183,10 @@ PC 인스턴스의 공식 1.4.5.8 `TerrariaServer.exe` 안 번역 JSON(언어마
 |---|---|
 | 빈 이름이 폴더 전체를 지움(modules #51) | `config_value` + 기본 이름, 이름 검사는 `_world()` 한 곳, `safe_join`, 지우는 대상이 월드 폴더 바로 아래인지 확인 |
 | 허용 목록 밖 전부 삭제(modules #52) | 월드 하나의 `.wld`, `.wld.bak`, `.wld.bak<숫자>`만 지움. 실행 파일이 없는 폴더면 거절 |
-| 명령 이름 짐작 | 실측 `help` 명령을 사용하고 없는 death 명령을 제거 |
+| 명령 이름 짐작 | `help`와 공식 서버의 명령 이름을 대조하고 실제 콘솔에서 확인했다. |
 | 콘솔에서 필수인 인자 | `kick`·`ban`·`say`의 인자 `required = true` |
-| 백업 "저장 + 몇 초" | `save_command = "save"`. 공식 쓰기 중지 명령이 없다(W1) |
-| 콘솔 출력 파싱 | 하지 않음(근거 없음) |
+| 백업 "저장 + 몇 초" | `[backup] offline_only = true` |
+| 콘솔 출력 파싱 | 서버 응답과 번역 리소스에 맞춰 명령 거절, 변경 없음, 조회 결과를 구분한다. |
 | 공식 실행 정보 재해석 | 해당 없음(실행 파일 직접) |
 | 인자 표기 | W1 표기 그대로(`-ip`, `-lobby` …) |
 | 강제 정지 공식 API | 없음. 데몬 PID만 `force_kill` |
@@ -182,7 +198,7 @@ PC 인스턴스의 공식 1.4.5.8 `TerrariaServer.exe` 안 번역 JSON(언어마
 | 설정 사본으로 월드 위치 | 가져올 때 `world=` 경로에서 폴더·이름을 읽음 |
 | 데몬 `log_lines` 무시 | `diagnose_log` 없음 |
 | 아무 옵션 setter | 없음(위 "옮기지 못한 것") |
-| 비밀번호 명령줄 | 파일에만 씀 |
+| 비밀번호 명령줄 | 서버 실행 인자에는 싣지 않는다. 콘솔 명령의 입력과 응답은 가린다. |
 | 실행 중 인증·포트 변경 | 관리 경로가 콘솔이라 해당 없음 |
 | 저장 명령 + sleep 후 종료 | `exit`만 보냄(저장 포함) |
 | 공용 홈 폴더로 되돌아가기 | 월드 폴더 기본값이 인스턴스 폴더 |

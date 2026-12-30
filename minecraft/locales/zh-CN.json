@@ -39,6 +39,12 @@
     "enable_jmx_monitoring": { "label": "JMX 监控", "description": "启用 JMX 监控（公开 MBean）" },
     "enable_query": { "label": "启用 Query", "description": "启用 GameSpy4 查询协议" },
     "enable_status": { "label": "显示状态", "description": "在多人游戏服务器列表中显示" },
+    "enable_legacy_status": { "label": "旧版状态查询", "description": "允许 1.7 之前的客户端查询服务器状态并发送 ping。" },
+    "status_contact_details": { "label": "公开联系方式", "description": "查询服务器状态时可见。请仅输入可以公开的信息。" },
+    "allowed_connection_ids": { "label": "允许的连接 ID", "description": "多个 ID 用逗号分隔。填写后，状态查询和登录都需要匹配的 ID。" },
+    "key_rotation_period_seconds": { "label": "连接密钥轮换间隔（秒）", "description": "新连接所用密钥的最短更新间隔。设为 0 时每次连接都使用新密钥。" },
+    "chat_spam_threshold_seconds": { "label": "聊天刷屏阈值（秒）", "description": "聊天刷屏累计时间达到阈值时断开玩家连接。设为 0 可关闭限制。" },
+    "command_spam_threshold_seconds": { "label": "命令刷屏阈值（秒）", "description": "命令刷屏累计时间达到阈值时断开玩家连接。设为 0 可关闭限制。" },
     "enforce_secure_profile": { "label": "强制安全档案", "description": "要求玩家提供 Mojang 签名的公钥" },
     "entity_broadcast_range_percentage": { "label": "实体发送范围 %", "description": "生物等实体发送给玩家的距离，按默认值的百分比计算（10-1000）" },
     "force_gamemode": { "label": "强制游戏模式", "description": "玩家加入时强制使用默认游戏模式" },
@@ -91,41 +97,48 @@
   },
   "commands": {
     "say": {
+      "done": "公告 · 服务器已确认",
       "label": "公告",
       "description": "向所有玩家发送消息",
       "inputs": { "message": { "label": "消息", "placeholder": "输入要发送的消息" } }
     },
     "give": {
+      "done": "给予物品 · 服务器已确认",
       "label": "给予物品",
       "description": "给予玩家物品",
       "inputs": { "player": { "label": "玩家名称", "placeholder": "玩家昵称" }, "item": { "label": "物品ID", "placeholder": "例: diamond, iron_ore" }, "amount": { "label": "数量" } }
     },
-    "save-all": { "label": "保存世界", "description": "保存游戏世界" },
-    "save-flush": { "label": "保存到磁盘", "description": "保存世界并等待所有区块写入磁盘" },
-    "save-off": { "label": "暂停自动保存", "description": "让服务器不再自动保存世界" },
-    "save-on": { "label": "恢复自动保存", "description": "让服务器重新自动保存世界" },
-    "list": { "label": "玩家列表", "description": "查看已连接的玩家列表" },
+    "save-all": { "done": "保存世界 · 服务器已确认", "label": "保存世界", "description": "保存游戏世界" },
+    "save-flush": { "done": "保存到磁盘 · 服务器已确认", "label": "保存到磁盘", "description": "保存世界并等待所有区块写入磁盘" },
+    "save-off": { "done": "暂停自动保存 · 服务器已确认", "label": "暂停自动保存", "description": "让服务器不再自动保存世界" },
+    "save-on": { "done": "恢复自动保存 · 服务器已确认", "label": "恢复自动保存", "description": "让服务器重新自动保存世界" },
+    "list": { "done": "玩家列表 · {{online}} / {{capacity}}", "label": "玩家列表", "description": "查看已连接的玩家列表", "inputs": { "format": { "label": "显示格式" } } },
     "weather": {
+      "done": "更改天气 · 服务器已确认",
       "label": "更改天气",
-      "description": "更改服务器天气",
-      "inputs": { "type": { "label": "天气" }, "duration": { "label": "持续时间（秒）" } }
+      "description": "更改天气。数字默认表示秒。1.19.4 起可使用 s（秒）、t（游戏刻）和 d（游戏日）。",
+      "inputs": { "type": { "label": "天气" }, "duration": { "label": "持续时间（秒）", "placeholder": "60, 60s, 1200t, 1d" } }
     },
     "difficulty": {
-      "label": "更改难度",
-      "description": "更改游戏难度",
+      "done": "难度 · {{level}}",
+      "label": "难度",
+      "description": "查询难度。选择等级后会更改难度。",
       "inputs": { "level": { "label": "难度" } }
     },
     "gamemode": {
+      "done": "更改游戏模式 · 服务器已确认",
       "label": "更改游戏模式",
       "description": "更改玩家的游戏模式",
       "inputs": { "mode": { "label": "游戏模式" }, "player": { "label": "玩家名称" } }
     },
     "time": {
+      "done": "设置时间 · 服务器已确认",
       "label": "设置时间",
       "description": "更改一天中的时间",
       "inputs": { "value": { "label": "时间" } }
     },
     "gamerule": {
+      "done": "游戏规则 · {{rule}} = {{value}}",
       "label": "游戏规则",
       "description": "修改游戏规则；值为空时在服务器控制台显示当前值",
       "inputs": {
@@ -134,56 +147,481 @@
       }
     },
     "tp": {
+      "done": "传送 · 服务器已确认",
       "label": "传送",
       "description": "传送玩家",
       "inputs": { "player": { "label": "玩家" }, "target": { "label": "目的地" } }
     },
     "kick": {
+      "done": "踢出玩家 · 服务器已确认",
       "label": "踢出玩家",
       "description": "将玩家踢出服务器",
       "inputs": { "player": { "label": "玩家名称" }, "reason": { "label": "原因" } }
     },
     "ban": {
+      "done": "封禁玩家 · 服务器已确认",
       "label": "封禁玩家",
       "description": "将玩家从服务器封禁",
       "inputs": { "player": { "label": "玩家名称" }, "reason": { "label": "原因" } }
     },
     "pardon": {
+      "done": "解除封禁 · 服务器已确认",
       "label": "解除封禁",
       "description": "解除玩家的封禁",
       "inputs": { "player": { "label": "玩家名称" } }
     },
     "op": {
+      "done": "给予OP权限 · 服务器已确认",
       "label": "给予OP权限",
       "description": "授予管理员权限",
       "inputs": { "player": { "label": "玩家名称" } }
     },
     "deop": {
+      "done": "移除OP权限 · 服务器已确认",
       "label": "移除OP权限",
       "description": "移除管理员权限",
       "inputs": { "player": { "label": "玩家名称" } }
     },
     "whitelist": {
+      "done": "白名单 · 服务器已确认",
       "label": "白名单",
       "description": "管理服务器白名单",
       "inputs": { "action": { "label": "操作" } }
     },
     "whitelist-add": {
+      "done": "添加到白名单 · 服务器已确认",
       "label": "添加到白名单",
       "description": "将玩家添加到白名单",
       "inputs": { "player": { "label": "玩家名称" } }
     },
     "whitelist-remove": {
+      "done": "从白名单移除 · 服务器已确认",
       "label": "从白名单移除",
       "description": "将玩家从白名单移除",
       "inputs": { "player": { "label": "玩家名称" } }
     },
     "seed": { "label": "显示种子", "description": "显示世界种子", "done": "世界种子：{{seed}}" },
-    "stop": { "label": "停止", "description": "正常停止服务器" }
+    "stop": { "done": "停止 · 服务器已确认", "label": "停止", "description": "正常停止服务器" },
+    "advancement": {
+      "done": "进度 · 服务器已确认",
+      "label": "进度",
+      "description": "/advancement <操作> <目标> <范围> [进度]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目标" }, "scope": { "label": "范围" }, "advancement": { "label": "进度" } }
+    },
+    "attribute": {
+      "done": "实体属性 · 服务器已确认",
+      "label": "实体属性",
+      "description": "/attribute <目标> <属性> <操作> [附加参数]",
+      "inputs": { "target": { "label": "目标" }, "attribute": { "label": "属性" }, "action": { "label": "操作" }, "parameters": { "label": "附加参数" } }
+    },
+    "ban-ip": {
+      "done": "封禁 IP · 服务器已确认",
+      "label": "封禁 IP",
+      "description": "/ban-ip <目标> [原因]",
+      "inputs": { "target": { "label": "目标" }, "reason": { "label": "原因" } }
+    },
+    "banlist": {
+      "done": "封禁列表 · 服务器已确认",
+      "label": "封禁列表",
+      "description": "/banlist [范围]",
+      "inputs": { "scope": { "label": "范围" } }
+    },
+    "bossbar": {
+      "done": "首领栏 · 服务器已确认",
+      "label": "首领栏",
+      "description": "/bossbar <操作> [ID] [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "id": { "label": "ID" }, "parameters": { "label": "附加参数" } }
+    },
+    "clear": {
+      "done": "清空物品栏 · 服务器已确认",
+      "label": "清空物品栏",
+      "description": "/clear <目标> [物品] [数量]",
+      "inputs": { "targets": { "label": "目标" }, "item": { "label": "物品" }, "count": { "label": "数量" } }
+    },
+    "clone": {
+      "done": "复制方块 · 服务器已确认",
+      "label": "复制方块",
+      "description": "/clone <X1 坐标> <Y1 坐标> <Z1 坐标> <X2 坐标> <Y2 坐标> <Z2 坐标> <X 坐标> <Y 坐标> <Z 坐标> [选项]",
+      "inputs": { "x1": { "label": "X1 坐标" }, "y1": { "label": "Y1 坐标" }, "z1": { "label": "Z1 坐标" }, "x2": { "label": "X2 坐标" }, "y2": { "label": "Y2 坐标" }, "z2": { "label": "Z2 坐标" }, "x": { "label": "X 坐标" }, "y": { "label": "Y 坐标" }, "z": { "label": "Z 坐标" }, "options": { "label": "选项" } }
+    },
+    "compute": {
+      "done": "计算数值 · {{result}}",
+      "label": "计算数值",
+      "description": "/compute <上下文> <数值提供器>",
+      "inputs": { "context": { "label": "上下文" }, "provider": { "label": "数值提供器" } }
+    },
+    "damage": {
+      "done": "造成伤害 · 服务器已确认",
+      "label": "造成伤害",
+      "description": "/damage <目标> <数量> [伤害类型] [类型]",
+      "inputs": { "target": { "label": "目标" }, "amount": { "label": "数量" }, "damage_type": { "label": "伤害类型" }, "source": { "label": "类型" } }
+    },
+    "data": {
+      "done": "NBT 数据 · 服务器已确认",
+      "label": "NBT 数据",
+      "description": "/data <操作> <类型> <目标> [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "source": { "label": "类型" }, "target": { "label": "目标" }, "parameters": { "label": "附加参数" } }
+    },
+    "datapack": {
+      "done": "数据包 · 服务器已确认",
+      "label": "数据包",
+      "description": "/datapack <操作> [数据包] [选项]",
+      "inputs": { "action": { "label": "操作" }, "pack": { "label": "数据包" }, "options": { "label": "选项" } }
+    },
+    "debug": {
+      "done": "调试记录 · 服务器已确认",
+      "label": "调试记录",
+      "description": "/debug <操作> [函数]",
+      "inputs": { "action": { "label": "操作" }, "function": { "label": "函数" } }
+    },
+    "defaultgamemode": {
+      "done": "默认游戏模式 · 服务器已确认",
+      "label": "默认游戏模式",
+      "description": "/defaultgamemode <模式>",
+      "inputs": { "mode": { "label": "模式" } }
+    },
+    "dialog": {
+      "done": "对话框 · 服务器已确认",
+      "label": "对话框",
+      "description": "/dialog <操作> <目标> [对话框]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目标" }, "dialog": { "label": "对话框" } }
+    },
+    "effect": {
+      "done": "状态效果 · 服务器已确认",
+      "label": "状态效果",
+      "description": "/effect <操作> <目标> [效果] [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目标" }, "effect": { "label": "效果" }, "parameters": { "label": "附加参数" } }
+    },
+    "enchant": {
+      "done": "物品附魔 · 服务器已确认",
+      "label": "物品附魔",
+      "description": "/enchant <目标> <附魔> [等级]",
+      "inputs": { "targets": { "label": "目标" }, "enchantment": { "label": "附魔" }, "level": { "label": "等级" } }
+    },
+    "execute": {
+      "done": "执行命令 · 服务器已确认",
+      "label": "执行命令",
+      "description": "/execute <上下文> <表达式>",
+      "inputs": { "context": { "label": "上下文" }, "expression": { "label": "表达式" } }
+    },
+    "experience": {
+      "done": "经验值 · 服务器已确认",
+      "label": "经验值",
+      "description": "/experience <操作> <目标> <值> [单位]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目标" }, "value": { "label": "值" }, "unit": { "label": "单位" } }
+    },
+    "fetchprofile": {
+      "done": "获取档案 · 服务器已确认",
+      "label": "获取档案",
+      "description": "/fetchprofile <类型> <目标>",
+      "inputs": { "source": { "label": "类型" }, "target": { "label": "目标" } }
+    },
+    "fill": {
+      "done": "填充方块 · 服务器已确认",
+      "label": "填充方块",
+      "description": "/fill <X1 坐标> <Y1 坐标> <Z1 坐标> <X2 坐标> <Y2 坐标> <Z2 坐标> <方块> [模式] [过滤器]",
+      "inputs": { "x1": { "label": "X1 坐标" }, "y1": { "label": "Y1 坐标" }, "z1": { "label": "Z1 坐标" }, "x2": { "label": "X2 坐标" }, "y2": { "label": "Y2 坐标" }, "z2": { "label": "Z2 坐标" }, "block": { "label": "方块" }, "mode": { "label": "模式" }, "filter": { "label": "过滤器" } }
+    },
+    "fillbiome": {
+      "done": "更改生物群系 · 服务器已确认",
+      "label": "更改生物群系",
+      "description": "/fillbiome <X1 坐标> <Y1 坐标> <Z1 坐标> <X2 坐标> <Y2 坐标> <Z2 坐标> <生物群系> [过滤器]",
+      "inputs": { "x1": { "label": "X1 坐标" }, "y1": { "label": "Y1 坐标" }, "z1": { "label": "Z1 坐标" }, "x2": { "label": "X2 坐标" }, "y2": { "label": "Y2 坐标" }, "z2": { "label": "Z2 坐标" }, "biome": { "label": "生物群系" }, "filter": { "label": "过滤器" } }
+    },
+    "forceload": {
+      "done": "强制加载区块 · 服务器已确认",
+      "label": "强制加载区块",
+      "description": "/forceload <操作> [区域]",
+      "inputs": { "action": { "label": "操作" }, "region": { "label": "区域" } }
+    },
+    "function": {
+      "done": "运行函数 · 服务器已确认",
+      "label": "运行函数",
+      "description": "/function <函数> [附加参数]",
+      "inputs": { "function": { "label": "函数" }, "parameters": { "label": "附加参数" } }
+    },
+    "help": {
+      "done": "命令帮助 · 服务器已确认",
+      "label": "命令帮助",
+      "description": "/help [命令]",
+      "inputs": { "command": { "label": "命令" } }
+    },
+    "item": {
+      "done": "物品栏槽位 · 服务器已确认",
+      "label": "物品栏槽位",
+      "description": "/item <操作> <类型> <目标> <槽位和物品>",
+      "inputs": { "action": { "label": "操作" }, "source": { "label": "类型" }, "target": { "label": "目标" }, "slots": { "label": "槽位和物品" } }
+    },
+    "jfr": {
+      "done": "JVM 记录 · 服务器已确认",
+      "label": "JVM 记录",
+      "description": "/jfr <操作>",
+      "inputs": { "action": { "label": "操作" } }
+    },
+    "vanilla-kill": {
+      "done": "杀死实体 · 服务器已确认",
+      "label": "杀死实体",
+      "description": "/kill <目标>",
+      "inputs": { "targets": { "label": "目标" } }
+    },
+    "locate": {
+      "done": "定位目标 · {{position}}",
+      "label": "定位目标",
+      "description": "/locate <类型> <ID>",
+      "inputs": { "source": { "label": "类型" }, "id": { "label": "ID" } }
+    },
+    "loot": {
+      "done": "生成战利品 · 服务器已确认",
+      "label": "生成战利品",
+      "description": "/loot <目的地> <目标> <类型>",
+      "inputs": { "destination": { "label": "目的地" }, "target": { "label": "目标" }, "source": { "label": "类型" } }
+    },
+    "vanilla-me": {
+      "done": "动作消息 · 服务器已确认",
+      "label": "动作消息",
+      "description": "/me <消息>",
+      "inputs": { "message": { "label": "消息" } }
+    },
+    "vanilla-msg": {
+      "done": "私聊 · 服务器已确认",
+      "label": "私聊",
+      "description": "/msg <目标> <消息>",
+      "inputs": { "targets": { "label": "目标" }, "message": { "label": "消息" } }
+    },
+    "pardon-ip": {
+      "done": "解封 IP · 服务器已确认",
+      "label": "解封 IP",
+      "description": "/pardon-ip <IP 地址>",
+      "inputs": { "address": { "label": "IP 地址" } }
+    },
+    "particle": {
+      "done": "粒子 · 服务器已确认",
+      "label": "粒子",
+      "description": "/particle <粒子> [附加参数]",
+      "inputs": { "particle": { "label": "粒子" }, "parameters": { "label": "附加参数" } }
+    },
+    "perf": {
+      "done": "性能分析 · 服务器已确认",
+      "label": "性能分析",
+      "description": "/perf <操作>",
+      "inputs": { "action": { "label": "操作" } }
+    },
+    "place": {
+      "done": "放置结构 · 服务器已确认",
+      "label": "放置结构",
+      "description": "/place <类型> <ID> [附加参数]",
+      "inputs": { "source": { "label": "类型" }, "id": { "label": "ID" }, "parameters": { "label": "附加参数" } }
+    },
+    "playsound": {
+      "done": "播放声音 · 服务器已确认",
+      "label": "播放声音",
+      "description": "/playsound <声音> <类型> <目标> [附加参数]",
+      "inputs": { "sound": { "label": "声音" }, "source": { "label": "类型" }, "targets": { "label": "目标" }, "parameters": { "label": "附加参数" } }
+    },
+    "posteffect": {
+      "done": "后处理效果 · 服务器已确认",
+      "label": "后处理效果",
+      "description": "/posteffect <操作> <目标> [效果]",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目标" }, "effect": { "label": "效果" } }
+    },
+    "random": {
+      "done": "随机数 · 服务器已确认",
+      "label": "随机数",
+      "description": "/random <操作> <范围或序列> [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "range": { "label": "范围或序列" }, "parameters": { "label": "附加参数" } }
+    },
+    "vanilla-recipe": {
+      "done": "配方 · 服务器已确认",
+      "label": "配方",
+      "description": "/recipe <操作> <目标> <配方>",
+      "inputs": { "action": { "label": "操作" }, "targets": { "label": "目标" }, "recipe": { "label": "配方" } }
+    },
+    "reload": { "label": "重新加载数据包", "description": "/reload" },
+    "return": {
+      "label": "函数返回",
+      "description": "/return <值> [命令]",
+      "inputs": { "value": { "label": "值" }, "command": { "label": "命令" } }
+    },
+    "ride": {
+      "done": "骑乘与下马 · 服务器已确认",
+      "label": "骑乘与下马",
+      "description": "/ride <目标> <操作> [坐骑]",
+      "inputs": { "target": { "label": "目标" }, "action": { "label": "操作" }, "vehicle": { "label": "坐骑" } }
+    },
+    "rotate": {
+      "done": "旋转实体 · 服务器已确认",
+      "label": "旋转实体",
+      "description": "/rotate <目标> <旋转>",
+      "inputs": { "target": { "label": "目标" }, "rotation": { "label": "旋转" } }
+    },
+    "schedule": {
+      "done": "计划运行函数 · 服务器已确认",
+      "label": "计划运行函数",
+      "description": "/schedule <操作> <函数> [持续时间] [模式]",
+      "inputs": { "action": { "label": "操作" }, "function": { "label": "函数" }, "duration": { "label": "持续时间" }, "mode": { "label": "模式" } }
+    },
+    "scoreboard": {
+      "done": "计分板 · 服务器已确认",
+      "label": "计分板",
+      "description": "/scoreboard <类型> <操作> [附加参数]",
+      "inputs": { "source": { "label": "类型" }, "action": { "label": "操作" }, "parameters": { "label": "附加参数" } }
+    },
+    "setblock": {
+      "done": "放置方块 · 服务器已确认",
+      "label": "放置方块",
+      "description": "/setblock <X 坐标> <Y 坐标> <Z 坐标> <方块> [模式]",
+      "inputs": { "x": { "label": "X 坐标" }, "y": { "label": "Y 坐标" }, "z": { "label": "Z 坐标" }, "block": { "label": "方块" }, "mode": { "label": "模式" } }
+    },
+    "setidletimeout": {
+      "done": "空闲超时 · 服务器已确认",
+      "label": "空闲超时",
+      "description": "/setidletimeout <分钟>",
+      "inputs": { "minutes": { "label": "分钟" } }
+    },
+    "setworldspawn": {
+      "done": "世界出生点 · 服务器已确认",
+      "label": "世界出生点",
+      "description": "/setworldspawn <X 坐标> <Y 坐标> <Z 坐标> [旋转]",
+      "inputs": { "x": { "label": "X 坐标" }, "y": { "label": "Y 坐标" }, "z": { "label": "Z 坐标" }, "rotation": { "label": "旋转" } }
+    },
+    "spawnpoint": {
+      "done": "玩家重生点 · 服务器已确认",
+      "label": "玩家重生点",
+      "description": "/spawnpoint <目标> [位置]",
+      "inputs": { "targets": { "label": "目标" }, "position": { "label": "位置" } }
+    },
+    "spectate": {
+      "done": "旁观 · 服务器已确认",
+      "label": "旁观",
+      "description": "/spectate <目标> <玩家>",
+      "inputs": { "target": { "label": "目标" }, "player": { "label": "玩家" } }
+    },
+    "spreadplayers": {
+      "done": "分散玩家 · 服务器已确认",
+      "label": "分散玩家",
+      "description": "/spreadplayers <X 坐标> <Z 坐标> <距离> <半径> <保留队伍> <目标>",
+      "inputs": { "x": { "label": "X 坐标" }, "z": { "label": "Z 坐标" }, "distance": { "label": "距离" }, "radius": { "label": "半径" }, "teams": { "label": "保留队伍" }, "targets": { "label": "目标" } }
+    },
+    "stopsound": {
+      "done": "停止声音 · 服务器已确认",
+      "label": "停止声音",
+      "description": "/stopsound <目标> [类型] [声音]",
+      "inputs": { "targets": { "label": "目标" }, "source": { "label": "类型" }, "sound": { "label": "声音" } }
+    },
+    "stopwatch": {
+      "done": "秒表 · 服务器已确认",
+      "label": "秒表",
+      "description": "/stopwatch <操作> <ID> [比例]",
+      "inputs": { "action": { "label": "操作" }, "id": { "label": "ID" }, "scale": { "label": "比例" } }
+    },
+    "summon": {
+      "done": "召唤实体 · 服务器已确认",
+      "label": "召唤实体",
+      "description": "/summon <实体> [位置]",
+      "inputs": { "entity": { "label": "实体" }, "position": { "label": "位置" } }
+    },
+    "swing": {
+      "done": "挥动手臂 · 服务器已确认",
+      "label": "挥动手臂",
+      "description": "/swing <目标> [手] [动画] [持续时间]",
+      "inputs": { "targets": { "label": "目标" }, "hand": { "label": "手" }, "animation": { "label": "动画" }, "duration": { "label": "持续时间" } }
+    },
+    "tag": {
+      "done": "实体标签 · 服务器已确认",
+      "label": "实体标签",
+      "description": "/tag <目标> <操作> [标签]",
+      "inputs": { "targets": { "label": "目标" }, "action": { "label": "操作" }, "tag": { "label": "标签" } }
+    },
+    "team": {
+      "done": "队伍 · 服务器已确认",
+      "label": "队伍",
+      "description": "/team <操作> [队伍] [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "team": { "label": "队伍" }, "parameters": { "label": "附加参数" } }
+    },
+    "teammsg": {
+      "label": "队伍消息",
+      "description": "/execute as <玩家> run teammsg <消息>",
+      "inputs": { "player": { "label": "玩家" }, "message": { "label": "消息" } }
+    },
+    "tellraw": {
+      "label": "格式化消息",
+      "description": "/tellraw <目标> <消息>",
+      "inputs": { "targets": { "label": "目标" }, "message": { "label": "消息" } }
+    },
+    "test": {
+      "done": "游戏测试 · 服务器已确认",
+      "label": "游戏测试",
+      "description": "/test <操作> [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "parameters": { "label": "附加参数" } }
+    },
+    "tick": {
+      "done": "游戏刻控制 · 服务器已确认",
+      "label": "游戏刻控制",
+      "description": "/tick <操作> [值]",
+      "inputs": { "action": { "label": "操作" }, "value": { "label": "值" } }
+    },
+    "time-add": {
+      "done": "增加时间 · 服务器已确认",
+      "label": "增加时间",
+      "description": "/time add <值>",
+      "inputs": { "value": { "label": "值" } }
+    },
+    "time-query": {
+      "done": "查询时间 · {{count}}",
+      "label": "查询时间",
+      "description": "/time query <值>",
+      "inputs": { "value": { "label": "值" } }
+    },
+    "time-pause": { "done": "暂停时钟 · 服务器已确认", "label": "暂停时钟", "description": "/time pause" },
+    "time-resume": { "done": "恢复时钟 · 服务器已确认", "label": "恢复时钟", "description": "/time resume" },
+    "time-rate": {
+      "done": "时钟速率 · 服务器已确认",
+      "label": "时钟速率",
+      "description": "/time rate <速率>",
+      "inputs": { "rate": { "label": "速率" } }
+    },
+    "time-of": {
+      "done": "选择时钟 · 服务器已确认",
+      "label": "选择时钟",
+      "description": "/time of <时钟> <操作> [值]",
+      "inputs": { "clock": { "label": "时钟" }, "action": { "label": "操作" }, "value": { "label": "值" } }
+    },
+    "title": {
+      "done": "屏幕标题 · 服务器已确认",
+      "label": "屏幕标题",
+      "description": "/title <目标> <操作> [消息]",
+      "inputs": { "targets": { "label": "目标" }, "action": { "label": "操作" }, "message": { "label": "消息" } }
+    },
+    "transfer": {
+      "done": "转移玩家 · 服务器已确认",
+      "label": "转移玩家",
+      "description": "/transfer <主机> <端口> <玩家>",
+      "inputs": { "host": { "label": "主机" }, "port": { "label": "端口" }, "players": { "label": "玩家" } }
+    },
+    "trigger": {
+      "done": "触发目标 · 服务器已确认",
+      "label": "触发目标",
+      "description": "/execute as <玩家> run trigger <目标> [模式] [值]",
+      "inputs": { "player": { "label": "玩家" }, "objective": { "label": "目标" }, "mode": { "label": "模式" }, "value": { "label": "值" } }
+    },
+    "version": { "done": "服务器版本 · 服务器已确认", "label": "服务器版本", "description": "/version" },
+    "waypoint": {
+      "done": "路径点 · 服务器已确认",
+      "label": "路径点",
+      "description": "/waypoint <操作> [目标] [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "target": { "label": "目标" }, "parameters": { "label": "附加参数" } }
+    },
+    "worldborder": {
+      "done": "世界边界 · 服务器已确认",
+      "label": "世界边界",
+      "description": "/worldborder <操作> [附加参数]",
+      "inputs": { "action": { "label": "操作" }, "parameters": { "label": "附加参数" } }
+    }
   },
   "errors": {
     "list_read_failed": "读取 {{file}} 失败：{{error}}",
     "version_manifest_failed": "无法从 Mojang 获取版本信息：{{error}}",
+    "invalid_weather_duration": "天气持续时间应为 1 游戏刻到 1,000,000 秒。1.19.4 之前仅支持整数秒。",
     "command_send_failed": "命令发送失败：{{error}}",
     "backup_paths_failed": "读取要备份的插件文件夹失败:{{error}}",
     "server_not_running": "服务器未运行。请先启动服务器。",

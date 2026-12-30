@@ -212,21 +212,28 @@
   "commands": {
     "help": {
       "label": "Help",
+      "done": "The console shows the available commands.",
       "description": "List the server commands"
     },
     "playing": {
       "label": "Player List",
+      "done": "{{summary}}",
       "description": "List the connected players"
     },
     "clear": {
       "label": "Clear Console",
       "description": "Clear the server console"
     },
+    "fps": {
+      "label": "Server FPS",
+      "description": "Toggle the server frame rate display in the console."
+    },
     "save": {
       "label": "Save World",
       "description": "Save the world"
     },
     "say": {
+      "done": "Announce · Server confirmed",
       "label": "Announce",
       "description": "Send a message to all players",
       "inputs": {
@@ -237,27 +244,43 @@
     },
     "version": {
       "label": "Version",
+      "done": "Server version {{value}}",
       "description": "Print the server version"
     },
     "time": {
       "label": "Game Time",
+      "done": "The game time is {{value}}.",
       "description": "Show the game time"
     },
     "port": {
       "label": "Port",
+      "done": "The server listens on port {{value}}.",
       "description": "Print the listening port"
     },
     "maxplayers": {
       "label": "Max Players",
+      "done": "The server allows up to {{value}} players.",
       "description": "Print the player limit"
     },
     "motd": {
       "label": "Message of the Day",
-      "description": "Show the message of the day"
+      "done": "Message of the day “{{value}}”",
+      "description": "Show the current welcome message or set it until the next restart.",
+      "inputs": {
+        "message": {
+          "label": "New message"
+        }
+      }
     },
     "password": {
-      "label": "Show Password",
-      "description": "Print the server password on the server console"
+      "done": "Server password · Server confirmed",
+      "label": "Server password",
+      "description": "Query the password or change it until the next restart. The console response is hidden.",
+      "inputs": {
+        "password": {
+          "label": "New password"
+        }
+      }
     },
     "dawn": {
       "label": "Dawn",
@@ -277,9 +300,11 @@
     },
     "settle": {
       "label": "Settle Liquids",
+      "done": "The server started settling the water.",
       "description": "Settle all water in the world"
     },
     "kick": {
+      "done": "Kick Player · Server confirmed",
       "label": "Kick Player",
       "description": "Kick a player from the server",
       "inputs": {
@@ -289,6 +314,7 @@
       }
     },
     "ban": {
+      "done": "Ban Player · Server confirmed",
       "label": "Ban Player",
       "description": "Ban a player (written to the ban list)",
       "inputs": {
@@ -303,6 +329,7 @@
     },
     "seed": {
       "label": "Show Seed",
+      "done": "World seed {{value}}",
       "description": "Print the current world seed"
     }
   },

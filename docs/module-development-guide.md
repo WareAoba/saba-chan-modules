@@ -272,7 +272,7 @@ inputs = [ { name = "message", type = "text", label = "Message", required = true
 
 ### 격리 실행
 
-공식 카탈로그에서 받지 않은 모듈은 "확인 안 됨"으로 Windows AppContainer 안에서 돈다. 새로 만든 모듈은 모두 이 상태로 시험한다. 격리 실행에서는 다음을 쓸 수 없다.
+공식 카탈로그에서 받지 않은 모듈은 "확인 안 됨"으로 Windows는 AppContainer, 리눅스는 bubblewrap 안에서 돈다. 새로 만든 모듈은 모두 이 상태로 시험한다. Windows 격리 실행에서는 다음을 쓸 수 없다.
 
 | 쓸 수 없는 것 | 대신 쓰는 것 |
 |---|---|
@@ -320,7 +320,7 @@ inputs = [ { name = "message", type = "text", label = "Message", required = true
 
 키의 정확한 규칙은 [모듈 계약](https://github.com/WareAoba/saba-chan/blob/main/docs/architecture/02-modules.md)에 있다. 여기서는 언제 쓰는지만 적는다.
 
-- **설정 필드 선택 키**: 포트는 `port = true`(여러 인스턴스를 만들 때 데몬이 겹치지 않게 옮긴다). 서버를 만들 때 골라야 하는 값(서버 종류처럼 받을 파일이 달라지는 값)은 `install = true` + `type = "select"`. 실행 인자로 들어가는 값은 `arg`, 값 형식은 `format`/`pattern`(데몬이 저장 때 검사하므로 모듈이 다시 검사하지 않아도 된다). `type`은 `text` `number` `password` `boolean` `select` `file`만 쓴다.
+- **설정 필드 선택 키**: 포트는 `port = true`(여러 인스턴스를 만들 때 데몬이 겹치지 않게 옮긴다). 서버를 만들 때 골라야 하는 값(서버 종류처럼 받을 파일이 달라지는 값)은 `install = true` + `type = "select"`. 실행 인자로 들어가는 값은 `arg`, 값 형식은 `format`/`pattern`(데몬이 저장 때 검사하므로 모듈이 다시 검사하지 않아도 된다). `type`은 스키마 1이면 `text` `number` `password` `boolean` `select` `file`만, 스키마 2(`schema_version = 2`)면 `list` `multiline`도 쓴다.
 - **`[[queries]]`**: 접속자 목록처럼 읽기만 하는 조회. `function`이 `{"success": true, "data": ...}`를 돌려준다. 챗봇과 일반 사용자도 부르므로 아무것도 바꾸지 않는다.
 - `[status] players` 함수는 주기 갱신 때 콘솔·RCON·REST를 호출하지 않는다. 명단을 요청할 때는 `players_detail: true`를 받고 `online`과 `players`를 답한다. 기준 명단 복구에는 `players_identity: true`를 받는다. 콘솔 명단은 `players_command`와 `player_name_pattern`의 `name` 그룹으로 선언한다. 이때 데몬이 조회를 맡는다. 대상 ID가 필요한 자동 강퇴는 `[config] kick_id_prefix`를 선언한다.
 - **`[commands] hook = true` + `instance_commands`**: 설치된 플러그인처럼 서버 폴더에 따라 달라지는 명령. module.toml 명령 뒤에 붙는다.
